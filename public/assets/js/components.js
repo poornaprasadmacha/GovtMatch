@@ -163,7 +163,6 @@ export function mountPublicShell({ activePath = window.location.pathname, user =
               </ul>
             </div>
           </div>
-          <p class="site-footer__disclaimer">GovtMatch is an independent recruitment information and eligibility platform and is not affiliated with any government agency or recruiting authority.</p>
           <div class="site-footer__bottom">
             <span>&copy; ${new Date().getFullYear()} GovtMatch. All rights reserved.</span>
             <span>govtmatch.ceeras.in</span>

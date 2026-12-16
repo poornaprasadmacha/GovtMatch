@@ -778,18 +778,8 @@
   gap: 6px;
 }
 
-.site-footer__disclaimer {
-  font-size: 0.75rem;
-  line-height: 1.45;
-  color: #CFECE9;
-  padding-top: var(--space-3);
-  border-top: 1px solid rgba(255, 255, 255, 0.16);
-  margin-bottom: var(--space-3);
-}
-
 .site-footer__bottom {
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
-  padding-top: var(--space-3);
+  padding-top: var(--space-2);
   display: flex;
   justify-content: space-between;
   flex-wrap: wrap;
