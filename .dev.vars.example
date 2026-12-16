@@ -21,7 +21,7 @@ PAYMENT_MODE=test
 SUPPORT_EMAIL=support@ceeras.in
 EMAIL_PROVIDER=mailapp
 EMAIL_PROVIDER_API_KEY=
-SENDER_EMAIL=noreply@govtmatch.ceeras.in
+SENDER_EMAIL=support@ceeras.in
 
 # Explicit Local Demo Mode (MUST be false or omitted in production)
 DEMO_MODE=false

@@ -2124,7 +2124,7 @@ function sendEmailViaProvider_(toEmail, subject, htmlBody) {
   var props = PropertiesService.getScriptProperties();
   var provider = (props.getProperty('EMAIL_PROVIDER') || 'mailapp').toLowerCase();
   var apiKey = props.getProperty('EMAIL_PROVIDER_API_KEY') || '';
-  var sender = props.getProperty('SENDER_EMAIL') || 'noreply@govtmatch.ceeras.in';
+  var sender = props.getProperty('SENDER_EMAIL') || 'support@ceeras.in';
 
   if (provider === 'resend' && apiKey) {
     var resp = UrlFetchApp.fetch('https://api.resend.com/emails', {
