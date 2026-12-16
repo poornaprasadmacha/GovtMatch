@@ -1,4 +1,4 @@
-/* GovtMatch - UI Components (Zero Shadows, Zero Gradients, Thin Borders) */
+/* GovtMatch - Reusable UI Components */
 
 .container {
   width: 100%;
@@ -563,7 +563,6 @@ textarea.form-control {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
   padding: var(--space-5);
-  animation: gmFadeIn 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .modal__header {
@@ -867,7 +866,6 @@ textarea.form-control {
   color: var(--text-primary);
   border-top: 1px solid var(--border);
   padding-top: 10px;
-  animation: gmFadeIn 160ms ease;
 }
 
 /* Mobile Bottom Filter Sheet */

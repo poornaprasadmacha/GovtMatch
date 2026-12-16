@@ -623,6 +623,8 @@
   padding: 14px;
   position: sticky;
   top: calc(var(--topbar-height) + 12px);
+  max-height: calc(100vh - var(--topbar-height) - 24px);
+  overflow-y: auto;
 }
 
 .job-preview-pane {
@@ -728,18 +730,24 @@
 
 /* Legal & Content Pages */
 .prose-page {
-  max-width: 820px;
-  margin: var(--space-6) auto;
+  max-width: var(--container-prose);
+  margin: var(--space-5) auto;
+}
+
+body > main.prose-page.card {
+  flex: 0 0 auto;
+  width: calc(100% - 28px);
+  padding: var(--space-5);
 }
 
 .prose-page h1 {
-  font-size: 1.625rem;
+  font-size: 1.5rem;
   color: var(--navy);
   margin-bottom: var(--space-2);
 }
 
 .prose-page h2 {
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
   color: var(--navy);
   margin-top: var(--space-5);
   margin-bottom: var(--space-2);
@@ -749,4 +757,5 @@
 .prose-page li {
   color: var(--text-primary);
   margin-bottom: var(--space-2);
+  max-width: 68ch;
 }

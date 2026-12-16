@@ -13,6 +13,8 @@
   --bg-subtle: #F5F8FA;
   --border: #E2E8F0;
   --border-strong: #CBD5E1;
+  --border-teal: #B7DFDF;
+  --border-home-card: #D5E7E6;
 
   /* Premium Gradient Design Tokens */
   --gradient-primary: linear-gradient(135deg, #027F81 0%, #102A43 100%);
@@ -43,10 +45,15 @@
   --font-brand: 'Aboreto', Georgia, serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  /* Compact Radii */
+  /* Compact Radii & Interactive Sizes */
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
+  --radius-card: 14px;
+  --radius-pill: 9999px;
+  --btn-height: 40px;
+  --btn-height-sm: 32px;
+  --btn-height-lg: 44px;
 
   /* Compact Spacing Scale */
   --space-1: 4px;
@@ -64,4 +71,5 @@
   --sidebar-collapsed-width: 64px;
   --bottomnav-height: 60px;
   --container-max: 1180px;
+  --container-prose: 820px;
 }
