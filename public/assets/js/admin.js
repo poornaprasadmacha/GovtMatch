@@ -63,8 +63,8 @@ async function renderOverview(root) {
     ['Failed Emails', d.failed_emails],
   ];
   root.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
-      <p style="font-size:0.8125rem;color:var(--text-secondary);">Live platform counts.</p>
+    <div class="admin-highlight-bar">
+      <p style="font-size:0.8125rem;color:var(--navy);font-weight:600;">Live platform counts</p>
       <a href="/admin/add-notification" class="btn btn--primary btn--sm">Publish Job</a>
     </div>
     <div class="admin-kpi-grid">

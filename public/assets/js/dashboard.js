@@ -51,13 +51,29 @@ export async function initDashboard() {
     closingJobs.forEach((j) => seen.add(j.job_id));
 
     root.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-        <h1 style="font-size:1.125rem;font-weight:700;color:var(--navy);margin:0;">Hi, ${esc(firstName)}</h1>
-        ${!d.is_premium ? `<a href="/pricing" class="btn btn--primary btn--sm" style="min-height:34px;padding:4px 10px;">Upgrade ₹49/yr</a>` : ''}
+      <div class="dash-summary-banner">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+          <h1 style="font-size:1rem;font-weight:700;color:#FFFFFF;margin:0;">Hi, ${esc(firstName)}</h1>
+          <a href="/jobs" style="font-size:0.75rem;color:#E2E8F0;text-decoration:none;font-weight:500;">Browse Jobs &rarr;</a>
+        </div>
+        <div class="dash-summary-grid">
+          <a href="/eligible-jobs" class="dash-summary-item">
+            <div class="dash-summary-label">Eligible Jobs</div>
+            <div class="dash-summary-value">${esc(s.eligible_jobs)}</div>
+          </a>
+          <a href="/jobs?sort=latest" class="dash-summary-item">
+            <div class="dash-summary-label">New Matches</div>
+            <div class="dash-summary-value">${esc(s.new_matching_jobs ?? s.eligible_jobs)}</div>
+          </a>
+          <a href="/jobs?status=CLOSING_SOON" class="dash-summary-item">
+            <div class="dash-summary-label">Closing Soon</div>
+            <div class="dash-summary-value">${esc(s.closing_soon)}</div>
+          </a>
+        </div>
       </div>
 
       ${comp.percentage < 100 ? `
-        <a href="/onboarding" class="card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;text-decoration:none;border-color:#B7DFDF;background-color:var(--primary-light);">
+        <a href="/onboarding" class="card card--highlight" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;text-decoration:none;">
           <div style="min-width:0;flex:1;">
             <div style="display:flex;justify-content:space-between;font-size:0.75rem;font-weight:600;color:var(--navy);margin-bottom:4px;">
               <span>Profile ${esc(comp.percentage)}% complete</span>
@@ -68,20 +84,15 @@ export async function initDashboard() {
         </a>
       ` : ''}
 
-      <div class="grid-3 compact-3col-grid" style="margin-bottom:14px;">
-        <a href="/eligible-jobs" class="stat-tile" style="text-decoration:none;">
-          <div class="stat-tile__label">Eligible</div>
-          <div class="stat-tile__value">${esc(s.eligible_jobs)}</div>
-        </a>
-        <a href="/jobs?sort=latest" class="stat-tile" style="text-decoration:none;">
-          <div class="stat-tile__label">New Matches</div>
-          <div class="stat-tile__value">${esc(s.new_matching_jobs ?? s.eligible_jobs)}</div>
-        </a>
-        <a href="/jobs?status=CLOSING_SOON" class="stat-tile" style="text-decoration:none;">
-          <div class="stat-tile__label">Closing Soon</div>
-          <div class="stat-tile__value">${esc(s.closing_soon)}</div>
-        </a>
-      </div>
+      ${!d.is_premium ? `
+        <div class="card card--premium-gradient" style="margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+          <div>
+            <div style="font-size:0.875rem;font-weight:700;color:#FFFFFF;">GovtMatch Premium &middot; &#8377;49/year</div>
+            <div style="font-size:0.75rem;color:#CBD5E1;">Personalised job alerts. Never miss an opportunity.</div>
+          </div>
+          <a href="/pricing" class="btn btn--white btn--sm">Upgrade</a>
+        </div>
+      ` : ''}
 
       <div class="chip-bar" style="margin-bottom:14px;">
         <a href="/applications" class="filter-chip">Applications (${esc(s.applied_jobs)})</a>
@@ -108,7 +119,7 @@ export async function initDashboard() {
         </div>
 
         <aside style="display:flex;flex-direction:column;gap:12px;">
-          <section class="card">
+          <section class="card card--warning-gradient">
             <div class="section__head" style="margin-bottom:6px;">
               <h3 class="card__title">Closing Soon</h3>
               <a href="/jobs?status=CLOSING_SOON" style="font-size:0.75rem;">View All</a>

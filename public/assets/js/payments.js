@@ -99,22 +99,18 @@ export async function initMembershipPage() {
     const payments = payRes.data || [];
 
     root.innerHTML = `
-      <div class="card" style="margin-bottom:12px;">
+      <div class="card card--premium-gradient" style="margin-bottom:12px;">
         <div class="card__header" style="margin-bottom:8px;">
           <div>
-            <h2 class="card__title">GovtMatch Premium</h2>
-            <p class="card__subtitle">&#8377;49/year &middot; Manual renewal</p>
+            <h2 class="card__title" style="color:#FFFFFF;">GovtMatch Premium</h2>
+            <p class="card__subtitle" style="color:#CBD5E1;">&#8377;49/year &middot; Manual renewal</p>
           </div>
-          <span class="badge ${sub.is_active ? 'badge--success' : 'badge--navy'}">${sub.is_active ? 'Premium active' : 'Free'}</span>
+          <span class="badge" style="background:#FFFFFF;color:#102A43;">${sub.is_active ? 'Premium active' : 'Free'}</span>
         </div>
         ${sub.is_active
-          ? `<p style="font-size:0.875rem;margin-bottom:10px;">Expires on <strong>${esc(formatDate(sub.expiry_date))}</strong>.</p>`
-          : `<ul style="font-size:0.8125rem;margin:0 0 12px 18px;display:flex;flex-direction:column;gap:4px;">
-               <li>Personalised job matching</li>
-               <li>Email job alerts &amp; deadline reminders</li>
-               <li>Recruitment updates &amp; application tracking</li>
-             </ul>`}
-        <button type="button" id="renew-premium-btn" class="btn btn--primary btn--sm">
+          ? `<p style="font-size:0.875rem;color:#E2E8F0;margin-bottom:10px;">Active until <strong>${esc(formatDate(sub.expiry_date))}</strong>.</p>`
+          : `<p style="font-size:0.875rem;color:#E2E8F0;margin-bottom:12px;">Personalised job alerts. Never miss an opportunity.</p>`}
+        <button type="button" id="renew-premium-btn" class="btn btn--white btn--sm">
           ${sub.is_active ? 'Renew membership' : 'Upgrade for ₹49'}
         </button>
       </div>

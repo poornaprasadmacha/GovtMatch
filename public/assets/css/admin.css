@@ -33,8 +33,21 @@
 }
 
 .admin-sidebar .sidebar-link[aria-current="page"] {
-  background-color: var(--primary);
+  background: var(--gradient-button);
   color: #FFFFFF;
+}
+
+.admin-highlight-bar {
+  background: var(--gradient-soft);
+  border: 1px solid #B7DFDF;
+  border-radius: var(--radius-lg);
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .rule-builder-group {

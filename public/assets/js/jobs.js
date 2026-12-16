@@ -452,7 +452,7 @@ export async function initJobDetails() {
         </div>
       </div>
 
-      <section class="card" style="margin-bottom:12px;">
+      <section class="card ${eligibility?.overall_status === 'ELIGIBLE' ? 'card--success-gradient' : eligibility?.overall_status === 'NEEDS_VERIFICATION' ? 'card--warning-gradient' : eligibility ? 'card--info-gradient' : ''}" style="margin-bottom:12px;">
         <h2 class="card__title" style="margin-bottom:8px;">Your Eligibility</h2>
         ${renderEligibilitySection(eligibility, session)}
       </section>
@@ -576,7 +576,7 @@ function renderEligibilitySection(eligibility, session) {
     <div style="margin-bottom:8px;">${renderEligibilityBadge(eligibility.overall_status)}</div>
     <div style="display:flex;flex-direction:column;gap:6px;">
       ${(eligibility.rule_results || []).map((r) => `
-        <div style="padding:8px;background:var(--bg-subtle);border-radius:6px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+        <div style="padding:8px;background:#FFFFFF;border:1px solid var(--border);border-radius:6px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
           <div>
             <strong style="font-size:0.8125rem;color:var(--navy);">${esc(r.criterion)}</strong>
             <div style="font-size:0.75rem;color:var(--text-secondary);">${esc(r.reason)}</div>

@@ -45,9 +45,9 @@
   gap: 4px;
 }
 
-/* Hero Section (Clean White + Subtle Bottom Border, Zero Gradients) */
+/* Hero Section (Subtle Light Teal-to-White Page Gradient) */
 .hero {
-  background-color: #FFFFFF;
+  background: var(--gradient-page);
   border-bottom: 1px solid var(--border);
   padding: 20px 0 22px;
 }
@@ -107,13 +107,13 @@
   outline: none;
 }
 
-/* Compact Stats Strip (Solid Navy, Zero Gradients) */
+/* Compact Stats Strip (Deep Teal-to-Navy Primary Gradient) */
 .stats-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  background-color: var(--navy);
+  background: var(--gradient-primary);
   color: #FFFFFF;
-  border: 1px solid var(--navy);
+  border: 1px solid #027F81;
   border-radius: var(--radius-lg);
   overflow: hidden;
 }

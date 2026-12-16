@@ -79,16 +79,13 @@ function maybeShowInstallBanner() {
   banner.className = 'pwa-install-banner';
   banner.setAttribute('aria-label', 'Install GovtMatch App');
   banner.innerHTML = `
-    <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-      <img src="/assets/svg/favicon.svg" alt="" width="28" height="28" style="flex-shrink:0;">
-      <div style="min-width:0;">
-        <div style="font-size:0.8125rem;font-weight:700;color:var(--navy);">Install GovtMatch</div>
-        <div style="font-size:0.75rem;color:var(--text-secondary);">Quick access from your home screen.</div>
-      </div>
+    <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+      <img src="/assets/svg/favicon.svg" alt="" width="24" height="24" style="flex-shrink:0;">
+      <strong style="font-size:0.8125rem;color:var(--navy);">Install GovtMatch</strong>
     </div>
     <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
-      <button type="button" id="pwa-install-cta" class="btn btn--primary btn--sm">Install</button>
-      <button type="button" id="pwa-dismiss-cta" class="icon-btn" aria-label="Dismiss install banner">&times;</button>
+      <button type="button" id="pwa-install-cta" class="btn btn--primary btn--sm" style="min-height:34px;padding:4px 12px;">Install</button>
+      <button type="button" id="pwa-dismiss-cta" class="icon-btn" style="min-width:34px;min-height:34px;" aria-label="Dismiss">&times;</button>
     </div>
   `;
   document.body.appendChild(banner);

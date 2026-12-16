@@ -1,5 +1,5 @@
 :root {
-  /* GovtMatch Compact Colour System (No Gradients, Predominantly White) */
+  /* GovtMatch Brand & Surface Tokens */
   --primary: #027F81;
   --primary-dark: #016567;
   --primary-light: #E8F5F4;
@@ -13,6 +13,16 @@
   --bg-subtle: #F5F8FA;
   --border: #E2E8F0;
   --border-strong: #CBD5E1;
+
+  /* Premium Gradient Design Tokens */
+  --gradient-primary: linear-gradient(135deg, #027F81 0%, #102A43 100%);
+  --gradient-premium: linear-gradient(135deg, #102A43 0%, #027F81 100%);
+  --gradient-button: linear-gradient(135deg, #029597 0%, #016567 100%);
+  --gradient-soft: linear-gradient(135deg, #E6F5F3 0%, #F8FCFF 100%);
+  --gradient-success: linear-gradient(135deg, #E8F8EF 0%, #F5FCF8 100%);
+  --gradient-warning: linear-gradient(135deg, #FFF3DD 0%, #FFFAF2 100%);
+  --gradient-info: linear-gradient(135deg, #EAF2FF 0%, #F8FAFF 100%);
+  --gradient-page: linear-gradient(180deg, #F4F9F9 0%, #FFFFFF 100%);
 
   /* Semantic Status Colours */
   --success: #15803D;

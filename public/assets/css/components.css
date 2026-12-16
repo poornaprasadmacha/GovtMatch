@@ -129,15 +129,25 @@
 }
 
 .btn--primary {
-  background-color: var(--primary);
+  background: var(--gradient-button);
   color: #FFFFFF;
-  border-color: var(--primary);
+  border-color: transparent;
 }
 
 .btn--primary:hover:not(:disabled) {
-  background-color: var(--primary-dark);
-  border-color: var(--primary-dark);
+  background: var(--primary-dark);
   color: #FFFFFF;
+}
+
+.btn--white {
+  background-color: #FFFFFF;
+  color: #102A43;
+  border-color: #FFFFFF;
+}
+
+.btn--white:hover:not(:disabled) {
+  background-color: #F5F8FA;
+  color: #102A43;
 }
 
 .btn--navy {
@@ -213,8 +223,29 @@
 }
 
 .card--highlight {
-  background-color: var(--primary-light);
+  background: var(--gradient-soft);
   border: 1px solid #B7DFDF;
+}
+
+.card--premium-gradient {
+  background: var(--gradient-premium);
+  color: #FFFFFF;
+  border: 1px solid #027F81;
+}
+
+.card--success-gradient {
+  background: var(--gradient-success);
+  border: 1px solid var(--success-border);
+}
+
+.card--warning-gradient {
+  background: var(--gradient-warning);
+  border: 1px solid var(--warning-border);
+}
+
+.card--info-gradient {
+  background: var(--gradient-info);
+  border: 1px solid var(--info-border);
 }
 
 .card__header {
@@ -377,19 +408,19 @@ textarea.form-control {
 }
 
 .alert--info {
-  background-color: var(--info-bg);
+  background: var(--gradient-info);
   border-color: var(--info-border);
   color: var(--navy);
 }
 
 .alert--success {
-  background-color: var(--success-bg);
+  background: var(--gradient-success);
   border-color: var(--success-border);
   color: var(--success);
 }
 
 .alert--warning {
-  background-color: var(--warning-bg);
+  background: var(--gradient-warning);
   border-color: var(--warning-border);
   color: var(--warning);
 }
@@ -635,7 +666,7 @@ textarea.form-control {
 
 .progress-bar__fill {
   height: 100%;
-  background-color: var(--primary);
+  background: var(--gradient-button);
 }
 
 /* Pagination */
@@ -716,8 +747,8 @@ textarea.form-control {
 }
 
 .filter-chip.is-active {
-  background-color: var(--navy);
-  border-color: var(--navy);
+  background: var(--gradient-primary);
+  border-color: #027F81;
   color: #FFFFFF;
 }
 
@@ -883,14 +914,14 @@ textarea.form-control {
   max-width: 440px;
   margin: 0 auto;
   z-index: 70;
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-strong);
+  background: var(--gradient-soft);
+  border: 1px solid #B7DFDF;
   border-radius: var(--radius-lg);
-  padding: 10px 12px;
+  padding: 9px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 .offline-banner {
