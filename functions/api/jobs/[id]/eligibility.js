@@ -33,7 +33,7 @@ export async function onRequestGet({ request, env, params }) {
         job_id: job.job_id,
         overall_status: evalRes.overall_status,
         preview_only: true,
-        message: 'Upgrade to GovtMatch Premium (INR 49/year) for full condition-by-condition eligibility explanations.',
+        message: 'Upgrade to GovtMatch Premium (₹49/year) for full condition-by-condition eligibility explanations.',
       },
     });
   }

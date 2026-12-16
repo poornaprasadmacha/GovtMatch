@@ -118,7 +118,7 @@ export function mountPublicShell({ activePath = window.location.pathname, user =
             <ul class="site-footer__list">
               <li><a href="/jobs">Government Jobs</a></li>
               <li><a href="/updates">Updates</a></li>
-              <li><a href="/pricing">Premium (INR 49/yr)</a></li>
+              <li><a href="/pricing">Premium (&#8377;49/yr)</a></li>
               <li><a href="/help">Help</a></li>
             </ul>
           </div>

@@ -87,9 +87,9 @@ export function renderEmailTemplate({ emailType, user, jobs = [], appUrl = 'http
       subject: 'Your GovtMatch Premium is active',
       html: buildBrandedEmailHtml({
         appUrl,
-        preheader: 'Annual GovtMatch Premium (INR 49/year) is now active.',
+        preheader: 'Annual GovtMatch Premium (₹49/year) is now active.',
         heading: 'GovtMatch Premium active',
-        bodyHtml: `<p style="margin:0;">Your INR 49 annual membership is confirmed. Full eligibility explanations, email alerts, and deadline reminders are active.</p>`,
+        bodyHtml: `<p style="margin:0;">Your ₹49 annual membership is confirmed. Full eligibility explanations, email alerts, and deadline reminders are active.</p>`,
         ctaText: 'View Eligible Jobs',
         ctaUrl: `${appUrl}/eligible-jobs`,
       }),

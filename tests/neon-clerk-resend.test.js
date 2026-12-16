@@ -71,7 +71,7 @@ test('Neon configuration validation and Resend branded email template formatting
     appUrl: 'https://govtmatch.ceeras.in',
   });
   assert.equal(tpl.subject, 'Your GovtMatch Premium is active');
-  assert.match(tpl.html, /INR 49/);
+  assert.match(tpl.html, /₹49/);
   assert.match(tpl.html, /#027F81/);
   assert.ok(!/box-shadow/i.test(tpl.html));
   assert.ok(!/by CEERAS/i.test(tpl.html));

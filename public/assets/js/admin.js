@@ -57,7 +57,7 @@ async function renderOverview(root) {
     ['Closing Soon (7d)', d.closing_soon],
     ['Draft Notifications', d.draft_notifications],
     ['Payments Received', d.payments_received],
-    ['Verified Revenue', `INR ${d.verified_revenue_inr || 0}`],
+    ['Verified Revenue', `₹${d.verified_revenue_inr || 0}`],
     ['Refunds', d.refunds],
     ['Pending Emails', d.pending_emails],
     ['Failed Emails', d.failed_emails],
@@ -256,7 +256,7 @@ async function renderNotificationWizard(root, config) {
         <div class="form-group"><label class="form-label">SC/ST Relaxation (Yrs)</label><input type="number" class="form-control p-rel-sc" value="5"></div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label class="form-label">Basic Salary Min (INR)</label><input type="number" class="form-control p-sal-min" value="44900"></div>
+        <div class="form-group"><label class="form-label">Basic Salary Min (₹)</label><input type="number" class="form-control p-sal-min" value="44900"></div>
         <div class="form-group"><label class="form-label">Pay Level</label><input class="form-control p-pay-level" value="Level 7"></div>
         <div class="form-group"><label class="form-label">Selection Process (comma-separated)</label><input class="form-control p-sel" value="CBT Only, No Interview"></div>
       </div>

@@ -2215,9 +2215,9 @@ function buildEmailContent_(emailType, user, jobs) {
       '<p style="margin:16px 0 4px;"><a href="' + appUrl + '/onboarding" class="email-btn" style="display:inline-block;padding:11px 18px;background:#027F81;color:#FFFFFF;text-decoration:none;border-radius:6px;font-size:14px;font-weight:600;">View in GovtMatch</a></p>';
   } else if (emailType === 'PAYMENT_CONFIRMATION') {
     subject = 'Your GovtMatch Premium is active';
-    preheader = 'INR 49 annual membership active.';
+    preheader = '₹49 annual membership active.';
     bodyRows = '<h1 style="margin:0 0 10px;font-size:18px;line-height:1.25;color:#15803D;">Your GovtMatch Premium is active</h1>' +
-      '<p style="margin:0 0 14px;">Payment of <strong>INR 49</strong> verified.</p>' +
+      '<p style="margin:0 0 14px;">Payment of <strong>₹49</strong> verified.</p>' +
       '<p style="margin:16px 0 4px;"><a href="' + appUrl + '/membership" class="email-btn" style="display:inline-block;padding:11px 18px;background:#027F81;color:#FFFFFF;text-decoration:none;border-radius:6px;font-size:14px;font-weight:600;">View in GovtMatch</a></p>';
   } else if (emailType === 'DEADLINE_REMINDER') {
     subject = 'Application deadline reminder';
@@ -2229,9 +2229,9 @@ function buildEmailContent_(emailType, user, jobs) {
     bodyRows = '<h1 style="margin:0 0 10px;font-size:18px;line-height:1.25;color:#102A43;">Recruitment Update</h1>' + renderJobsTableHtml_(jobs, appUrl);
   } else if (emailType === 'MEMBERSHIP_EXPIRY_REMINDER') {
     subject = 'Membership expires in 7 days';
-    preheader = 'Renew GovtMatch Premium for INR 49/year.';
+    preheader = 'Renew GovtMatch Premium for ₹49/year.';
     bodyRows = '<h1 style="margin:0 0 10px;font-size:18px;line-height:1.25;color:#102A43;">Membership expires soon</h1>' +
-      '<p style="margin:0 0 14px;">Renew manually for INR 49/year to continue alerts.</p>' +
+      '<p style="margin:0 0 14px;">Renew manually for ₹49/year to continue alerts.</p>' +
       '<p style="margin:16px 0 4px;"><a href="' + appUrl + '/pricing" class="email-btn" style="display:inline-block;padding:11px 18px;background:#027F81;color:#FFFFFF;text-decoration:none;border-radius:6px;font-size:14px;font-weight:600;">Renew in GovtMatch</a></p>';
   } else {
     subject = (jobs ? jobs.length : 'New') + ' new jobs matching your profile';
