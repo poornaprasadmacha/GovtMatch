@@ -66,10 +66,10 @@ export async function initHomepage() {
     const s = config.stats || { published_jobs: 0, closing_soon: 0, central_jobs: 0, psu_jobs: 0, state_jobs: 0, updates_count: 0 };
     statsContainer.className = 'stats-strip';
     statsContainer.innerHTML = `
-      <div class="stats-strip__cell"><div class="stats-strip__label">Published Jobs</div><div class="stats-strip__value">${esc(s.published_jobs)}</div><div class="stats-strip__sub">Active official notifications</div></div>
-      <div class="stats-strip__cell"><div class="stats-strip__label">Closing Within 7 Days</div><div class="stats-strip__value">${esc(s.closing_soon)}</div><div class="stats-strip__sub">Verify deadlines in official PDFs</div></div>
-      <div class="stats-strip__cell"><div class="stats-strip__label">Central &amp; PSU Posts</div><div class="stats-strip__value">${esc((s.central_jobs || 0) + (s.psu_jobs || 0))}</div><div class="stats-strip__sub">All-India opportunities</div></div>
-      <div class="stats-strip__cell"><div class="stats-strip__label">State &amp; Updates</div><div class="stats-strip__value">${esc(s.state_jobs || 0)}</div><div class="stats-strip__sub">${esc(s.updates_count || 0)} recruitment updates</div></div>
+      <div class="stats-strip__cell"><div class="stats-strip__label"><span class="stats-label--desktop">Published Jobs</span><span class="stats-label--mobile">Active Jobs</span></div><div class="stats-strip__value">${esc(s.published_jobs)}</div><div class="stats-strip__sub">Active official notifications</div></div>
+      <div class="stats-strip__cell"><div class="stats-strip__label"><span class="stats-label--desktop">Closing Within 7 Days</span><span class="stats-label--mobile">Closing Soon</span></div><div class="stats-strip__value">${esc(s.closing_soon)}</div><div class="stats-strip__sub">Verify deadlines in official PDFs</div></div>
+      <div class="stats-strip__cell"><div class="stats-strip__label"><span class="stats-label--desktop">Central &amp; PSU Posts</span><span class="stats-label--mobile">Central &amp; PSU</span></div><div class="stats-strip__value">${esc((s.central_jobs || 0) + (s.psu_jobs || 0))}</div><div class="stats-strip__sub">All-India opportunities</div></div>
+      <div class="stats-strip__cell"><div class="stats-strip__label"><span class="stats-label--desktop">State &amp; Updates</span><span class="stats-label--mobile">State Jobs</span></div><div class="stats-strip__value">${esc(s.state_jobs || 0)}</div><div class="stats-strip__sub">${esc(s.updates_count || 0)} recruitment updates</div></div>
     `;
   }
 

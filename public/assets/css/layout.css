@@ -83,6 +83,15 @@
   margin-bottom: -6px;
 }
 
+.hero__copy-mobile,
+.stats-label--mobile {
+  display: none;
+}
+
+.hero__highlight {
+  color: var(--primary);
+}
+
 .hero__grid > * {
   min-width: 0;
 }

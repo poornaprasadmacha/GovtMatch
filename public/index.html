@@ -19,7 +19,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Aboreto&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/css/app.min.css">
-  <link rel="preload" as="image" type="image/webp" href="/assets/images/eligibility-illustration.webp">
+  <link rel="preload" as="image" type="image/webp" href="/assets/images/eligibility-illustration.webp" media="(min-width: 768px)">
+  <link rel="preload" as="image" type="image/webp" href="/assets/images/hero-mobile.webp" media="(max-width: 767.98px)">
   <link rel="modulepreload" href="/assets/js/boot.js">
   <link rel="modulepreload" href="/assets/js/app.js">
   <link rel="modulepreload" href="/assets/js/components.js">
@@ -31,30 +32,42 @@
   <main id="main-content" class="home-main">
     <section class="hero">
       <div class="container hero__grid">
-        <div>
-          <h1 class="hero__title">Government jobs matching your exact eligibility.</h1>
-          <p class="hero__subtitle" style="font-size:0.875rem;margin-bottom:12px;">Verified Central, State, and PSU notifications matched by age, education, category, and experience.</p>
-          <div class="hero__cta" style="margin-bottom:12px;">
-            <a href="/login?intent=start" class="btn btn--primary">Find Eligible Jobs</a>
-            <a href="/jobs" class="btn btn--secondary">Browse Jobs</a>
+        <div class="hero__left">
+          <div class="hero__intro">
+            <h1 class="hero__title">
+              <span class="hero__copy-desktop">Government jobs matching your exact eligibility.</span>
+              <span class="hero__copy-mobile">Find government jobs <span class="hero__highlight">you qualify for.</span></span>
+            </h1>
+            <p class="hero__subtitle" style="font-size:0.875rem;margin-bottom:12px;">
+              <span class="hero__copy-desktop">Verified Central, State, and PSU notifications matched by age, education, category, and experience.</span>
+              <span class="hero__copy-mobile">Matched to your age, education and experience.</span>
+            </p>
           </div>
-          <form id="hero-search-form" class="hero__search-bar" role="search">
-            <label for="hero-search-input" class="sr-only">Search jobs</label>
-            <input id="hero-search-input" type="search" placeholder="Search jobs, qualifications...">
-            <button type="submit" class="btn btn--navy btn--sm">Search</button>
-          </form>
-          <div class="chip-bar chip-bar--wrap" style="margin-top:10px;" aria-label="Quick Filters">
-            <a href="/jobs?scope=CENTRAL" class="filter-chip">Central</a>
-            <a href="/jobs?scope=STATE" class="filter-chip">State</a>
-            <a href="/jobs?scope=PSU" class="filter-chip">PSU</a>
-            <a href="/jobs?fresher=true" class="filter-chip">Freshers</a>
-            <a href="/jobs?cbt_only=true" class="filter-chip">CBT Only</a>
+          <div class="hero__actions">
+            <div class="hero__cta" style="margin-bottom:12px;">
+              <a href="/login?intent=start" class="btn btn--primary">Find Eligible Jobs</a>
+              <a href="/jobs" class="btn btn--secondary">Browse Jobs</a>
+            </div>
+            <form id="hero-search-form" class="hero__search-bar" role="search">
+              <label for="hero-search-input" class="sr-only">Search jobs</label>
+              <input id="hero-search-input" type="search" placeholder="Search jobs, qualifications...">
+              <button type="submit" class="btn btn--navy btn--sm">Search</button>
+            </form>
+            <div class="chip-bar" style="margin-top:10px;" aria-label="Quick Filters">
+              <a href="/jobs?scope=CENTRAL" class="filter-chip">Central</a>
+              <a href="/jobs?scope=STATE" class="filter-chip">State</a>
+              <a href="/jobs?scope=PSU" class="filter-chip">PSU</a>
+              <a href="/jobs?fresher=true" class="filter-chip">Freshers</a>
+              <a href="/jobs?cbt_only=true" class="filter-chip">CBT Only</a>
+            </div>
           </div>
         </div>
 
         <div class="hero__media">
           <picture>
-            <source srcset="/assets/images/eligibility-illustration.webp" type="image/webp">
+            <source media="(max-width: 767.98px)" srcset="/assets/images/hero-mobile.webp" type="image/webp">
+            <source media="(max-width: 767.98px)" srcset="/assets/images/hero-mobile.png" type="image/png">
+            <source media="(min-width: 768px)" srcset="/assets/images/eligibility-illustration.webp" type="image/webp">
             <img
               src="/assets/images/eligibility-illustration.png"
               alt="Government job aspirant with verified eligibility checklist"
