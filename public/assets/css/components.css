@@ -78,6 +78,7 @@
   color: var(--navy);
   text-decoration: none;
   position: relative;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
 }
 
 .icon-btn:hover {
@@ -98,6 +99,7 @@
   align-items: center;
   justify-content: center;
   text-decoration: none;
+  transition: background-color 160ms ease, border-color 160ms ease;
 }
 
 /* Buttons */
@@ -117,10 +119,15 @@
   background-color: transparent;
   text-decoration: none;
   white-space: nowrap;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .btn:hover {
   text-decoration: none;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.985);
 }
 
 .btn:disabled {
@@ -556,6 +563,7 @@ textarea.form-control {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
   padding: var(--space-5);
+  animation: gmFadeIn 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .modal__header {
@@ -692,6 +700,10 @@ textarea.form-control {
   display: none;
 }
 
+.mobile-only-flex {
+  display: none;
+}
+
 /* Organisation Monogram Avatar */
 .org-monogram {
   width: 32px;
@@ -721,6 +733,11 @@ textarea.form-control {
   padding-bottom: 2px;
 }
 
+.chip-bar--wrap {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+
 .chip-bar::-webkit-scrollbar {
   display: none;
 }
@@ -738,6 +755,7 @@ textarea.form-control {
   background-color: var(--bg-card);
   color: var(--text-primary);
   flex-shrink: 0;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 140ms ease;
 }
 
 .filter-chip:hover {
@@ -774,6 +792,7 @@ textarea.form-control {
   background-color: var(--bg-card);
   width: 100%;
   text-align: left;
+  transition: background-color 150ms ease;
 }
 
 .settings-row:last-child {
@@ -809,6 +828,11 @@ textarea.form-control {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   margin-bottom: 8px;
+  transition: border-color 160ms ease;
+}
+
+.accordion:hover {
+  border-color: #B7DFDF;
 }
 
 .accordion summary {
@@ -825,6 +849,14 @@ textarea.form-control {
   min-height: 44px;
 }
 
+.accordion summary svg {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.accordion[open] > summary svg {
+  transform: rotate(90deg);
+}
+
 .accordion summary::-webkit-details-marker {
   display: none;
 }
@@ -835,6 +867,7 @@ textarea.form-control {
   color: var(--text-primary);
   border-top: 1px solid var(--border);
   padding-top: 10px;
+  animation: gmFadeIn 160ms ease;
 }
 
 /* Mobile Bottom Filter Sheet */
@@ -844,6 +877,17 @@ textarea.form-control {
   background-color: rgba(16, 42, 67, 0.45);
   z-index: 95;
   display: none;
+}
+
+@keyframes gmSheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .filter-sheet-backdrop.is-open {
@@ -862,6 +906,7 @@ textarea.form-control {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  animation: gmSheetUp 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .filter-sheet__head {

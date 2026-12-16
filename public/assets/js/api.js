@@ -5,6 +5,7 @@
 import { getCookie } from './utils.js';
 
 let cachedConfig = null;
+let configPromise = null;
 const CONFIG_STORAGE_KEY = 'gm_public_config_v1';
 const CONFIG_MAX_AGE_MS = 10 * 60 * 1000;
 
@@ -104,8 +105,15 @@ export async function getConfig() {
       .catch(() => {});
     return cachedConfig;
   }
-  const res = await apiRequest('/api/config');
-  cachedConfig = res.data;
-  writeSwrCache(CONFIG_STORAGE_KEY, res.data);
-  return cachedConfig;
+  if (configPromise) return configPromise;
+  configPromise = apiRequest('/api/config')
+    .then((res) => {
+      cachedConfig = res.data;
+      writeSwrCache(CONFIG_STORAGE_KEY, res.data);
+      return cachedConfig;
+    })
+    .finally(() => {
+      configPromise = null;
+    });
+  return configPromise;
 }

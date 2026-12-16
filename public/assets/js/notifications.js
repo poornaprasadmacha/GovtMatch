@@ -8,14 +8,21 @@ import { mountPublicShell, mountUserShell, renderEmptyState } from './components
 import { esc, formatDate } from './utils.js';
 
 export async function initUpdatesPage() {
-  mountPublicShell({ activePath: '/updates', user: getCachedUserHint() });
+  const appShell = document.querySelector('.app-shell');
+  const cachedUser = getCachedUserHint();
+  if (appShell) appShell.classList.toggle('is-guest-shell', !cachedUser);
+  mountPublicShell({ activePath: '/updates', user: cachedUser });
   const [config, session] = await Promise.all([
     getConfig().catch(() => ({})),
     getSessionState(),
   ]);
+  const headerEl = document.getElementById('site-header');
+  if (appShell) appShell.classList.toggle('is-guest-shell', !session.authenticated);
   if (session.authenticated) {
+    if (headerEl) headerEl.hidden = true;
     mountUserShell({ activePage: 'updates', user: session.user, demoMode: config.demo_mode });
   } else {
+    if (headerEl) headerEl.hidden = false;
     mountPublicShell({ activePath: '/updates', user: null, demoMode: config.demo_mode });
   }
 
@@ -51,6 +58,14 @@ export async function initUpdatesPage() {
   try {
     await fetchSwrJson('/api/jobs/updates', { cacheKey: 'gm_public_updates_v1', maxAgeMs: 10 * 60 * 1000, onData: renderUpdates });
   } catch (err) {
-    root.innerHTML = `<div class="alert alert--error">${esc(err.message)}</div>`;
+    if (err.code === 'BACKEND_UNCONFIGURED' || err.status === 503) {
+      root.innerHTML = renderEmptyState({
+        title: 'No recruitment updates published',
+        description: 'Official exam schedules, admit card releases, corrigendums, and results will appear here.',
+        actionHtml: '<a href="/jobs" class="btn btn--secondary btn--sm">Browse Jobs</a>',
+      });
+    } else {
+      root.innerHTML = `<div class="alert alert--error">${esc(err.message)}</div>`;
+    }
   }
 }

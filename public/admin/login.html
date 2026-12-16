@@ -18,12 +18,14 @@
 </head>
 <body>
   <header id="site-header"></header>
-  <main class="container" style="padding:48px 16px;max-width:480px;">
-    <div class="card">
+  <main class="container auth-main">
+    <div class="card" style="padding:18px;border-radius:14px;">
       <span class="badge badge--navy" style="margin-bottom:10px;">Restricted Access</span>
       <h1 style="font-size:1.375rem;color:var(--navy);margin-bottom:6px;">GovtMatch Admin Portal</h1>
-      <p style="font-size:0.875rem;color:var(--text-secondary);margin-bottom:20px;">Sign in using an authorised administrator account configured in the server-side Admins allowlist or Super Admin setting.</p>
-      <div id="admin-clerk-signin" style="display:flex;justify-content:center;margin-bottom:14px;"></div>
+      <p style="font-size:0.875rem;color:var(--text-secondary);margin-bottom:18px;">Sign in using an authorised administrator account configured in the server-side Admins allowlist or Super Admin setting.</p>
+      <div id="admin-clerk-signin" style="display:flex;justify-content:center;margin-bottom:12px;">
+        <div class="skeleton" style="width:100%;height:44px;"></div>
+      </div>
       <div id="admin-signin-status"></div>
     </div>
   </main>

@@ -2,7 +2,22 @@
 
 .app-shell {
   display: flex;
-  min-height: 100vh;
+  flex: 1 0 auto;
+}
+
+.app-shell.is-guest-shell {
+  display: block;
+}
+
+.app-shell.is-guest-shell .app-sidebar,
+.app-shell.is-guest-shell .app-topbar {
+  display: none;
+}
+
+.app-shell.is-guest-shell .app-content {
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 16px 14px 28px;
 }
 
 .app-sidebar {
@@ -65,6 +80,7 @@
   font-weight: 500;
   color: var(--text-primary);
   text-decoration: none;
+  transition: background-color 150ms ease, color 150ms ease;
 }
 
 .sidebar-link:hover {
@@ -275,6 +291,11 @@
   font-weight: 500;
   color: var(--text-secondary);
   text-decoration: none;
+  transition: color 150ms ease, transform 140ms ease;
+}
+
+.mobile-bottom-nav__item:active {
+  transform: scale(0.95);
 }
 
 .mobile-bottom-nav__item[aria-current="page"] {

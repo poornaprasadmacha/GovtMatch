@@ -1,11 +1,11 @@
 /**
- * GovtMatch Safe Service Worker (Cache v3)
+ * GovtMatch Safe Service Worker (Cache v4)
  * Caches public app shell, CSS, public JS, SVG icons, and public job feeds.
  * Strictly NEVER caches auth, private profiles, payments, eligibility evaluations, or admin APIs.
  */
 
-const SHELL_CACHE = 'gm-shell-v3';
-const PUBLIC_API_CACHE = 'gm-public-api-v3';
+const SHELL_CACHE = 'gm-shell-v4';
+const PUBLIC_API_CACHE = 'gm-public-api-v4';
 
 const PRECACHE_URLS = [
   '/',

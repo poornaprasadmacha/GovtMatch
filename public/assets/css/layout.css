@@ -30,6 +30,7 @@
   text-decoration: none;
   padding: 6px 2px;
   border-bottom: 2px solid transparent;
+  transition: color 160ms ease, border-color 160ms ease;
 }
 
 .site-nav__link:hover,
@@ -185,12 +186,14 @@
   border-radius: var(--radius-lg);
   text-decoration: none;
   color: inherit;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .sector-row:hover {
   background-color: var(--primary-light);
   border-color: #B7DFDF;
   text-decoration: none;
+  transform: translateY(-1px);
 }
 
 .sector-row__left {
@@ -466,10 +469,12 @@
   flex-direction: column;
   gap: 6px;
   cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .job-card:hover {
   border-color: var(--primary);
+  transform: translateY(-1px);
 }
 
 .job-card.is-selected {
@@ -586,6 +591,22 @@
   align-items: start;
 }
 
+.jobs-layout.jobs-layout--empty {
+  grid-template-columns: 256px minmax(0, 1fr);
+}
+
+.auth-main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 14px;
+}
+
+.auth-main > .card {
+  width: 100%;
+  max-width: 440px;
+}
+
 .filter-panel {
   background-color: var(--bg-card);
   border: 1px solid var(--border);
@@ -636,7 +657,7 @@
   background-color: var(--navy);
   color: #CBD5E1;
   padding: 24px 0 18px;
-  margin-top: 24px;
+  margin-top: auto;
 }
 
 .site-footer .brand-logo__govt,

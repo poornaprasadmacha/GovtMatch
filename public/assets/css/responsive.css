@@ -1,7 +1,8 @@
 /* GovtMatch - Mobile-First Responsive Breakpoints (320px to 1440px+) */
 
 @media (max-width: 1180px) {
-  .jobs-layout {
+  .jobs-layout,
+  .jobs-layout.jobs-layout--empty {
     grid-template-columns: 248px minmax(0, 1fr);
   }
 
@@ -52,7 +53,8 @@
     grid-template-columns: 1fr;
   }
 
-  .jobs-layout {
+  .jobs-layout,
+  .jobs-layout.jobs-layout--empty {
     grid-template-columns: 1fr;
   }
 
@@ -75,6 +77,10 @@
     display: none;
   }
 
+  .mobile-only-flex {
+    display: inline-flex;
+  }
+
   .hero-preview .chip-bar {
     flex-wrap: wrap;
   }
@@ -90,11 +96,15 @@
   }
 
   .hero {
-    padding: 14px 0 16px;
+    padding: 14px 0 12px;
+  }
+
+  .hero__grid > div:first-child {
+    padding-bottom: 6px;
   }
 
   .section--stats {
-    padding: 12px 0 16px;
+    padding: 0 0 14px;
   }
 
   .hero__title {
@@ -209,6 +219,12 @@
 @media (max-width: 640px) {
   .hero__media {
     display: none;
+  }
+
+  .filter-chip {
+    min-height: 32px;
+    padding: 4px 10px;
+    font-size: 0.75rem;
   }
 }
 

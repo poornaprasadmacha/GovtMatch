@@ -178,6 +178,7 @@ export async function initClerkSignIn({ buttonContainerId, statusContainerId, ad
       });
 
       if (container && typeof clerk.mountSignIn === 'function') {
+        container.innerHTML = '';
         clerk.mountSignIn(container, {
           routing: 'hash',
           appearance: {
@@ -193,6 +194,7 @@ export async function initClerkSignIn({ buttonContainerId, statusContainerId, ad
       }
       return;
     } catch (err) {
+      if (container) container.innerHTML = '';
       if (statusEl) statusEl.innerHTML = `<div class="alert alert--error">${err.message}</div>`;
       return;
     }
@@ -202,6 +204,7 @@ export async function initClerkSignIn({ buttonContainerId, statusContainerId, ad
   if (config.google_client_id) {
     const renderGsi = () => {
       if (!window.google?.accounts?.id) return false;
+      if (container) container.innerHTML = '';
       window.google.accounts.id.initialize({
         client_id: config.google_client_id,
         callback: async (response) => {
@@ -224,14 +227,18 @@ export async function initClerkSignIn({ buttonContainerId, statusContainerId, ad
     };
     if (!renderGsi()) {
       loadScriptTag('https://accounts.google.com/gsi/client').then(renderGsi).catch(() => {
+        if (container) container.innerHTML = '';
         if (statusEl) statusEl.innerHTML = '<div class="alert alert--error">Unable to load sign-in SDK.</div>';
       });
     }
     return;
   }
 
+  if (container) container.innerHTML = '';
   if (statusEl) {
-    statusEl.innerHTML = '<div class="alert alert--info"><span>Configure <code>CLERK_PUBLISHABLE_KEY</code> and <code>CLERK_SECRET_KEY</code> in Cloudflare Pages environment variables to enable Sign-In.</span></div>';
+    statusEl.innerHTML = adminLogin
+      ? '<div class="alert alert--info">Administrator sign-in provider is not configured on this environment yet.</div>'
+      : '<div class="alert alert--info" style="flex-direction:column;gap:10px;"><span>Sign-in is temporarily unavailable. You can still browse all public job notifications.</span><a href="/jobs" class="btn btn--secondary btn--sm" style="align-self:flex-start;">Browse Government Jobs</a></div>';
   }
 }
 

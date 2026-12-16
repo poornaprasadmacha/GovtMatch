@@ -38,7 +38,10 @@ export async function initJobsListing() {
   const fillSelect = (id, list) => {
     const sel = document.getElementById(id);
     if (sel && Array.isArray(list)) {
-      list.forEach((v) => sel.insertAdjacentHTML('beforeend', `<option value="${esc(v)}">${esc(v)}</option>`));
+      list.forEach((v) => {
+        const label = typeof v === 'string' ? v : (v?.name || v?.label || v?.code || '');
+        if (label) sel.insertAdjacentHTML('beforeend', `<option value="${esc(label)}">${esc(label)}</option>`);
+      });
     }
   };
   fillSelect('filter-category', masters.recruitment_categories);
@@ -81,6 +84,7 @@ export async function initJobsListing() {
     if (!sheetBody.contains(form)) sheetBody.appendChild(form);
     sheetBackdrop.hidden = false;
     sheetBackdrop.classList.add('is-open');
+    toggleBtn?.setAttribute('aria-expanded', 'true');
     closeSheetBtn?.focus();
   }
 
@@ -88,6 +92,7 @@ export async function initJobsListing() {
     if (!sheetBackdrop) return;
     sheetBackdrop.classList.remove('is-open');
     sheetBackdrop.hidden = true;
+    toggleBtn?.setAttribute('aria-expanded', 'false');
     if (filterPanel && form && window.innerWidth > 1024 && !filterPanel.contains(form)) {
       filterPanel.appendChild(form);
     }
@@ -253,6 +258,7 @@ export async function initJobsListing() {
     window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
     listEl.innerHTML = '<div class="skeleton-card"><div class="skeleton" style="width:45%;"></div><div class="skeleton" style="width:80%;"></div></div>';
 
+    const jobsLayout = document.querySelector('.jobs-layout');
     const renderJobsPayload = (res) => {
       let items = res.data?.items || [];
       if (params.get('eligible_only') === 'true') {
@@ -264,6 +270,8 @@ export async function initJobsListing() {
       if (sheetApplyBtn) sheetApplyBtn.textContent = `Show ${shownCount} matching jobs`;
 
       if (items.length === 0) {
+        if (previewEl) previewEl.hidden = true;
+        jobsLayout?.classList.add('jobs-layout--empty');
         listEl.innerHTML = renderEmptyState({
           title: 'No matching jobs found',
           description: 'Try clearing one or more filters.',
@@ -278,6 +286,9 @@ export async function initJobsListing() {
         pagEl.innerHTML = '';
         return;
       }
+
+      if (previewEl) previewEl.hidden = false;
+      jobsLayout?.classList.remove('jobs-layout--empty');
 
       if (!selectedJobId || !items.some((i) => i.job_id === selectedJobId)) {
         selectedJobId = items[0].job_id;
@@ -327,11 +338,14 @@ export async function initJobsListing() {
         renderJobsPayload(res);
       }
     } catch (err) {
-      if (err.code === 'BACKEND_UNCONFIGURED') {
+      if (err.code === 'BACKEND_UNCONFIGURED' || err.status === 503) {
         if (countEl) countEl.textContent = '0 jobs';
+        if (previewEl) previewEl.hidden = true;
+        jobsLayout?.classList.add('jobs-layout--empty');
         listEl.innerHTML = renderEmptyState({
-          title: 'No live jobs connected',
-          description: 'Connect Neon Postgres in environment variables to display live notifications.',
+          title: 'No recruitment notifications published yet',
+          description: 'Published Central, State, and PSU notifications will appear here.',
+          actionHtml: '<a href="/" class="btn btn--secondary btn--sm">Back to Home</a>',
         });
         renderQuickPreview(null);
         pagEl.innerHTML = '';
@@ -550,7 +564,19 @@ export async function initJobDetails() {
 
     document.getElementById('report-issue-btn')?.addEventListener('click', () => openReportModal(job.job_id));
   } catch (err) {
-    container.innerHTML = `<div class="alert alert--error">${esc(err.message)}</div>`;
+    if (err.status === 404 || err.status === 503 || err.code === 'NOT_FOUND' || err.code === 'BACKEND_UNCONFIGURED') {
+      container.innerHTML = renderEmptyState({
+        title: 'Recruitment notification not found',
+        description: 'This notification may have expired, been removed, or is not available yet.',
+        actionHtml: '<a href="/jobs" class="btn btn--primary btn--sm">Browse All Jobs</a>',
+      });
+    } else {
+      container.innerHTML = renderEmptyState({
+        title: 'Unable to load job details',
+        description: err.message || 'Please try again shortly.',
+        actionHtml: '<a href="/jobs" class="btn btn--secondary btn--sm">Back to Jobs</a>',
+      });
+    }
   }
 }
 
