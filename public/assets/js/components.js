@@ -118,42 +118,60 @@ export function mountPublicShell({ activePath = window.location.pathname, user =
   if (footerEl) {
     footerEl.className = 'site-footer';
     footerEl.innerHTML = `
-      <div class="container">
-        <div class="site-footer__grid">
-          <div>
-            ${renderLogo({ href: '/', dark: true })}
-            <p style="margin-top:8px;font-size:0.8125rem;color:#BCCCDC;">Right Jobs. Right Eligibility.</p>
+      <div class="site-footer__art" aria-hidden="true">
+        <picture>
+          <source media="(max-width: 767.98px)" srcset="/assets/images/footer-mobile.webp" type="image/webp">
+          <source media="(min-width: 768px)" srcset="/assets/images/footer-desktop.webp" type="image/webp">
+          <img
+            src="/assets/images/footer-desktop.webp"
+            alt=""
+            width="1920"
+            height="640"
+            loading="lazy"
+            decoding="async"
+            class="site-footer__img"
+          >
+        </picture>
+      </div>
+      <div class="site-footer__body">
+        <div class="container">
+          <div class="site-footer__grid">
+            <div class="site-footer__brand">
+              ${renderLogo({ href: '/', dark: true })}
+              <p class="site-footer__tagline">Right Jobs. Right Eligibility.</p>
+            </div>
+            <div>
+              <div class="site-footer__heading">Platform</div>
+              <ul class="site-footer__list">
+                <li><a href="/jobs">Government Jobs</a></li>
+                <li><a href="/updates">Updates</a></li>
+                <li><a href="/pricing">Premium (&#8377;49/yr)</a></li>
+                <li><a href="/help">Help</a></li>
+              </ul>
+            </div>
+            <div>
+              <div class="site-footer__heading">GovtMatch</div>
+              <ul class="site-footer__list">
+                <li><a href="/about">About</a></li>
+                <li><a href="/contact">Contact</a></li>
+                <li><a href="/disclaimer">Disclaimer</a></li>
+                <li><a href="/admin/login">Admin</a></li>
+              </ul>
+            </div>
+            <div>
+              <div class="site-footer__heading">Legal</div>
+              <ul class="site-footer__list">
+                <li><a href="/privacy">Privacy Policy</a></li>
+                <li><a href="/terms">Terms</a></li>
+                <li><a href="/refund">Refund Policy</a></li>
+              </ul>
+            </div>
           </div>
-          <div>
-            <div class="site-footer__heading">Platform</div>
-            <ul class="site-footer__list">
-              <li><a href="/jobs">Government Jobs</a></li>
-              <li><a href="/updates">Updates</a></li>
-              <li><a href="/pricing">Premium (&#8377;49/yr)</a></li>
-              <li><a href="/help">Help</a></li>
-            </ul>
+          <p class="site-footer__disclaimer">GovtMatch is an independent recruitment information and eligibility platform and is not affiliated with any government agency or recruiting authority.</p>
+          <div class="site-footer__bottom">
+            <span>&copy; ${new Date().getFullYear()} GovtMatch. All rights reserved.</span>
+            <span>govtmatch.ceeras.in</span>
           </div>
-          <div>
-            <div class="site-footer__heading">GovtMatch</div>
-            <ul class="site-footer__list">
-              <li><a href="/about">About</a></li>
-              <li><a href="/contact">Contact</a></li>
-              <li><a href="/disclaimer">Disclaimer</a></li>
-              <li><a href="/admin/login">Admin</a></li>
-            </ul>
-          </div>
-          <div>
-            <div class="site-footer__heading">Legal</div>
-            <ul class="site-footer__list">
-              <li><a href="/privacy">Privacy Policy</a></li>
-              <li><a href="/terms">Terms</a></li>
-              <li><a href="/refund">Refund Policy</a></li>
-            </ul>
-          </div>
-        </div>
-        <div class="site-footer__bottom">
-          <span>&copy; ${new Date().getFullYear()} GovtMatch. All rights reserved.</span>
-          <span>govtmatch.ceeras.in</span>
         </div>
       </div>
     `;
