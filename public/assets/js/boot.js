@@ -5,7 +5,7 @@
 
 import { mountPublicShell } from './components.js';
 import { getConfig, apiRequest } from './api.js';
-import { getSessionState, initGoogleSignIn } from './auth.js';
+import { getSessionState, initGoogleSignIn, getCachedUserHint } from './auth.js';
 import { showToast } from './utils.js';
 
 const bootTag = document.querySelector('script[src="/assets/js/boot.js"]');
@@ -22,7 +22,7 @@ async function boot() {
     const { initJobDetails } = await import('./jobs.js');
     await initJobDetails();
   } else if (page === 'login') {
-    mountPublicShell({ activePath: '/login' });
+    mountPublicShell({ activePath: '/login', user: getCachedUserHint() });
     const [, session] = await Promise.all([getConfig().catch(() => ({})), getSessionState()]);
     mountPublicShell({ activePath: '/login', user: session.user });
     if (session.authenticated) {
@@ -31,7 +31,7 @@ async function boot() {
       initGoogleSignIn({ buttonContainerId: 'google-signin-btn', statusContainerId: 'signin-status' });
     }
   } else if (page === 'admin-login') {
-    mountPublicShell();
+    mountPublicShell({ user: getCachedUserHint() });
     const [, session] = await Promise.all([getConfig().catch(() => ({})), getSessionState()]);
     mountPublicShell({ user: session.user });
     if (session.authenticated && session.user?.admin_role) {
@@ -73,17 +73,17 @@ async function boot() {
     const { initMembershipPage } = await import('./payments.js');
     await initMembershipPage();
   } else if (page === 'payment-success') {
-    mountPublicShell();
+    mountPublicShell({ user: getCachedUserHint() });
     const pid = new URLSearchParams(window.location.search).get('payment_id');
     const el = document.getElementById('pay-id-line');
     if (pid && el) el.textContent = `Razorpay Payment Reference: ${pid}`;
   } else if (page === 'payment-failed') {
-    mountPublicShell();
+    mountPublicShell({ user: getCachedUserHint() });
     const reason = new URLSearchParams(window.location.search).get('reason');
     const el = document.getElementById('fail-reason');
     if (reason && el) el.textContent = reason;
   } else if (page === 'contact') {
-    mountPublicShell({ activePath: '/contact' });
+    mountPublicShell({ activePath: '/contact', user: getCachedUserHint() });
     document.getElementById('contact-report-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
@@ -104,7 +104,8 @@ async function boot() {
     const { initAdminPage } = await import('./admin.js');
     await initAdminPage(bootTag.dataset.adminKey, bootTag.dataset.adminTitle);
   } else {
-    mountPublicShell();
+    mountPublicShell({ user: getCachedUserHint() });
+    getSessionState().then((s) => { if (s.user) mountPublicShell({ user: s.user }); }).catch(() => {});
   }
 }
 

@@ -39,7 +39,7 @@ export async function getAuthenticatedActor(request, env) {
         const res = await callAppsScript(env, 'validateSession', { session_id_hash: session.sid_hash });
         resData = res.data;
         if (resData && resData.valid) {
-          await putEdgeCachedResponse(cacheKey, new Response(JSON.stringify(resData)), 60);
+          await putEdgeCachedResponse(cacheKey, new Response(JSON.stringify(resData)), 3600);
         }
       }
       if (!resData || !resData.valid) return null;

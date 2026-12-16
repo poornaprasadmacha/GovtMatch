@@ -2,13 +2,13 @@
  * GovtMatch by CEERAS - Public Homepage Controller
  */
 
-import { apiRequest, getConfig } from './api.js';
-import { getSessionState } from './auth.js';
+import { getConfig, fetchSwrJson } from './api.js';
+import { getSessionState, getCachedUserHint } from './auth.js';
 import { mountPublicShell, renderJobCard, renderEmptyState } from './components.js';
 import { esc } from './utils.js';
 
 export async function initHomepage() {
-  mountPublicShell({ activePath: '/' });
+  mountPublicShell({ activePath: '/', user: getCachedUserHint() });
 
   const searchForm = document.getElementById('hero-search-form');
   if (searchForm) {
@@ -77,18 +77,41 @@ export async function initHomepage() {
     });
   });
 
-  // Fire all initial network calls in parallel (no sequential waterfall!)
+  const latestEl = document.getElementById('home-latest-jobs');
+  const closingEl = document.getElementById('home-closing-jobs');
+  const renderHomeJobs = (payload) => {
+    if (!latestEl) return;
+    const items = payload?.data?.items || [];
+    if (items.length === 0) {
+      latestEl.innerHTML = renderEmptyState({
+        title: 'No recruitment notifications published yet',
+        description: 'Published government recruitment notifications will appear here once added by administrators.',
+      });
+    } else {
+      latestEl.innerHTML = items.slice(0, 4).map((j) => renderJobCard(j, { showSave: false })).join('');
+    }
+    if (closingEl) {
+      const closingItems = items.filter((j) => j.computed_application_status === 'CLOSING_SOON').slice(0, 4);
+      closingEl.innerHTML = closingItems.length > 0
+        ? closingItems.map((j) => renderJobCard(j, { showSave: false })).join('')
+        : '<div class="card card--compact"><p style="color:var(--text-secondary);">No published jobs are closing within the next seven days.</p></div>';
+    }
+  };
+
+  // Fire all initial network calls in parallel (with 0ms SWR localStorage replay on repeat visits)
   const [cfgSettled, sessSettled, jobsSettled] = await Promise.allSettled([
     getConfig(),
     getSessionState(),
-    apiRequest('/api/jobs?limit=12&sort=latest'),
+    fetchSwrJson('/api/jobs?limit=12&sort=latest', {
+      cacheKey: 'gm_home_jobs_v1',
+      maxAgeMs: 10 * 60 * 1000,
+      onData: renderHomeJobs,
+    }),
   ]);
 
   const config = cfgSettled.status === 'fulfilled' ? cfgSettled.value : { stats: null };
   const session = sessSettled.status === 'fulfilled' ? sessSettled.value : { user: null };
-  if (session.user) {
-    mountPublicShell({ activePath: '/', user: session.user });
-  }
+  mountPublicShell({ activePath: '/', user: session.user });
 
   // Populate real database-derived stats
   const statsContainer = document.getElementById('home-stats-grid');
@@ -103,37 +126,16 @@ export async function initHomepage() {
     `;
   }
 
-  // Populate latest and closing-soon jobs from the single parallel fetch
-  const latestEl = document.getElementById('home-latest-jobs');
-  const closingEl = document.getElementById('home-closing-jobs');
-  if (latestEl) {
-    if (jobsSettled.status === 'fulfilled') {
-      const items = jobsSettled.value.data?.items || [];
-      if (items.length === 0) {
-        latestEl.innerHTML = renderEmptyState({
-          title: 'No recruitment notifications published yet',
-          description: 'Published government recruitment notifications will appear here once added by administrators.',
-        });
-      } else {
-        latestEl.innerHTML = items.slice(0, 4).map((j) => renderJobCard(j, { showSave: false })).join('');
-      }
-      if (closingEl) {
-        const closingItems = items.filter((j) => j.computed_application_status === 'CLOSING_SOON').slice(0, 4);
-        closingEl.innerHTML = closingItems.length > 0
-          ? closingItems.map((j) => renderJobCard(j, { showSave: false })).join('')
-          : '<div class="card card--compact"><p style="color:var(--text-secondary);">No published jobs are closing within the next seven days.</p></div>';
-      }
-    } else {
-      const err = jobsSettled.reason;
-      if (err?.code === 'BACKEND_UNCONFIGURED') {
-        latestEl.innerHTML = renderEmptyState({
-          title: 'Ready for Live Recruitment Data',
-          description: 'Configure your Google Sheets Apps Script backend in environment secrets to publish and display live government job notifications.',
-        });
-        if (closingEl) closingEl.innerHTML = '';
-      } else {
-        latestEl.innerHTML = `<div class="alert alert--warning">${esc(err?.message || 'Unable to load jobs.')}</div>`;
-      }
+  if (latestEl && jobsSettled.status === 'rejected') {
+    const err = jobsSettled.reason;
+    if (err?.code === 'BACKEND_UNCONFIGURED') {
+      latestEl.innerHTML = renderEmptyState({
+        title: 'Ready for Live Recruitment Data',
+        description: 'Configure your Google Sheets Apps Script backend in environment secrets to publish and display live government job notifications.',
+      });
+      if (closingEl) closingEl.innerHTML = '';
+    } else if (!latestEl.querySelector('.job-card')) {
+      latestEl.innerHTML = `<div class="alert alert--warning">${esc(err?.message || 'Unable to load jobs.')}</div>`;
     }
   }
 }

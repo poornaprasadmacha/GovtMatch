@@ -3,7 +3,7 @@
  */
 
 import { apiRequest, getConfig } from './api.js';
-import { getSessionState, requireUserSession, logoutUser } from './auth.js';
+import { getSessionState, requireUserSession, logoutUser, getCachedUserHint } from './auth.js';
 import { mountPublicShell, mountUserShell } from './components.js';
 import { esc, formatDate, showToast } from './utils.js';
 
@@ -78,14 +78,12 @@ export async function startRazorpayCheckout(planId = 'PLAN_ANNUAL_49') {
 }
 
 export async function initPricingPage() {
-  mountPublicShell({ activePath: '/pricing' });
+  mountPublicShell({ activePath: '/pricing', user: getCachedUserHint() });
   const [, session] = await Promise.all([
     getConfig().catch(() => ({})),
     getSessionState(),
   ]);
-  if (session.user) {
-    mountPublicShell({ activePath: '/pricing', user: session.user });
-  }
+  mountPublicShell({ activePath: '/pricing', user: session.user });
 
   const buyBtn = document.getElementById('buy-premium-btn');
   buyBtn?.addEventListener('click', () => startRazorpayCheckout('PLAN_ANNUAL_49'));

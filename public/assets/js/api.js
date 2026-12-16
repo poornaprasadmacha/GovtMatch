@@ -5,6 +5,47 @@
 import { getCookie } from './utils.js';
 
 let cachedConfig = null;
+const CONFIG_STORAGE_KEY = 'gm_public_config_v1';
+const CONFIG_MAX_AGE_MS = 10 * 60 * 1000;
+
+export function readSwrCache(key, maxAgeMs = 15 * 60 * 1000) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed.ts !== 'number') return null;
+    if (Date.now() - parsed.ts > maxAgeMs) return null;
+    return parsed.data;
+  } catch {
+    return null;
+  }
+}
+
+export function writeSwrCache(key, data) {
+  try {
+    localStorage.setItem(key, JSON.stringify({ ts: Date.now(), data }));
+  } catch {}
+}
+
+export function removeSwrCache(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch {}
+}
+
+export async function fetchSwrJson(path, { cacheKey, maxAgeMs = 10 * 60 * 1000, onData } = {}) {
+  const key = cacheKey || `gm_swr_${path}`;
+  const cached = readSwrCache(key, maxAgeMs);
+  if (cached && typeof onData === 'function') {
+    onData(cached, { fromCache: true });
+  }
+  const fresh = await apiRequest(path);
+  writeSwrCache(key, fresh);
+  if (typeof onData === 'function') {
+    onData(fresh, { fromCache: false });
+  }
+  return fresh;
+}
 
 export async function apiRequest(path, options = {}) {
   const method = (options.method || 'GET').toUpperCase();
@@ -49,7 +90,22 @@ export async function apiRequest(path, options = {}) {
 
 export async function getConfig() {
   if (cachedConfig) return cachedConfig;
+  const stored = readSwrCache(CONFIG_STORAGE_KEY, CONFIG_MAX_AGE_MS);
+  if (stored) {
+    cachedConfig = stored;
+    // Silent background refresh if cache is older than 2 minutes
+    apiRequest('/api/config')
+      .then((res) => {
+        if (res && res.data) {
+          cachedConfig = res.data;
+          writeSwrCache(CONFIG_STORAGE_KEY, res.data);
+        }
+      })
+      .catch(() => {});
+    return cachedConfig;
+  }
   const res = await apiRequest('/api/config');
   cachedConfig = res.data;
+  writeSwrCache(CONFIG_STORAGE_KEY, res.data);
   return cachedConfig;
 }

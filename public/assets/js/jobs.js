@@ -2,8 +2,8 @@
  * GovtMatch by CEERAS - Public Jobs Listing & Individual Job Details Controller
  */
 
-import { apiRequest, getConfig } from './api.js';
-import { getSessionState } from './auth.js';
+import { apiRequest, getConfig, fetchSwrJson } from './api.js';
+import { getSessionState, getCachedUserHint } from './auth.js';
 import {
   mountPublicShell,
   renderJobCard,
@@ -15,14 +15,12 @@ import {
 import { esc, safeJson, formatDate, debounce, showToast } from './utils.js';
 
 export async function initJobsListing() {
-  mountPublicShell({ activePath: '/jobs' });
+  mountPublicShell({ activePath: '/jobs', user: getCachedUserHint() });
   const [config, session] = await Promise.all([
     getConfig().catch(() => ({ masters: {} })),
     getSessionState(),
   ]);
-  if (session.user) {
-    mountPublicShell({ activePath: '/jobs', user: session.user });
-  }
+  mountPublicShell({ activePath: '/jobs', user: session.user });
 
   const masters = config.masters || {};
   const catSel = document.getElementById('filter-category');
@@ -204,8 +202,7 @@ export async function initJobsListing() {
 
     listEl.innerHTML = '<div class="skeleton-card"><div class="skeleton" style="width:45%;"></div><div class="skeleton" style="width:80%;"></div><div class="skeleton" style="width:65%;"></div></div>';
 
-    try {
-      const res = await apiRequest(`/api/jobs?${params.toString()}`);
+    const renderJobsPayload = (res) => {
       const items = res.data?.items || [];
       const pag = res.pagination || { page: 1, total: items.length, total_pages: 1 };
       if (countEl) countEl.textContent = `${pag.total} job post${pag.total === 1 ? '' : 's'} matched`;
@@ -258,6 +255,20 @@ export async function initJobsListing() {
       `;
       document.getElementById('prev-page-btn')?.addEventListener('click', () => loadJobs(pag.page - 1));
       document.getElementById('next-page-btn')?.addEventListener('click', () => loadJobs(pag.page + 1));
+    };
+
+    try {
+      const qs = params.toString();
+      if (!session.authenticated && (qs === 'page=1&limit=12' || qs === 'sort=latest&page=1&limit=12')) {
+        await fetchSwrJson(`/api/jobs?${qs}`, {
+          cacheKey: 'gm_jobs_listing_p1_v1',
+          maxAgeMs: 10 * 60 * 1000,
+          onData: renderJobsPayload,
+        });
+      } else {
+        const res = await apiRequest(`/api/jobs?${qs}`);
+        renderJobsPayload(res);
+      }
     } catch (err) {
       if (err.code === 'BACKEND_UNCONFIGURED') {
         if (countEl) countEl.textContent = '0 job posts published';
@@ -303,14 +314,12 @@ export async function initJobsListing() {
 }
 
 export async function initJobDetails() {
-  mountPublicShell({ activePath: '/jobs' });
+  mountPublicShell({ activePath: '/jobs', user: getCachedUserHint() });
   const [, session] = await Promise.all([
     getConfig().catch(() => ({})),
     getSessionState(),
   ]);
-  if (session.user) {
-    mountPublicShell({ activePath: '/jobs', user: session.user });
-  }
+  mountPublicShell({ activePath: '/jobs', user: session.user });
 
   const container = document.getElementById('job-detail-root');
   const url = new URL(window.location.href);

@@ -2,13 +2,13 @@
  * GovtMatch by CEERAS - Public & User Recruitment Updates Feed
  */
 
-import { apiRequest, getConfig } from './api.js';
-import { getSessionState } from './auth.js';
+import { apiRequest, getConfig, fetchSwrJson } from './api.js';
+import { getSessionState, getCachedUserHint } from './auth.js';
 import { mountPublicShell, mountUserShell, renderEmptyState } from './components.js';
 import { esc, formatDate } from './utils.js';
 
 export async function initUpdatesPage() {
-  mountPublicShell({ activePath: '/updates' });
+  mountPublicShell({ activePath: '/updates', user: getCachedUserHint() });
   const [config, session] = await Promise.all([
     getConfig().catch(() => ({})),
     getSessionState(),
@@ -20,8 +20,7 @@ export async function initUpdatesPage() {
   }
 
   const root = document.getElementById('updates-root');
-  try {
-    const res = await apiRequest('/api/jobs/updates');
+  const renderUpdates = (res) => {
     const list = res.data || [];
     if (list.length === 0) {
       root.innerHTML = renderEmptyState({
@@ -48,6 +47,9 @@ export async function initUpdatesPage() {
         `).join('')}
       </div>
     `;
+  };
+  try {
+    await fetchSwrJson('/api/jobs/updates', { cacheKey: 'gm_public_updates_v1', maxAgeMs: 10 * 60 * 1000, onData: renderUpdates });
   } catch (err) {
     root.innerHTML = `<div class="alert alert--error">${esc(err.message)}</div>`;
   }

@@ -59,7 +59,8 @@ export async function onRequestPost({ request, env }) {
 
   const sessionId = crypto.randomUUID();
   const sidHash = await sha256Hex(sessionId);
-  const ttlSeconds = isAdminLogin ? 8 * 3600 : 7 * 24 * 3600;
+  // 1-year persistent login for aspirants; 30-day session for admins
+  const ttlSeconds = isAdminLogin ? 30 * 24 * 3600 : 365 * 24 * 3600;
   const expiresAt = Date.now() + ttlSeconds * 1000;
 
   await callAppsScript(env, 'createSession', {

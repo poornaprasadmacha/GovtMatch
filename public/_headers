@@ -50,4 +50,4 @@
   Cache-Control: no-store
 
 /assets/*
-  Cache-Control: public, max-age=86400
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400

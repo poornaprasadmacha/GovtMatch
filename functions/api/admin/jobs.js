@@ -1,6 +1,7 @@
 import { jsonResponse } from '../../_shared/security.js';
 import { requireAuth } from '../../_shared/authMiddleware.js';
 import { callAppsScript } from '../../_shared/appsScriptClient.js';
+import { invalidatePublicJobsEdgeCache } from '../../_shared/dataCache.js';
 
 export async function onRequestGet({ request, env }) {
   const auth = await requireAuth(request, env, { requireAdmin: true });
@@ -24,5 +25,6 @@ export async function onRequestPost({ request, env }) {
   if (Array.isArray(body.age_relaxations)) {
     await callAppsScript(env, 'saveAgeRelaxations', { job_id: jobId, relaxations: body.age_relaxations }, auth.actor);
   }
+  await invalidatePublicJobsEdgeCache(request.url);
   return jsonResponse({ data: jobRes.data, message: 'Job post and eligibility rules saved.' }, 201);
 }

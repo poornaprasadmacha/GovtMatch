@@ -2,6 +2,7 @@ import { jsonResponse } from '../../_shared/security.js';
 import { requireAuth } from '../../_shared/authMiddleware.js';
 import { callAppsScript } from '../../_shared/appsScriptClient.js';
 import { verifyRazorpayPaymentSignature, fetchRazorpayPayment } from '../../_shared/razorpay.js';
+import { invalidateUserEdgeCaches } from '../../_shared/dataCache.js';
 
 export async function onRequestPost({ request, env }) {
   const auth = await requireAuth(request, env);
@@ -49,6 +50,7 @@ export async function onRequestPost({ request, env }) {
     razorpay_payment_id,
     amount_paise: payment.amount,
   }, auth.actor);
+  await invalidateUserEdgeCaches(request.url, auth.actor.user_id);
 
   return jsonResponse({
     data: activationRes.data,

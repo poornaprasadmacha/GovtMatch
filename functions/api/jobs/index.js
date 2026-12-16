@@ -1,8 +1,8 @@
 import { jsonResponse } from '../../_shared/security.js';
-import { callAppsScript } from '../../_shared/appsScriptClient.js';
 import { getAuthenticatedActor } from '../../_shared/authMiddleware.js';
 import { evaluateCandidateForJob } from '../../_shared/eligibility.js';
 import { getEdgeCachedResponse, putEdgeCachedResponse } from '../../_shared/edgeCache.js';
+import { getCachedPublicJobs, getCachedUserProfileBundle } from '../../_shared/dataCache.js';
 
 export async function onRequestGet({ request, env, waitUntil }) {
   const url = new URL(request.url);
@@ -33,7 +33,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
 
   let jobsRes;
   try {
-    jobsRes = await callAppsScript(env, 'listPublicJobs', {});
+    jobsRes = await getCachedPublicJobs(env, request.url, waitUntil);
   } catch (err) {
     return jsonResponse({ error: err.code || 'BACKEND_ERROR', message: err.message }, err.status || 503);
   }
@@ -44,8 +44,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
   let profileBundle = null;
   if (actor) {
     try {
-      const pRes = await callAppsScript(env, 'getUserFullProfile', {}, actor);
-      profileBundle = pRes.data;
+      profileBundle = await getCachedUserProfileBundle(env, request.url, actor, waitUntil);
     } catch {}
   }
 

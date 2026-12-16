@@ -1,6 +1,6 @@
 import { jsonResponse } from '../_shared/security.js';
 import { requireAuth } from '../_shared/authMiddleware.js';
-import { callAppsScript } from '../_shared/appsScriptClient.js';
+import { getCachedDashboardSummary } from '../_shared/dataCache.js';
 import { evaluateCandidateForJob, OVERALL_STATUS } from '../_shared/eligibility.js';
 
 function computeProfileCompletion(bundle) {
@@ -20,12 +20,12 @@ function computeProfileCompletion(bundle) {
   return { percentage: Math.min(100, score), missing_fields: missing };
 }
 
-export async function onRequestGet({ request, env }) {
+export async function onRequestGet({ request, env, waitUntil }) {
   const auth = await requireAuth(request, env);
   if (auth.errorResponse) return auth.errorResponse;
 
-  const summaryRes = await callAppsScript(env, 'getDashboardSummary', {}, auth.actor);
-  const { profileBundle, jobs, savedJobs, applications, updates } = summaryRes.data;
+  const summaryData = await getCachedDashboardSummary(env, request.url, auth.actor, waitUntil);
+  const { profileBundle, jobs, savedJobs, applications, updates } = summaryData;
   const isPremium = Boolean(auth.actor.is_premium || profileBundle?.subscription?.is_active);
   const todayStr = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
   const sevenDaysStr = new Date(Date.now() + (5.5 * 3600 + 7 * 86400) * 1000).toISOString().slice(0, 10);
@@ -78,7 +78,7 @@ export async function onRequestGet({ request, env }) {
       recent_updates: updates || [],
       saved_jobs: savedJobs || [],
       applications: applications || [],
-      is_demo: summaryRes.is_demo,
+      is_demo: false,
     },
   }, 200, { 'Cache-Control': 'private, no-store' });
 }
