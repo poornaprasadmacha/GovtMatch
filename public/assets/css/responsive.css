@@ -310,8 +310,8 @@
 
   .hero__grid {
     grid-template-columns: minmax(0, 65fr) minmax(110px, 35fr);
-    gap: 8px 10px;
-    align-items: center;
+    gap: 0 10px;
+    align-items: end;
   }
 
   .hero__left {
@@ -322,24 +322,27 @@
     grid-column: 1;
     grid-row: 1;
     min-width: 0;
+    align-self: center;
+    padding-bottom: 10px;
   }
 
   .hero__media {
     grid-column: 2;
     grid-row: 1;
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     justify-content: center;
-    align-self: center;
+    align-self: end;
+    overflow: hidden;
   }
 
   .hero__illustration {
     width: 100%;
     max-width: 136px;
     min-width: 110px;
-    aspect-ratio: 280 / 350;
+    aspect-ratio: 280 / 298;
     height: auto;
-    margin-bottom: 0;
+    margin-bottom: -2px;
     background: transparent;
     border: none;
   }
@@ -347,7 +350,9 @@
   .hero__actions {
     grid-column: 1 / -1;
     grid-row: 2;
-    margin-top: 2px;
+    margin-top: 0;
+    position: relative;
+    z-index: 1;
   }
 
   .hero__title {
