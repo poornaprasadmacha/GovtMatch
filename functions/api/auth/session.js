@@ -6,7 +6,7 @@ export async function onRequestGet({ request, env }) {
   const actor = await getAuthenticatedActor(request, env);
   const cookies = parseCookies(request.headers.get('Cookie'));
   const csrf = cookies[CSRF_COOKIE_NAME] || crypto.randomUUID().replace(/-/g, '');
-  const isSecure = (env.APP_URL || '').startsWith('https://');
+  const isSecure = request.url.startsWith('https://') || (env.APP_URL || '').startsWith('https://');
 
   const resp = jsonResponse({
     data: {

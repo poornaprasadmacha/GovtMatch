@@ -4,7 +4,11 @@ import { ALL_LOCATIONS, QUALIFICATION_TYPES, DEGREE_NAMES, SPECIALISATIONS, RECR
 
 export async function onRequestGet({ env }) {
   let stats = null;
-  let backendConfigured = Boolean(env.APPS_SCRIPT_URL && env.APPS_SCRIPT_SHARED_SECRET && !env.APPS_SCRIPT_URL.includes('YOUR_DEPLOYMENT_ID'));
+  const googleClientId = String(env.GOOGLE_CLIENT_ID || '').trim();
+  const razorpayKeyId = String(env.RAZORPAY_KEY_ID || '').trim();
+  const appsScriptUrl = String(env.APPS_SCRIPT_URL || '').trim();
+  const appsScriptSecret = String(env.APPS_SCRIPT_SHARED_SECRET || '').trim();
+  let backendConfigured = Boolean(appsScriptUrl && appsScriptSecret && !appsScriptUrl.includes('YOUR_DEPLOYMENT_ID'));
   try {
     const res = await callAppsScript(env, 'getPublicStats', {});
     stats = res.data;
@@ -14,9 +18,9 @@ export async function onRequestGet({ env }) {
 
   return jsonResponse({
     data: {
-      app_url: env.APP_URL || 'https://govtmatch.ceeras.in',
-      google_client_id: env.GOOGLE_CLIENT_ID && !env.GOOGLE_CLIENT_ID.includes('your-google-oauth') ? env.GOOGLE_CLIENT_ID : '',
-      razorpay_key_id: env.RAZORPAY_KEY_ID && !env.RAZORPAY_KEY_ID.includes('replace_me') ? env.RAZORPAY_KEY_ID : '',
+      app_url: String(env.APP_URL || 'https://govtmatch.ceeras.in').trim(),
+      google_client_id: googleClientId && !googleClientId.includes('your-google-oauth') ? googleClientId : '',
+      razorpay_key_id: razorpayKeyId && !razorpayKeyId.includes('replace_me') ? razorpayKeyId : '',
       payment_mode: env.PAYMENT_MODE || 'test',
       support_email: env.SUPPORT_EMAIL || 'support@ceeras.in',
       demo_mode: String(env.DEMO_MODE || '').toLowerCase() === 'true',

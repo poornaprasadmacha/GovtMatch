@@ -21,7 +21,7 @@ function loadRazorpaySdk() {
 export async function startRazorpayCheckout(planId = 'PLAN_ANNUAL_49') {
   const session = await getSessionState();
   if (!session.authenticated) {
-    window.location.href = `/login.html?next=${encodeURIComponent('/pricing.html')}`;
+    window.location.href = `/login?next=${encodeURIComponent('/pricing')}`;
     return;
   }
   const config = await getConfig();
@@ -57,9 +57,9 @@ export async function startRazorpayCheckout(planId = 'PLAN_ANNUAL_49') {
               razorpay_signature: response.razorpay_signature,
             }),
           });
-          window.location.href = `/payment-success.html?payment_id=${encodeURIComponent(response.razorpay_payment_id)}`;
+          window.location.href = `/payment-success?payment_id=${encodeURIComponent(response.razorpay_payment_id)}`;
         } catch (err) {
-          window.location.href = `/payment-failed.html?reason=${encodeURIComponent(err.message)}`;
+          window.location.href = `/payment-failed?reason=${encodeURIComponent(err.message)}`;
         }
       },
       modal: {
@@ -69,7 +69,7 @@ export async function startRazorpayCheckout(planId = 'PLAN_ANNUAL_49') {
       },
     });
     rzp.on('payment.failed', (resp) => {
-      window.location.href = `/payment-failed.html?reason=${encodeURIComponent(resp.error?.description || 'Payment failed')}`;
+      window.location.href = `/payment-failed?reason=${encodeURIComponent(resp.error?.description || 'Payment failed')}`;
     });
     rzp.open();
   } catch (err) {
@@ -78,13 +78,13 @@ export async function startRazorpayCheckout(planId = 'PLAN_ANNUAL_49') {
 }
 
 export async function initPricingPage() {
-  mountPublicShell({ activePath: '/pricing.html' });
+  mountPublicShell({ activePath: '/pricing' });
   const [, session] = await Promise.all([
     getConfig().catch(() => ({})),
     getSessionState(),
   ]);
   if (session.user) {
-    mountPublicShell({ activePath: '/pricing.html', user: session.user });
+    mountPublicShell({ activePath: '/pricing', user: session.user });
   }
 
   const buyBtn = document.getElementById('buy-premium-btn');

@@ -15,7 +15,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   const sigValid = await verifyRazorpayPaymentSignature(
-    env.RAZORPAY_KEY_SECRET,
+    String(env.RAZORPAY_KEY_SECRET || '').trim(),
     razorpay_order_id,
     razorpay_payment_id,
     razorpay_signature

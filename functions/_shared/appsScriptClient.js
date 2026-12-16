@@ -9,8 +9,8 @@ import { hmacSha256Hex } from './security.js';
  * Never exposes APPS_SCRIPT_URL or APPS_SCRIPT_SHARED_SECRET to the browser.
  */
 export async function callAppsScript(env, action, payload = {}, actor = {}) {
-  const appsScriptUrl = env.APPS_SCRIPT_URL;
-  const secret = env.APPS_SCRIPT_SHARED_SECRET;
+  const appsScriptUrl = String(env.APPS_SCRIPT_URL || '').trim();
+  const secret = String(env.APPS_SCRIPT_SHARED_SECRET || '').trim();
 
   if (!appsScriptUrl || !secret || appsScriptUrl.includes('YOUR_DEPLOYMENT_ID')) {
     const err = new Error('Backend service is not configured. Set APPS_SCRIPT_URL and APPS_SCRIPT_SHARED_SECRET.');

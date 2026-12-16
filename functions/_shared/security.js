@@ -160,11 +160,11 @@ export function verifyCsrf(request, env) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(method)) return { ok: true };
 
   const origin = request.headers.get('Origin');
-  const expectedOrigin = env.APP_URL ? new URL(env.APP_URL).origin : null;
-  if (origin && expectedOrigin && origin !== expectedOrigin) {
-    // Allow localhost in non-production
+  const requestOrigin = new URL(request.url).origin;
+  const expectedOrigin = env.APP_URL ? new URL(env.APP_URL.trim()).origin : null;
+  if (origin && origin !== requestOrigin && (!expectedOrigin || origin !== expectedOrigin)) {
     const isLocal = origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:');
-    if (!isLocal || !expectedOrigin.startsWith('http://localhost')) {
+    if (!isLocal || !requestOrigin.startsWith('http://localhost')) {
       return { ok: false, reason: 'Origin mismatch.' };
     }
   }
@@ -202,9 +202,9 @@ export function checkRateLimit(key, maxRequests = 60, windowMs = 60000) {
  */
 let cachedJwks = { keys: [], fetchedAt: 0 };
 
-async function getGoogleJwks() {
+async function getGoogleJwks(forceRefresh = false) {
   const now = Date.now();
-  if (cachedJwks.keys.length > 0 && now - cachedJwks.fetchedAt < 3600 * 1000) {
+  if (!forceRefresh && cachedJwks.keys.length > 0 && now - cachedJwks.fetchedAt < 3600 * 1000) {
     return cachedJwks.keys;
   }
   const resp = await fetch('https://www.googleapis.com/oauth2/v3/certs');
@@ -237,8 +237,12 @@ export async function verifyGoogleIdToken(idToken, expectedClientId) {
     throw new Error('Unsupported Google token algorithm.');
   }
 
-  const keys = await getGoogleJwks();
-  const jwk = keys.find((k) => k.kid === header.kid);
+  let keys = await getGoogleJwks();
+  let jwk = keys.find((k) => k.kid === header.kid);
+  if (!jwk) {
+    keys = await getGoogleJwks(true);
+    jwk = keys.find((k) => k.kid === header.kid);
+  }
   if (!jwk) throw new Error('Google signing key not found.');
 
   const cryptoKey = await crypto.subtle.importKey(

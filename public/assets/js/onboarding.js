@@ -164,7 +164,7 @@ export async function initOnboarding() {
             body: JSON.stringify(state.preferences),
           });
           showToast('Eligibility profile completed!', 'success');
-          window.location.href = '/dashboard.html';
+          window.location.href = '/dashboard';
         } catch (err) {
           showToast(err.message, 'error');
         }

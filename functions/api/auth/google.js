@@ -25,8 +25,8 @@ export async function onRequestPost({ request, env }) {
 
   const credential = body.credential;
   const isAdminLogin = Boolean(body.admin_login);
-  const clientId = env.GOOGLE_CLIENT_ID;
-  const sessionSecret = env.SESSION_SIGNING_SECRET;
+  const clientId = String(env.GOOGLE_CLIENT_ID || '').trim();
+  const sessionSecret = String(env.SESSION_SIGNING_SECRET || '').trim();
 
   if (!clientId || !sessionSecret || clientId.includes('your-google-oauth')) {
     return jsonResponse({
@@ -81,7 +81,7 @@ export async function onRequestPost({ request, env }) {
   }, sessionSecret);
 
   const csrfToken = crypto.randomUUID().replace(/-/g, '');
-  const isSecure = (env.APP_URL || '').startsWith('https://');
+  const isSecure = request.url.startsWith('https://') || (env.APP_URL || '').startsWith('https://');
   const resp = jsonResponse({
     data: {
       user: {
@@ -94,8 +94,8 @@ export async function onRequestPost({ request, env }) {
       },
       is_new,
       redirect_to: isAdminLogin
-        ? '/admin/index.html'
-        : (user.onboarding_completed ? '/dashboard.html' : '/onboarding.html'),
+        ? '/admin'
+        : (user.onboarding_completed ? '/dashboard' : '/onboarding'),
     },
     message: 'Signed in successfully.',
   });

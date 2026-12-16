@@ -28,7 +28,7 @@ export async function initDashboard() {
             <strong>Profile Completion: ${esc(comp.percentage)}%</strong>
             <div style="font-size:0.8125rem;margin-top:2px;">Add missing fields to improve eligibility precision: ${comp.missing_fields.map(esc).join(', ')}</div>
           </div>
-          <a href="/onboarding.html" class="btn btn--primary btn--sm">Update Profile</a>
+          <a href="/onboarding" class="btn btn--primary btn--sm">Update Profile</a>
         </div>
       ` : ''}
 
@@ -38,7 +38,7 @@ export async function initDashboard() {
             <strong style="color:var(--navy);">Unlock Full Eligibility Explanations & Automated Email Alerts</strong>
             <p style="font-size:0.8125rem;color:var(--text-secondary);margin-top:2px;">GovtMatch Premium is INR 49/year — one-time annual payment, no auto-renewal traps.</p>
           </div>
-          <a href="/pricing.html" class="btn btn--primary btn--sm">Upgrade for INR 49/yr</a>
+          <a href="/pricing" class="btn btn--primary btn--sm">Upgrade for INR 49/yr</a>
         </div>
       ` : ''}
 
@@ -56,14 +56,14 @@ export async function initDashboard() {
               <h2 class="section__title" style="font-size:1.125rem;">Recommended Eligible Jobs</h2>
               <p class="section__desc">Evaluated deterministically using your age, qualifications, category, and domicile.</p>
             </div>
-            <a href="/eligible-jobs.html" class="btn btn--secondary btn--sm">View All Matches</a>
+            <a href="/eligible-jobs" class="btn btn--secondary btn--sm">View All Matches</a>
           </div>
           <div style="display:flex;flex-direction:column;gap:12px;">
             ${d.recommended_jobs.length === 0
               ? renderEmptyState({
                   title: 'No confirmed eligible jobs yet',
                   description: 'Complete your date of birth, category, and qualifications or browse all public notifications.',
-                  actionHtml: '<a href="/jobs.html" class="btn btn--primary btn--sm">Browse All Jobs</a>',
+                  actionHtml: '<a href="/jobs" class="btn btn--primary btn--sm">Browse All Jobs</a>',
                 })
               : d.recommended_jobs.map((j) => renderJobCard(j, { isSaved: savedSet.has(j.job_id) })).join('')}
           </div>
@@ -76,7 +76,7 @@ export async function initDashboard() {
               ? '<p style="font-size:0.8125rem;color:var(--text-secondary);">No active jobs closing within 7 days.</p>'
               : d.closing_soon_jobs.map((j) => `
                 <div style="padding:8px 0;border-bottom:1px solid var(--border);">
-                  <a href="/job.html?id=${encodeURIComponent(j.job_id)}" style="font-weight:600;font-size:0.875rem;color:var(--navy);">${esc(j.job_title)}</a>
+                  <a href="/job?id=${encodeURIComponent(j.job_id)}" style="font-weight:600;font-size:0.875rem;color:var(--navy);">${esc(j.job_title)}</a>
                   <div style="font-size:0.75rem;color:var(--warning);">Closes ${esc(formatDate(j.application_end_date))}</div>
                 </div>
               `).join('')}
@@ -102,7 +102,7 @@ export async function initDashboard() {
                 ? `Active until ${esc(formatDate(d.subscription?.expiry_date))}`
                 : 'Free account (limited eligibility preview).'}
             </p>
-            <a href="/membership.html" class="btn btn--secondary btn--sm" style="margin-top:8px;">Manage Membership</a>
+            <a href="/membership" class="btn btn--secondary btn--sm" style="margin-top:8px;">Manage Membership</a>
           </section>
         </aside>
       </div>
@@ -133,7 +133,7 @@ export async function initEligibleJobsPage() {
       ${!is_premium ? `
         <div class="alert alert--warning" style="margin-bottom:16px;justify-content:space-between;flex-wrap:wrap;">
           <span>Free Plan displays top 5 eligibility previews. Upgrade to GovtMatch Premium (INR 49/year) for all eligible jobs and condition-by-condition explanations.</span>
-          <a href="/pricing.html" class="btn btn--primary btn--sm">Upgrade Now</a>
+          <a href="/pricing" class="btn btn--primary btn--sm">Upgrade Now</a>
         </div>
       ` : ''}
 
@@ -142,7 +142,7 @@ export async function initEligibleJobsPage() {
           ? renderEmptyState({
               title: 'No jobs evaluated yet',
               description: 'Update your profile or check back when new recruitment notifications are published.',
-              actionHtml: '<a href="/onboarding.html" class="btn btn--primary btn--sm">Update Eligibility Profile</a>',
+              actionHtml: '<a href="/onboarding" class="btn btn--primary btn--sm">Update Eligibility Profile</a>',
             })
           : items.map((j) => `
             <div>

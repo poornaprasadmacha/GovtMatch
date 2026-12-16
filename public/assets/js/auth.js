@@ -14,7 +14,7 @@ export async function getSessionState() {
   }
 }
 
-export async function logoutUser(redirectTo = '/login.html') {
+export async function logoutUser(redirectTo = '/login') {
   try {
     await apiRequest('/api/auth/logout', { method: 'POST' });
   } catch {}
@@ -24,7 +24,7 @@ export async function logoutUser(redirectTo = '/login.html') {
 export async function requireUserSession() {
   const session = await getSessionState();
   if (!session.authenticated || !session.user) {
-    window.location.href = `/login.html?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+    window.location.href = `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
     return null;
   }
   return session;
@@ -33,7 +33,7 @@ export async function requireUserSession() {
 export async function requireAdminSession() {
   const session = await getSessionState();
   if (!session.authenticated || !session.user || !session.user.admin_role) {
-    window.location.href = '/admin/login.html';
+    window.location.href = '/admin/login';
     return null;
   }
   return session;
@@ -63,7 +63,7 @@ export async function initGoogleSignIn({ buttonContainerId, statusContainerId, a
             body: JSON.stringify({ credential: response.credential, admin_login: adminLogin }),
           });
           const next = new URLSearchParams(window.location.search).get('next');
-          window.location.href = next || res.data.redirect_to || '/dashboard.html';
+          window.location.href = next || res.data.redirect_to || '/dashboard';
         } catch (err) {
           if (statusEl) statusEl.innerHTML = `<div class="alert alert--error">${err.message}</div>`;
         }

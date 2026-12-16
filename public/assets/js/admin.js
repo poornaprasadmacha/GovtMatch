@@ -15,7 +15,7 @@ export async function initAdminPage(pageKey, pageTitle) {
     activePage: pageKey,
     user: session.user,
     pageTitle,
-    onLogout: () => logoutUser('/admin/login.html'),
+    onLogout: () => logoutUser('/admin/login'),
     demoMode: config.demo_mode,
   });
 
@@ -65,7 +65,7 @@ async function renderOverview(root) {
   root.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
       <p style="color:var(--text-secondary);">Live platform metrics derived from Google Sheets records.</p>
-      <a href="/admin/add-notification.html" class="btn btn--primary btn--sm">Add Recruitment Notification</a>
+      <a href="/admin/add-notification" class="btn btn--primary btn--sm">Add Recruitment Notification</a>
     </div>
     <div class="admin-kpi-grid">
       ${kpis.map(([label, val]) => `
@@ -84,7 +84,7 @@ async function renderNotifications(root) {
   root.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
       <h2 class="card__title">Recruitment Notifications (${list.length})</h2>
-      <a href="/admin/add-notification.html" class="btn btn--primary btn--sm">New Notification</a>
+      <a href="/admin/add-notification" class="btn btn--primary btn--sm">New Notification</a>
     </div>
     <div class="table-wrap">
       <table class="data-table">
@@ -413,7 +413,7 @@ async function renderNotificationWizard(root, config) {
       await apiRequest(`/api/admin/notifications/${encodeURIComponent(notifId)}/publish`, { method: 'POST' });
     }
     showToast(`Notification saved (${submitMode}).`, 'success');
-    window.location.href = '/admin/notifications.html';
+    window.location.href = '/admin/notifications';
   };
 }
 
@@ -423,7 +423,7 @@ async function renderJobPosts(root) {
   root.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
       <h2 class="card__title">Individual Job Posts (${jobs.length})</h2>
-      <a href="/admin/add-notification.html" class="btn btn--primary btn--sm">Add via Notification Builder</a>
+      <a href="/admin/add-notification" class="btn btn--primary btn--sm">Add via Notification Builder</a>
     </div>
     <div class="table-wrap">
       <table class="data-table">
@@ -432,7 +432,7 @@ async function renderJobPosts(root) {
           ${jobs.map((j) => `
             <tr>
               <td><code>${esc(j.job_id)}</code></td>
-              <td><a href="/job.html?id=${encodeURIComponent(j.job_id)}" target="_blank">${esc(j.job_title)}</a></td>
+              <td><a href="/job?id=${encodeURIComponent(j.job_id)}" target="_blank">${esc(j.job_title)}</a></td>
               <td>${esc(j.recruitment_category)}</td>
               <td>${esc(j.total_vacancies)}</td>
               <td>${esc(formatDate(j.application_end_date))}</td>

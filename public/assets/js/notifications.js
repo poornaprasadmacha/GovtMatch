@@ -8,7 +8,7 @@ import { mountPublicShell, mountUserShell, renderEmptyState } from './components
 import { esc, formatDate } from './utils.js';
 
 export async function initUpdatesPage() {
-  mountPublicShell({ activePath: '/updates.html' });
+  mountPublicShell({ activePath: '/updates' });
   const [config, session] = await Promise.all([
     getConfig().catch(() => ({})),
     getSessionState(),
@@ -16,7 +16,7 @@ export async function initUpdatesPage() {
   if (session.authenticated) {
     mountUserShell({ activePage: 'updates', user: session.user, demoMode: config.demo_mode });
   } else {
-    mountPublicShell({ activePath: '/updates.html', user: null, demoMode: config.demo_mode });
+    mountPublicShell({ activePath: '/updates', user: null, demoMode: config.demo_mode });
   }
 
   const root = document.getElementById('updates-root');
@@ -41,7 +41,7 @@ export async function initUpdatesPage() {
             <h2 style="font-size:1rem;color:var(--navy);">${esc(u.update_title)}</h2>
             <p style="font-size:0.875rem;color:var(--text-secondary);margin-top:4px;">${esc(u.description)}</p>
             <div style="margin-top:10px;display:flex;gap:10px;">
-              ${u.job_id ? `<a href="/job.html?id=${encodeURIComponent(u.job_id)}" class="btn btn--secondary btn--sm">View Job Post</a>` : ''}
+              ${u.job_id ? `<a href="/job?id=${encodeURIComponent(u.job_id)}" class="btn btn--secondary btn--sm">View Job Post</a>` : ''}
               ${u.official_url ? `<a href="${esc(u.official_url)}" target="_blank" rel="noopener noreferrer" class="btn btn--ghost btn--sm">Official Link</a>` : ''}
             </div>
           </article>

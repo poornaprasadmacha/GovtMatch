@@ -2177,14 +2177,14 @@ function buildEmailContent_(emailType, user, jobs) {
     preheader = 'Complete your eligibility profile to see exact Central, State, and PSU matches.';
     bodyRows = '<h1 style="margin:0 0 12px;font-size:20px;line-height:1.25;color:#102A43;">Welcome to GovtMatch, ' + escapeHtml_(firstName) + '</h1>' +
       '<p style="margin:0 0 14px;">Your account on <strong>GovtMatch by CEERAS</strong> is ready. Complete your eligibility profile so our deterministic engine can evaluate your exact age on cut-off dates, qualifications, and category relaxations.</p>' +
-      '<p style="margin:20px 0 4px;"><a href="' + appUrl + '/onboarding.html" class="email-btn" style="display:inline-block;padding:13px 22px;background:#027F81;color:#FFFFFF;text-decoration:none;border-radius:6px;font-size:15px;font-weight:600;">Complete Eligibility Profile</a></p>';
+      '<p style="margin:20px 0 4px;"><a href="' + appUrl + '/onboarding" class="email-btn" style="display:inline-block;padding:13px 22px;background:#027F81;color:#FFFFFF;text-decoration:none;border-radius:6px;font-size:15px;font-weight:600;">Complete Eligibility Profile</a></p>';
   } else if (emailType === 'PAYMENT_CONFIRMATION') {
     subject = 'GovtMatch Premium Membership Activated';
     preheader = 'Payment of INR 49 verified. Your GovtMatch Premium annual membership is active.';
     bodyRows = '<span style="display:inline-block;padding:3px 9px;background:#ECFDF5;border:1px solid #BBF7D0;color:#15803D;font-size:12px;font-weight:600;border-radius:4px;margin-bottom:10px;">Payment Verified</span>' +
       '<h1 style="margin:0 0 10px;font-size:20px;line-height:1.25;color:#102A43;">GovtMatch Premium Activated</h1>' +
       '<p style="margin:0 0 14px;">Hello ' + escapeHtml_(firstName) + ', your payment of <strong>INR 49</strong> has been verified and your <strong>GovtMatch Premium</strong> annual membership is active.</p>' +
-      '<p style="margin:20px 0 4px;"><a href="' + appUrl + '/membership.html" class="email-btn" style="display:inline-block;padding:13px 22px;background:#027F81;color:#FFFFFF;text-decoration:none;border-radius:6px;font-size:15px;font-weight:600;">View Membership &amp; Receipt</a></p>';
+      '<p style="margin:20px 0 4px;"><a href="' + appUrl + '/membership" class="email-btn" style="display:inline-block;padding:13px 22px;background:#027F81;color:#FFFFFF;text-decoration:none;border-radius:6px;font-size:15px;font-weight:600;">View Membership &amp; Receipt</a></p>';
   } else if (emailType === 'DEADLINE_REMINDER') {
     subject = 'Application Deadline Reminder - GovtMatch by CEERAS';
     preheader = 'Action required: application closing soon for your saved or tracked government job(s).';
@@ -2201,13 +2201,13 @@ function buildEmailContent_(emailType, user, jobs) {
     preheader = 'Your annual GovtMatch Premium membership is due to expire in 7 days.';
     bodyRows = '<h1 style="margin:0 0 10px;font-size:20px;line-height:1.25;color:#102A43;">Renewal Reminder</h1>' +
       '<p style="margin:0 0 14px;">Hello ' + escapeHtml_(firstName) + ', your annual GovtMatch Premium membership is due to expire soon. Renew manually for INR 49/year to continue receiving personalised alerts.</p>' +
-      '<p style="margin:20px 0 4px;"><a href="' + appUrl + '/pricing.html" class="email-btn" style="display:inline-block;padding:13px 22px;background:#027F81;color:#FFFFFF;text-decoration:none;border-radius:6px;font-size:15px;font-weight:600;">Renew Membership</a></p>';
+      '<p style="margin:20px 0 4px;"><a href="' + appUrl + '/pricing" class="email-btn" style="display:inline-block;padding:13px 22px;background:#027F81;color:#FFFFFF;text-decoration:none;border-radius:6px;font-size:15px;font-weight:600;">Renew Membership</a></p>';
   } else {
     subject = 'Eligible Government Jobs Digest - GovtMatch by CEERAS';
     preheader = 'New government recruitment notifications matched to your GovtMatch profile.';
     bodyRows = '<h1 style="margin:0 0 10px;font-size:20px;line-height:1.25;color:#102A43;">Eligible Government Jobs Digest</h1>' +
       '<p style="margin:0 0 14px;color:#475569;">Hello ' + escapeHtml_(firstName) + ', these active recruitment notifications match your eligibility profile and preferences:</p>' + renderJobsTableHtml_(jobs, appUrl) +
-      '<p style="margin:20px 0 4px;"><a href="' + appUrl + '/eligible-jobs.html" class="email-btn" style="display:inline-block;padding:13px 22px;background:#027F81;color:#FFFFFF;text-decoration:none;border-radius:6px;font-size:15px;font-weight:600;">View All Eligible Matches</a></p>';
+      '<p style="margin:20px 0 4px;"><a href="' + appUrl + '/eligible-jobs" class="email-btn" style="display:inline-block;padding:13px 22px;background:#027F81;color:#FFFFFF;text-decoration:none;border-radius:6px;font-size:15px;font-weight:600;">View All Eligible Matches</a></p>';
   }
 
   var html = '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">' +
@@ -2222,7 +2222,7 @@ function buildEmailContent_(emailType, user, jobs) {
     '<tr><td class="email-body" style="padding:26px 24px;font-size:15px;line-height:1.6;">' + bodyRows + '</td></tr>' +
     '<tr><td style="padding:16px 24px;border-top:1px solid #E2E8F0;font-size:12px;line-height:1.5;color:#64748B;background:#F8FAFC;">' +
     '<p style="margin:0 0 8px;">GovtMatch by CEERAS is an independent platform not affiliated with any government authority. Verify details using official notifications.</p>' +
-    '<a href="' + appUrl + '/preferences.html" style="color:#027F81;text-decoration:underline;">Manage Email Preferences</a> &nbsp;|&nbsp; <a href="' + unsubUrl + '" style="color:#64748B;text-decoration:underline;">Unsubscribe</a>' +
+    '<a href="' + appUrl + '/preferences" style="color:#027F81;text-decoration:underline;">Manage Email Preferences</a> &nbsp;|&nbsp; <a href="' + unsubUrl + '" style="color:#64748B;text-decoration:underline;">Unsubscribe</a>' +
     '</td></tr></table></td></tr></table></body></html>';
 
   return { subject: subject, html: html };
@@ -2238,7 +2238,7 @@ function renderJobsTableHtml_(jobs, appUrl) {
       '<div style="font-size:12px;color:#016567;font-weight:600;margin-bottom:4px;">' + escapeHtml_(j.recruitment_category || 'Government') + ' &nbsp;|&nbsp; Closing: ' + escapeHtml_(j.application_end_date || 'See notification') + '</div>' +
       '<div style="font-size:16px;font-weight:700;color:#102A43;line-height:1.3;margin-bottom:6px;">' + escapeHtml_(j.job_title) + '</div>' +
       (j.qualification_summary ? '<div style="font-size:13px;color:#475569;margin-bottom:8px;">' + escapeHtml_(j.qualification_summary) + '</div>' : '') +
-      '<a href="' + appUrl + '/job.html?id=' + encodeURIComponent(j.job_id) + '" style="font-size:13px;color:#027F81;font-weight:600;text-decoration:underline;">View Eligibility &amp; Official Links &rarr;</a>' +
+      '<a href="' + appUrl + '/job?id=' + encodeURIComponent(j.job_id) + '" style="font-size:13px;color:#027F81;font-weight:600;text-decoration:underline;">View Eligibility &amp; Official Links &rarr;</a>' +
       '</td></tr></table>';
   }
   return html;

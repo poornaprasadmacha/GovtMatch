@@ -19,14 +19,15 @@ export async function getAuthenticatedActor(request, env) {
   const token = cookies[SESSION_COOKIE_NAME];
   if (!token) return null;
 
-  const secret = env.SESSION_SIGNING_SECRET || (env.DEMO_MODE === 'true' ? 'demo-local-signing-secret' : '');
+  const secret = String(env.SESSION_SIGNING_SECRET || '').trim();
   if (!secret) return null;
 
   const session = await verifySessionToken(token, secret);
   if (!session || !session.user_id) return null;
 
-  // In non-demo production, validate session revocation & current role with backend
-  if (env.DEMO_MODE !== 'true' && env.APPS_SCRIPT_URL && session.sid_hash) {
+  // Validate session revocation & current role with backend when Apps Script is configured
+  const appsScriptUrl = String(env.APPS_SCRIPT_URL || '').trim();
+  if (appsScriptUrl && session.sid_hash) {
     try {
       const res = await callAppsScript(env, 'validateSession', { session_id_hash: session.sid_hash });
       if (!res.data || !res.data.valid) return null;

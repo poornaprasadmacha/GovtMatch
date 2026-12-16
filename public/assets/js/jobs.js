@@ -15,13 +15,13 @@ import {
 import { esc, safeJson, formatDate, debounce, showToast } from './utils.js';
 
 export async function initJobsListing() {
-  mountPublicShell({ activePath: '/jobs.html' });
+  mountPublicShell({ activePath: '/jobs' });
   const [config, session] = await Promise.all([
     getConfig().catch(() => ({ masters: {} })),
     getSessionState(),
   ]);
   if (session.user) {
-    mountPublicShell({ activePath: '/jobs.html', user: session.user });
+    mountPublicShell({ activePath: '/jobs', user: session.user });
   }
 
   const masters = config.masters || {};
@@ -131,7 +131,7 @@ export async function initJobsListing() {
       ${job.eligibility_status ? `<div style="margin-bottom:12px;">${renderEligibilityBadge(job.eligibility_status)}</div>` : ''}
 
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-        <a href="/job.html?id=${encodeURIComponent(job.job_id)}" class="btn btn--primary btn--sm">Full Eligibility Breakdown</a>
+        <a href="/job?id=${encodeURIComponent(job.job_id)}" class="btn btn--primary btn--sm">Full Eligibility Breakdown</a>
         ${job.application_url ? `<a href="${esc(job.application_url)}" target="_blank" rel="noopener noreferrer" class="btn btn--secondary btn--sm">Official Apply ${iconSvg('icon-external', 'icon icon--sm')}</a>` : ''}
         ${job.notification_pdf_url ? `<a href="${esc(job.notification_pdf_url)}" target="_blank" rel="noopener noreferrer" class="btn btn--ghost btn--sm">Official PDF</a>` : ''}
       </div>
@@ -303,13 +303,13 @@ export async function initJobsListing() {
 }
 
 export async function initJobDetails() {
-  mountPublicShell({ activePath: '/jobs.html' });
+  mountPublicShell({ activePath: '/jobs' });
   const [, session] = await Promise.all([
     getConfig().catch(() => ({})),
     getSessionState(),
   ]);
   if (session.user) {
-    mountPublicShell({ activePath: '/jobs.html', user: session.user });
+    mountPublicShell({ activePath: '/jobs', user: session.user });
   }
 
   const container = document.getElementById('job-detail-root');
@@ -323,7 +323,7 @@ export async function initJobDetails() {
     container.innerHTML = renderEmptyState({
       title: 'Job ID not specified',
       description: 'Select a recruitment notification from the Government Jobs directory.',
-      actionHtml: '<a href="/jobs.html" class="btn btn--primary btn--sm">Browse Government Jobs</a>',
+      actionHtml: '<a href="/jobs" class="btn btn--primary btn--sm">Browse Government Jobs</a>',
     });
     return;
   }
@@ -360,7 +360,7 @@ export async function initJobDetails() {
 
     container.innerHTML = `
       <nav class="breadcrumbs" aria-label="Breadcrumb">
-        <a href="/">Home</a> <span>/</span> <a href="/jobs.html">Government Jobs</a> <span>/</span> <span>${esc(job.job_title)}</span>
+        <a href="/">Home</a> <span>/</span> <a href="/jobs">Government Jobs</a> <span>/</span> <span>${esc(job.job_title)}</span>
       </nav>
 
       <div class="card" style="margin-bottom:20px;">
@@ -381,7 +381,7 @@ export async function initJobDetails() {
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;">
           ${job.application_url ? `<a href="${esc(job.application_url)}" target="_blank" rel="noopener noreferrer" class="btn btn--primary">Official Application Link ${iconSvg('icon-external', 'icon icon--sm')}</a>` : ''}
           ${job.notification_pdf_url ? `<a href="${esc(job.notification_pdf_url)}" target="_blank" rel="noopener noreferrer" class="btn btn--secondary">Official Notification PDF ${iconSvg('icon-file', 'icon icon--sm')}</a>` : ''}
-          ${session.authenticated ? `<button type="button" id="detail-save-btn" class="btn btn--secondary">Save Job</button><button type="button" id="detail-track-btn" class="btn btn--secondary">Track Application</button>` : `<a href="/login.html?next=${encodeURIComponent(window.location.pathname + window.location.search)}" class="btn btn--secondary">Sign in to Check Eligibility</a>`}
+          ${session.authenticated ? `<button type="button" id="detail-save-btn" class="btn btn--secondary">Save Job</button><button type="button" id="detail-track-btn" class="btn btn--secondary">Track Application</button>` : `<a href="/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}" class="btn btn--secondary">Sign in to Check Eligibility</a>`}
           <button type="button" id="report-issue-btn" class="btn btn--ghost btn--sm">Report Incorrect Information</button>
         </div>
       </div>
@@ -476,11 +476,11 @@ export async function initJobDetails() {
 function renderEligibilitySection(eligibility, session) {
   if (!session.authenticated) {
     return `<p style="color:var(--text-secondary);">Sign in with Google and complete your eligibility profile to see an exact rule-by-rule assessment for this post.</p>
-      <a href="/login.html" class="btn btn--primary btn--sm" style="margin-top:8px;">Sign In to Evaluate</a>`;
+      <a href="/login" class="btn btn--primary btn--sm" style="margin-top:8px;">Sign In to Evaluate</a>`;
   }
   if (!eligibility) {
     return `<p style="color:var(--text-secondary);">Complete your eligibility profile (date of birth and qualifications) to evaluate this post.</p>
-      <a href="/onboarding.html" class="btn btn--primary btn--sm" style="margin-top:8px;">Complete Profile</a>`;
+      <a href="/onboarding" class="btn btn--primary btn--sm" style="margin-top:8px;">Complete Profile</a>`;
   }
   if (eligibility.preview_only) {
     return `
@@ -489,7 +489,7 @@ function renderEligibilitySection(eligibility, session) {
         <div>
           <strong>Condition-by-condition explanations are a GovtMatch Premium feature (INR 49/year).</strong>
           <p style="margin-top:4px;font-size:0.8125rem;">Upgrade to see exact age calculations, branch matching, category relaxation breakdowns, and email alerts.</p>
-          <a href="/pricing.html" class="btn btn--primary btn--sm" style="margin-top:8px;">Upgrade for INR 49/year</a>
+          <a href="/pricing" class="btn btn--primary btn--sm" style="margin-top:8px;">Upgrade for INR 49/year</a>
         </div>
       </div>
     `;
@@ -515,7 +515,7 @@ function bindSaveButtons(container, session, savedSet) {
   container.querySelectorAll('.save-job-btn').forEach((btn) => {
     btn.addEventListener('click', async () => {
       if (!session.authenticated) {
-        window.location.href = '/login.html';
+        window.location.href = '/login';
         return;
       }
       const jobId = btn.dataset.jobId;

@@ -25,7 +25,7 @@ export async function initProfilePage() {
           <p class="card__subtitle">${esc(user.email)} | Role: ${esc(user.role)}</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <a href="/onboarding.html" class="btn btn--primary btn--sm">Edit Full Eligibility Profile</a>
+          <a href="/onboarding" class="btn btn--primary btn--sm">Edit Full Eligibility Profile</a>
           <button type="button" id="export-data-btn" class="btn btn--secondary btn--sm">Export My Data (JSON)</button>
           <button type="button" id="delete-account-btn" class="btn btn--danger btn--sm">Delete Account</button>
         </div>
@@ -99,7 +99,7 @@ export async function initSavedJobsPage() {
         root.innerHTML = renderEmptyState({
           title: 'No saved jobs yet',
           description: 'Bookmark government recruitment posts to track deadlines and receive reminders.',
-          actionHtml: '<a href="/jobs.html" class="btn btn--primary btn--sm">Explore Government Jobs</a>',
+          actionHtml: '<a href="/jobs" class="btn btn--primary btn--sm">Explore Government Jobs</a>',
         });
         return;
       }
@@ -135,7 +135,7 @@ export async function initApplicationsPage() {
         root.innerHTML = renderEmptyState({
           title: 'No tracked applications',
           description: 'Track application statuses, reference numbers, and personal notes for jobs you plan to apply to. Note: GovtMatch does not submit applications on your behalf.',
-          actionHtml: '<a href="/jobs.html" class="btn btn--primary btn--sm">Browse Government Jobs</a>',
+          actionHtml: '<a href="/jobs" class="btn btn--primary btn--sm">Browse Government Jobs</a>',
         });
         return;
       }

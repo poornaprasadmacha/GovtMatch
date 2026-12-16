@@ -124,7 +124,19 @@ export function createAppServer(customEnv = {}) {
           res.end(JSON.stringify({ success: false, error: 'METHOD_NOT_ALLOWED' }));
           return;
         }
-        const webRes = await handler({ request: webReq, env, params: route.params });
+        const mwPath = path.join(FUNCTIONS_DIR, '_middleware.js');
+        let webRes;
+        if (fs.existsSync(mwPath)) {
+          const mw = await import(pathToFileURL(mwPath).href);
+          webRes = await mw.onRequest({
+            request: webReq,
+            env,
+            params: route.params,
+            next: () => handler({ request: webReq, env, params: route.params }),
+          });
+        } else {
+          webRes = await handler({ request: webReq, env, params: route.params });
+        }
         const outHeaders = {};
         const setCookies = [];
         webRes.headers.forEach((val, key) => {

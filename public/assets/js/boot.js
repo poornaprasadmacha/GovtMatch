@@ -22,11 +22,11 @@ async function boot() {
     const { initJobDetails } = await import('./jobs.js');
     await initJobDetails();
   } else if (page === 'login') {
-    mountPublicShell({ activePath: '/login.html' });
+    mountPublicShell({ activePath: '/login' });
     const [, session] = await Promise.all([getConfig().catch(() => ({})), getSessionState()]);
-    mountPublicShell({ activePath: '/login.html', user: session.user });
+    mountPublicShell({ activePath: '/login', user: session.user });
     if (session.authenticated) {
-      window.location.href = '/dashboard.html';
+      window.location.href = '/dashboard';
     } else {
       initGoogleSignIn({ buttonContainerId: 'google-signin-btn', statusContainerId: 'signin-status' });
     }
@@ -35,7 +35,7 @@ async function boot() {
     const [, session] = await Promise.all([getConfig().catch(() => ({})), getSessionState()]);
     mountPublicShell({ user: session.user });
     if (session.authenticated && session.user?.admin_role) {
-      window.location.href = '/admin/index.html';
+      window.location.href = '/admin';
     } else {
       initGoogleSignIn({ buttonContainerId: 'admin-google-btn', statusContainerId: 'admin-signin-status', adminLogin: true });
     }
@@ -83,7 +83,7 @@ async function boot() {
     const el = document.getElementById('fail-reason');
     if (reason && el) el.textContent = reason;
   } else if (page === 'contact') {
-    mountPublicShell({ activePath: '/contact.html' });
+    mountPublicShell({ activePath: '/contact' });
     document.getElementById('contact-report-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       try {

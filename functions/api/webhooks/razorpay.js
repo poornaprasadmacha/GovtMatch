@@ -9,7 +9,7 @@ import { verifyRazorpayWebhookSignature } from '../../_shared/razorpay.js';
 export async function onRequestPost({ request, env }) {
   const rawBody = await request.text();
   const signature = request.headers.get('X-Razorpay-Signature') || '';
-  const webhookSecret = env.RAZORPAY_WEBHOOK_SECRET;
+  const webhookSecret = String(env.RAZORPAY_WEBHOOK_SECRET || '').trim();
 
   if (!webhookSecret) {
     return jsonResponse({ error: 'WEBHOOK_UNCONFIGURED', message: 'RAZORPAY_WEBHOOK_SECRET missing.' }, 503);

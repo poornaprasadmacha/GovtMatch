@@ -70,7 +70,7 @@ export async function initCalendarPage() {
                   <tr>
                     <td><strong>${esc(formatDate(ev.date))}</strong></td>
                     <td><span class="badge ${ev.type === 'DEADLINE' ? 'badge--warning' : ev.type === 'RENEWAL' ? 'badge--navy' : 'badge--teal'}">${esc(ev.type)}</span></td>
-                    <td>${ev.jobId ? `<a href="/job.html?id=${encodeURIComponent(ev.jobId)}">${esc(ev.title)}</a>` : esc(ev.title)}</td>
+                    <td>${ev.jobId ? `<a href="/job?id=${encodeURIComponent(ev.jobId)}">${esc(ev.title)}</a>` : esc(ev.title)}</td>
                     <td><button type="button" class="btn btn--secondary btn--sm ics-btn" data-idx="${idx}">Download .ics</button></td>
                   </tr>
                 `).join('')}
@@ -89,7 +89,7 @@ export async function initCalendarPage() {
             title: ev.title,
             description: 'GovtMatch by CEERAS Recruitment Calendar Event',
             startDate: ev.date,
-            url: ev.jobId ? `${window.location.origin}/job.html?id=${ev.jobId}` : window.location.origin,
+            url: ev.jobId ? `${window.location.origin}/job?id=${ev.jobId}` : window.location.origin,
           });
         };
       });

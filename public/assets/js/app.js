@@ -22,7 +22,7 @@ export async function initHomepage() {
     searchForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const q = document.getElementById('hero-search-input')?.value?.trim() || '';
-      window.location.href = `/jobs.html${q ? '?q=' + encodeURIComponent(q) : ''}`;
+      window.location.href = `/jobs${q ? '?q=' + encodeURIComponent(q) : ''}`;
     });
   }
 

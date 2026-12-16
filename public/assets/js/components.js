@@ -40,15 +40,15 @@ export function showDemoBannerIfNeeded(isDemo) {
   }
 }
 
-export function mountPublicShell({ activePath = '/', user = null, demoMode = false } = {}) {
+export function mountPublicShell({ activePath = window.location.pathname, user = null, demoMode = false } = {}) {
   showDemoBannerIfNeeded(demoMode);
   const headerEl = document.getElementById('site-header');
   if (headerEl) {
     const navLinks = [
       { href: '/', label: 'Home' },
-      { href: '/jobs.html', label: 'Government Jobs' },
+      { href: '/jobs', label: 'Government Jobs' },
       { href: '/#how-it-works', label: 'How It Works' },
-      { href: '/pricing.html', label: 'Pricing' },
+      { href: '/pricing', label: 'Pricing' },
     ];
     headerEl.className = 'site-header';
     headerEl.innerHTML = `
@@ -59,9 +59,9 @@ export function mountPublicShell({ activePath = '/', user = null, demoMode = fal
         </nav>
         <div class="site-header__actions">
           ${user
-            ? `<a href="/dashboard.html" class="btn btn--primary btn--sm">Dashboard</a>`
-            : `<a href="/login.html" class="btn btn--secondary btn--sm">Sign In</a>
-               <a href="/login.html?intent=start" class="btn btn--primary btn--sm">Get Started</a>`}
+            ? `<a href="/dashboard" class="btn btn--primary btn--sm">Dashboard</a>`
+            : `<a href="/login" class="btn btn--secondary btn--sm">Sign In</a>
+               <a href="/login?intent=start" class="btn btn--primary btn--sm">Get Started</a>`}
         </div>
         <button type="button" class="mobile-menu-btn" id="mobile-menu-toggle" aria-expanded="false" aria-controls="mobile-drawer" aria-label="Toggle navigation menu">
           ${iconSvg('icon-menu')}
@@ -72,9 +72,9 @@ export function mountPublicShell({ activePath = '/', user = null, demoMode = fal
           ${navLinks.map((l) => `<a class="sidebar-link" href="${l.href}">${esc(l.label)}</a>`).join('')}
           <hr style="border:none;border-top:1px solid var(--border);margin:6px 0;">
           ${user
-            ? `<a class="btn btn--primary btn--sm" href="/dashboard.html">Go to Dashboard</a>`
-            : `<a class="btn btn--secondary btn--sm" href="/login.html">Sign In</a>
-               <a class="btn btn--primary btn--sm" href="/login.html?intent=start">Get Started</a>`}
+            ? `<a class="btn btn--primary btn--sm" href="/dashboard">Go to Dashboard</a>`
+            : `<a class="btn btn--secondary btn--sm" href="/login">Sign In</a>
+               <a class="btn btn--primary btn--sm" href="/login?intent=start">Get Started</a>`}
         </nav>
       </div>
     `;
@@ -101,27 +101,27 @@ export function mountPublicShell({ activePath = '/', user = null, demoMode = fal
           <div>
             <div class="site-footer__heading">Platform</div>
             <ul class="site-footer__list">
-              <li><a href="/jobs.html">Government Jobs</a></li>
-              <li><a href="/updates.html">Recruitment Updates</a></li>
-              <li><a href="/pricing.html">Premium Membership (INR 49/yr)</a></li>
-              <li><a href="/help.html">Help and Support</a></li>
+              <li><a href="/jobs">Government Jobs</a></li>
+              <li><a href="/updates">Recruitment Updates</a></li>
+              <li><a href="/pricing">Premium Membership (INR 49/yr)</a></li>
+              <li><a href="/help">Help and Support</a></li>
             </ul>
           </div>
           <div>
             <div class="site-footer__heading">Company</div>
             <ul class="site-footer__list">
-              <li><a href="/about.html">About GovtMatch</a></li>
-              <li><a href="/contact.html">Contact Us</a></li>
-              <li><a href="/disclaimer.html">Disclaimer</a></li>
-              <li><a href="/admin/login.html">Admin Portal</a></li>
+              <li><a href="/about">About GovtMatch</a></li>
+              <li><a href="/contact">Contact Us</a></li>
+              <li><a href="/disclaimer">Disclaimer</a></li>
+              <li><a href="/admin/login">Admin Portal</a></li>
             </ul>
           </div>
           <div>
             <div class="site-footer__heading">Legal & Privacy</div>
             <ul class="site-footer__list">
-              <li><a href="/privacy.html">Privacy Policy</a></li>
-              <li><a href="/terms.html">Terms and Conditions</a></li>
-              <li><a href="/refund.html">Refund & Cancellation</a></li>
+              <li><a href="/privacy">Privacy Policy</a></li>
+              <li><a href="/terms">Terms and Conditions</a></li>
+              <li><a href="/refund">Refund & Cancellation</a></li>
             </ul>
           </div>
         </div>
@@ -137,17 +137,17 @@ export function mountPublicShell({ activePath = '/', user = null, demoMode = fal
 export function mountUserShell({ activePage = 'dashboard', user = null, onLogout = null, demoMode = false } = {}) {
   showDemoBannerIfNeeded(demoMode);
   const sidebarItems = [
-    { key: 'dashboard', href: '/dashboard.html', label: 'Overview', icon: 'icon-home' },
-    { key: 'eligible', href: '/eligible-jobs.html', label: 'Eligible Jobs', icon: 'icon-check-circle' },
-    { key: 'jobs', href: '/jobs.html', label: 'All Government Jobs', icon: 'icon-briefcase' },
-    { key: 'saved', href: '/saved-jobs.html', label: 'Saved Jobs', icon: 'icon-bookmark' },
-    { key: 'applications', href: '/applications.html', label: 'My Applications', icon: 'icon-file' },
-    { key: 'calendar', href: '/calendar.html', label: 'Recruitment Calendar', icon: 'icon-calendar' },
-    { key: 'updates', href: '/updates.html', label: 'Latest Updates', icon: 'icon-bell' },
-    { key: 'preferences', href: '/preferences.html', label: 'Email Preferences', icon: 'icon-mail' },
-    { key: 'profile', href: '/profile.html', label: 'My Profile', icon: 'icon-user' },
-    { key: 'membership', href: '/membership.html', label: 'Membership', icon: 'icon-credit-card' },
-    { key: 'help', href: '/help.html', label: 'Help and Support', icon: 'icon-help' },
+    { key: 'dashboard', href: '/dashboard', label: 'Overview', icon: 'icon-home' },
+    { key: 'eligible', href: '/eligible-jobs', label: 'Eligible Jobs', icon: 'icon-check-circle' },
+    { key: 'jobs', href: '/jobs', label: 'All Government Jobs', icon: 'icon-briefcase' },
+    { key: 'saved', href: '/saved-jobs', label: 'Saved Jobs', icon: 'icon-bookmark' },
+    { key: 'applications', href: '/applications', label: 'My Applications', icon: 'icon-file' },
+    { key: 'calendar', href: '/calendar', label: 'Recruitment Calendar', icon: 'icon-calendar' },
+    { key: 'updates', href: '/updates', label: 'Latest Updates', icon: 'icon-bell' },
+    { key: 'preferences', href: '/preferences', label: 'Email Preferences', icon: 'icon-mail' },
+    { key: 'profile', href: '/profile', label: 'My Profile', icon: 'icon-user' },
+    { key: 'membership', href: '/membership', label: 'Membership', icon: 'icon-credit-card' },
+    { key: 'help', href: '/help', label: 'Help and Support', icon: 'icon-help' },
   ];
 
   const sidebarEl = document.getElementById('app-sidebar');
@@ -155,7 +155,7 @@ export function mountUserShell({ activePage = 'dashboard', user = null, onLogout
     sidebarEl.className = 'app-sidebar';
     sidebarEl.innerHTML = `
       <div class="app-sidebar__head">
-        ${renderLogo({ href: '/dashboard.html' })}
+        ${renderLogo({ href: '/dashboard' })}
         <button type="button" class="btn btn--sm btn--ghost" id="sidebar-collapse-btn" aria-label="Collapse sidebar">
           ${iconSvg('icon-chevron-left', 'icon icon--sm')}
         </button>
@@ -199,8 +199,8 @@ export function mountUserShell({ activePage = 'dashboard', user = null, onLogout
         </div>
       </div>
       <div class="app-topbar__right">
-        <a href="/updates.html" class="btn btn--sm btn--ghost" aria-label="Recruitment Updates">${iconSvg('icon-bell')}</a>
-        <a href="/profile.html" class="btn btn--sm btn--secondary">${iconSvg('icon-user', 'icon icon--sm')} Profile</a>
+        <a href="/updates" class="btn btn--sm btn--ghost" aria-label="Recruitment Updates">${iconSvg('icon-bell')}</a>
+        <a href="/profile" class="btn btn--sm btn--secondary">${iconSvg('icon-user', 'icon icon--sm')} Profile</a>
       </div>
     `;
     document.getElementById('mobile-sidebar-open')?.addEventListener('click', () => {
@@ -215,11 +215,11 @@ export function mountUserShell({ activePage = 'dashboard', user = null, onLogout
     bNav.className = 'mobile-bottom-nav';
     bNav.setAttribute('aria-label', 'Mobile Bottom Navigation');
     const bottomItems = [
-      { key: 'dashboard', href: '/dashboard.html', label: 'Overview', icon: 'icon-home' },
-      { key: 'eligible', href: '/eligible-jobs.html', label: 'Eligible', icon: 'icon-check-circle' },
-      { key: 'jobs', href: '/jobs.html', label: 'Jobs', icon: 'icon-briefcase' },
-      { key: 'saved', href: '/saved-jobs.html', label: 'Saved', icon: 'icon-bookmark' },
-      { key: 'profile', href: '/profile.html', label: 'Profile', icon: 'icon-user' },
+      { key: 'dashboard', href: '/dashboard', label: 'Overview', icon: 'icon-home' },
+      { key: 'eligible', href: '/eligible-jobs', label: 'Eligible', icon: 'icon-check-circle' },
+      { key: 'jobs', href: '/jobs', label: 'Jobs', icon: 'icon-briefcase' },
+      { key: 'saved', href: '/saved-jobs', label: 'Saved', icon: 'icon-bookmark' },
+      { key: 'profile', href: '/profile', label: 'Profile', icon: 'icon-user' },
     ];
     bNav.innerHTML = `
       <div class="mobile-bottom-nav__list">
@@ -238,21 +238,21 @@ export function mountUserShell({ activePage = 'dashboard', user = null, onLogout
 export function mountAdminShell({ activePage = 'overview', user = null, pageTitle = 'Admin Overview', onLogout = null, demoMode = false } = {}) {
   showDemoBannerIfNeeded(demoMode);
   const adminNav = [
-    { key: 'overview', href: '/admin/index.html', label: 'Overview', icon: 'icon-home' },
-    { key: 'notifications', href: '/admin/notifications.html', label: 'Recruitment Notifications', icon: 'icon-file' },
-    { key: 'add-notification', href: '/admin/add-notification.html', label: 'Add Notification', icon: 'icon-briefcase' },
-    { key: 'job-posts', href: '/admin/job-posts.html', label: 'Individual Job Posts', icon: 'icon-check-circle' },
-    { key: 'organisations', href: '/admin/organisations.html', label: 'Organisations', icon: 'icon-building' },
-    { key: 'updates', href: '/admin/updates.html', label: 'Recruitment Updates', icon: 'icon-bell' },
-    { key: 'rules', href: '/admin/eligibility-rules.html', label: 'Eligibility Rules', icon: 'icon-sliders' },
-    { key: 'users', href: '/admin/users.html', label: 'Users', icon: 'icon-user' },
-    { key: 'subscriptions', href: '/admin/subscriptions.html', label: 'Memberships', icon: 'icon-shield' },
-    { key: 'payments', href: '/admin/payments.html', label: 'Payments', icon: 'icon-credit-card' },
-    { key: 'emails', href: '/admin/emails.html', label: 'Email Management', icon: 'icon-mail' },
-    { key: 'reports', href: '/admin/reports.html', label: 'Reported Issues', icon: 'icon-alert-circle' },
-    { key: 'audit-logs', href: '/admin/audit-logs.html', label: 'Audit Logs', icon: 'icon-clock' },
-    { key: 'administrators', href: '/admin/administrators.html', label: 'Administrators', icon: 'icon-shield' },
-    { key: 'settings', href: '/admin/settings.html', label: 'Settings', icon: 'icon-sliders' },
+    { key: 'overview', href: '/admin', label: 'Overview', icon: 'icon-home' },
+    { key: 'notifications', href: '/admin/notifications', label: 'Recruitment Notifications', icon: 'icon-file' },
+    { key: 'add-notification', href: '/admin/add-notification', label: 'Add Notification', icon: 'icon-briefcase' },
+    { key: 'job-posts', href: '/admin/job-posts', label: 'Individual Job Posts', icon: 'icon-check-circle' },
+    { key: 'organisations', href: '/admin/organisations', label: 'Organisations', icon: 'icon-building' },
+    { key: 'updates', href: '/admin/updates', label: 'Recruitment Updates', icon: 'icon-bell' },
+    { key: 'rules', href: '/admin/eligibility-rules', label: 'Eligibility Rules', icon: 'icon-sliders' },
+    { key: 'users', href: '/admin/users', label: 'Users', icon: 'icon-user' },
+    { key: 'subscriptions', href: '/admin/subscriptions', label: 'Memberships', icon: 'icon-shield' },
+    { key: 'payments', href: '/admin/payments', label: 'Payments', icon: 'icon-credit-card' },
+    { key: 'emails', href: '/admin/emails', label: 'Email Management', icon: 'icon-mail' },
+    { key: 'reports', href: '/admin/reports', label: 'Reported Issues', icon: 'icon-alert-circle' },
+    { key: 'audit-logs', href: '/admin/audit-logs', label: 'Audit Logs', icon: 'icon-clock' },
+    { key: 'administrators', href: '/admin/administrators', label: 'Administrators', icon: 'icon-shield' },
+    { key: 'settings', href: '/admin/settings', label: 'Settings', icon: 'icon-sliders' },
   ];
 
   const sidebarEl = document.getElementById('admin-sidebar');
@@ -260,7 +260,7 @@ export function mountAdminShell({ activePage = 'overview', user = null, pageTitl
     sidebarEl.className = 'app-sidebar admin-sidebar';
     sidebarEl.innerHTML = `
       <div class="app-sidebar__head">
-        ${renderLogo({ href: '/admin/index.html', dark: true })}
+        ${renderLogo({ href: '/admin', dark: true })}
       </div>
       <div class="sidebar-section-title">Administration</div>
       <nav class="app-sidebar__nav" aria-label="Admin Navigation">
@@ -294,7 +294,7 @@ export function mountAdminShell({ activePage = 'overview', user = null, pageTitl
       <div class="app-topbar__right">
         <span class="badge badge--navy">${esc(user?.admin_role || 'ADMIN')}</span>
         <span style="font-size:0.8125rem;color:var(--text-secondary);">${esc(user?.email || '')}</span>
-        <a href="/jobs.html" class="btn btn--sm btn--secondary">Public Site</a>
+        <a href="/jobs" class="btn btn--sm btn--secondary">Public Site</a>
       </div>
     `;
     document.getElementById('admin-mobile-open')?.addEventListener('click', () => {
@@ -355,7 +355,7 @@ export function renderJobCard(job, { showSave = true, isSaved = false, selected 
           <div>
             <div class="job-card__org">${esc(job.organisation_name || job.organisation_abbr || 'Government Organisation')}</div>
             <h3 class="job-card__title">
-              <a href="/job.html?id=${encodeURIComponent(job.job_id)}" class="job-card-link">${esc(job.job_title)}</a>
+              <a href="/job?id=${encodeURIComponent(job.job_id)}" class="job-card-link">${esc(job.job_title)}</a>
             </h3>
           </div>
         </div>
@@ -392,7 +392,7 @@ export function renderJobCard(job, { showSave = true, isSaved = false, selected 
 
       <div class="job-card__actions">
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <a href="/job.html?id=${encodeURIComponent(job.job_id)}" class="btn btn--primary btn--sm">View Details &amp; Eligibility</a>
+          <a href="/job?id=${encodeURIComponent(job.job_id)}" class="btn btn--primary btn--sm">View Details &amp; Eligibility</a>
           ${job.application_url ? `<a href="${esc(job.application_url)}" target="_blank" rel="noopener noreferrer" class="btn btn--secondary btn--sm">Official Apply ${iconSvg('icon-external', 'icon icon--sm')}</a>` : ''}
         </div>
         ${showSave ? `

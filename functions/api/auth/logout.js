@@ -10,9 +10,9 @@ export async function onRequestPost({ request, env }) {
     } catch {}
   }
 
-  const isSecure = (env.APP_URL || '').startsWith('https://');
+  const isSecure = request.url.startsWith('https://') || (env.APP_URL || '').startsWith('https://');
   const resp = jsonResponse({ data: { logged_out: true }, message: 'Signed out successfully.' });
   resp.headers.append('Set-Cookie', clearCookie(SESSION_COOKIE_NAME, isSecure));
-  resp.headers.append('Set-Cookie', `${CSRF_COOKIE_NAME}=; Path=/; SameSite=Lax; Max-Age=0`);
+  resp.headers.append('Set-Cookie', `${CSRF_COOKIE_NAME}=; Path=/; SameSite=Lax; Max-Age=0${isSecure ? '; Secure' : ''}`);
   return resp;
 }

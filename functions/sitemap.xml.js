@@ -10,7 +10,7 @@ export async function onRequestGet({ env }) {
     const today = new Date().toISOString().slice(0, 10);
     const activeJobs = (res.data || []).filter((j) => !j.application_end_date || j.application_end_date >= today);
     jobUrls = activeJobs
-      .map((j) => `  <url><loc>${baseUrl}/job.html?id=${encodeURIComponent(j.job_id)}</loc><changefreq>daily</changefreq><priority>0.8</priority></url>`)
+      .map((j) => `  <url><loc>${baseUrl}/job?id=${encodeURIComponent(j.job_id)}</loc><changefreq>daily</changefreq><priority>0.8</priority></url>`)
       .join('\n');
   } catch {}
 
