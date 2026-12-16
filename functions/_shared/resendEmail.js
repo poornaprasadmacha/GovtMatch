@@ -1,6 +1,6 @@
 /**
- * GovtMatch by CEERAS - Transactional & Digest Email Client via Resend REST API
- * Zero external dependencies (uses native fetch in Cloudflare Workers & Node >=20).
+ * GovtMatch - Transactional & Alert Emails via Resend REST API
+ * Strict branding rule: Uses GovtMatch only (never "by CEERAS") in all emails.
  */
 
 function escHtml(str) {
@@ -22,34 +22,26 @@ export function buildBrandedEmailHtml({ preheader = '', heading, bodyHtml, ctaTe
   return `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"></head>
-<body style="margin:0;padding:0;background-color:#F5F8FA;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#172B3A;">
+<body style="margin:0;padding:0;background-color:#F5F8FA;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#102A43;">
   ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;">${escHtml(preheader)}</div>` : ''}
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F5F8FA;padding:24px 12px;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F5F8FA;padding:16px 10px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background-color:#FFFFFF;border:1px solid #E2E8F0;border-radius:8px;overflow:hidden;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background-color:#FFFFFF;border:1px solid #E2E8F0;border-radius:8px;overflow:hidden;">
           <tr>
-            <td style="background-color:#102A43;padding:20px 24px;border-bottom:3px solid #027F81;">
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-                <tr>
-                  <td>
-                    <span style="font-size:20px;font-weight:700;color:#FFFFFF;letter-spacing:-0.02em;">Govt<span style="color:#4FD1C5;">Match</span></span>
-                    <div style="font-size:11px;letter-spacing:0.14em;color:#CBD5E1;margin-top:2px;text-transform:uppercase;">by CEERAS</div>
-                  </td>
-                  <td align="right" style="font-size:12px;color:#CBD5E1;">Right Jobs. Right Eligibility.</td>
-                </tr>
-              </table>
+            <td style="background-color:#102A43;padding:14px 18px;border-bottom:3px solid #027F81;">
+              <span style="font-size:18px;font-weight:700;color:#FFFFFF;letter-spacing:-0.02em;">Govt<span style="color:#4FD1C5;">Match</span></span>
             </td>
           </tr>
           <tr>
-            <td style="padding:26px 24px;font-size:14px;line-height:1.6;color:#172B3A;">
-              <h1 style="margin:0 0 12px 0;font-size:19px;font-weight:700;color:#102A43;line-height:1.3;">${escHtml(heading)}</h1>
+            <td style="padding:18px;font-size:14px;line-height:1.5;color:#102A43;">
+              <h1 style="margin:0 0 10px 0;font-size:17px;font-weight:700;color:#102A43;line-height:1.3;">${escHtml(heading)}</h1>
               ${bodyHtml}
               ${ctaText && ctaUrl ? `
-                <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top:20px;">
+                <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top:16px;">
                   <tr>
                     <td style="background-color:#027F81;border-radius:6px;">
-                      <a href="${escHtml(ctaUrl)}" style="display:inline-block;padding:11px 20px;color:#FFFFFF;font-size:14px;font-weight:600;text-decoration:none;">${escHtml(ctaText)}</a>
+                      <a href="${escHtml(ctaUrl)}" style="display:inline-block;padding:10px 18px;color:#FFFFFF;font-size:14px;font-weight:600;text-decoration:none;">${escHtml(ctaText)}</a>
                     </td>
                   </tr>
                 </table>
@@ -57,11 +49,11 @@ export function buildBrandedEmailHtml({ preheader = '', heading, bodyHtml, ctaTe
             </td>
           </tr>
           <tr>
-            <td style="padding:16px 24px;background-color:#F8FAFC;border-top:1px solid #E2E8F0;font-size:12px;color:#64748B;line-height:1.5;">
-              <div>GovtMatch by CEERAS — Independent Government Recruitment &amp; Eligibility Platform. Always verify details against the official PDF before applying.</div>
-              <div style="margin-top:8px;">
-                <a href="${safeApp}/dashboard" style="color:#027F81;text-decoration:none;">Open Dashboard</a> &nbsp;&middot;&nbsp;
-                <a href="${safeApp}/preferences" style="color:#027F81;text-decoration:none;">Manage Email Preferences</a> &nbsp;&middot;&nbsp;
+            <td style="padding:12px 18px;background-color:#F5F8FA;border-top:1px solid #E2E8F0;font-size:12px;color:#64748B;line-height:1.5;">
+              <div>GovtMatch &middot; Verify details on the official recruitment notification before applying.</div>
+              <div style="margin-top:6px;">
+                <a href="${safeApp}/dashboard" style="color:#027F81;text-decoration:none;">View in GovtMatch</a> &middot;
+                <a href="${safeApp}/preferences" style="color:#027F81;text-decoration:none;">Preferences</a> &middot;
                 <a href="${safeUnsub}" style="color:#64748B;text-decoration:underline;">Unsubscribe</a>
               </div>
             </td>
@@ -75,19 +67,16 @@ export function buildBrandedEmailHtml({ preheader = '', heading, bodyHtml, ctaTe
 }
 
 export function renderEmailTemplate({ emailType, user, jobs = [], appUrl = 'https://govtmatch.ceeras.in' }) {
-  const name = escHtml(user?.full_name || 'Aspirant');
+  const name = escHtml(user?.full_name || 'Candidate');
   if (emailType === 'WELCOME') {
     return {
-      subject: 'Welcome to GovtMatch by CEERAS — Complete Your Eligibility Profile',
+      subject: 'Welcome to GovtMatch',
       html: buildBrandedEmailHtml({
         appUrl,
-        preheader: 'Set up your education, age, and category profile to unlock exact eligibility matching.',
+        preheader: 'Complete your profile to see matching government jobs.',
         heading: `Welcome, ${name}`,
-        bodyHtml: `
-          <p style="margin:0 0 10px 0;">Your GovtMatch account is ready. Complete your multi-step eligibility profile so GovtMatch can match Central, State, and PSU notifications strictly against your qualifications, exact age on cut-off dates, and category rules.</p>
-          <p style="margin:0;">We never charge for government application forms — GovtMatch exists solely to keep you informed and save your research time.</p>
-        `,
-        ctaText: 'Complete My Profile',
+        bodyHtml: `<p style="margin:0;">Complete your education, age, and category details in GovtMatch to see matching government notifications.</p>`,
+        ctaText: 'View in GovtMatch',
         ctaUrl: `${appUrl}/onboarding`,
       }),
     };
@@ -95,16 +84,13 @@ export function renderEmailTemplate({ emailType, user, jobs = [], appUrl = 'http
 
   if (emailType === 'PAYMENT_CONFIRMATION') {
     return {
-      subject: 'GovtMatch Premium Membership Activated (INR 49/year)',
+      subject: 'Your GovtMatch Premium is active',
       html: buildBrandedEmailHtml({
         appUrl,
-        preheader: 'Your annual GovtMatch Premium membership is now active.',
-        heading: 'Membership Payment Confirmed',
-        bodyHtml: `
-          <p style="margin:0 0 10px 0;">Thank you, ${name}. Your payment of <strong>INR 49</strong> has been verified and your <strong>GovtMatch Premium</strong> annual membership is active.</p>
-          <p style="margin:0;">You now have full access to rule-by-rule eligibility breakdowns, saved job tracking, personal recruitment calendar exports, and personalised notification alerts.</p>
-        `,
-        ctaText: 'View Membership & Eligible Jobs',
+        preheader: 'Annual GovtMatch Premium (INR 49/year) is now active.',
+        heading: 'GovtMatch Premium active',
+        bodyHtml: `<p style="margin:0;">Your INR 49 annual membership is confirmed. Full eligibility explanations, email alerts, and deadline reminders are active.</p>`,
+        ctaText: 'View Eligible Jobs',
         ctaUrl: `${appUrl}/eligible-jobs`,
       }),
     };
@@ -115,58 +101,58 @@ export function renderEmailTemplate({ emailType, user, jobs = [], appUrl = 'http
       <tr>
         <td style="padding:10px 12px;border-bottom:1px solid #E2E8F0;">
           <strong style="color:#102A43;">${escHtml(j.job_title)}</strong>
-          <div style="font-size:12px;color:#64748B;margin-top:2px;">${escHtml(j.organisation_name || '')} &middot; Closes: <strong>${escHtml(j.application_end_date || 'Check PDF')}</strong></div>
+          <div style="font-size:12px;color:#64748B;margin-top:2px;">${escHtml(j.organisation_name || '')} &middot; ${escHtml(j.qualification_summary || 'See PDF')}</div>
+          <div style="font-size:12px;color:#B45309;margin-top:2px;">Deadline: <strong>${escHtml(j.application_end_date || 'Check PDF')}</strong></div>
         </td>
-        <td align="right" style="padding:10px 12px;border-bottom:1px solid #E2E8F0;">
-          <a href="${escHtml(appUrl)}/job?id=${encodeURIComponent(j.job_id)}" style="color:#027F81;font-weight:600;text-decoration:none;font-size:13px;">View</a>
+        <td align="right" style="padding:10px 12px;border-bottom:1px solid #E2E8F0;white-space:nowrap;">
+          ${j.application_url ? `<a href="${escHtml(j.application_url)}" style="color:#64748B;font-size:12px;text-decoration:underline;margin-right:8px;">Official link</a>` : ''}
+          <a href="${escHtml(appUrl)}/job?id=${encodeURIComponent(j.job_id)}" style="color:#027F81;font-weight:600;text-decoration:none;font-size:13px;">View in GovtMatch</a>
         </td>
       </tr>
     `).join('');
     return {
-      subject: `Deadline Reminder: ${jobs.length || 1} Government Job Application Closing Soon`,
+      subject: jobs.length === 1 ? 'Application closes soon' : `${jobs.length} saved applications closing soon`,
       html: buildBrandedEmailHtml({
         appUrl,
-        heading: 'Application Deadline Approaching',
+        heading: 'Application deadline approaching',
         bodyHtml: `
-          <p style="margin:0 0 12px 0;">Hello ${name}, the following tracked/saved recruitment deadlines are approaching:</p>
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border:1px solid #E2E8F0;border-radius:6px;">
-            ${rowsHtml || '<tr><td style="padding:12px;">Check your saved jobs dashboard for closing dates.</td></tr>'}
+            ${rowsHtml || '<tr><td style="padding:10px;">Check saved jobs in GovtMatch for closing dates.</td></tr>'}
           </table>
         `,
-        ctaText: 'Open Application Tracker',
+        ctaText: 'View in GovtMatch',
         ctaUrl: `${appUrl}/applications`,
       }),
     };
   }
 
-  // JOB_ALERT / DAILY_DIGEST / WEEKLY_DIGEST / JOB_UPDATE
   const jobsHtml = jobs.slice(0, 10).map((j) => `
-    <div style="padding:12px;border:1px solid #E2E8F0;border-radius:6px;margin-bottom:10px;">
-      <div style="font-size:12px;color:#64748B;">${escHtml(j.organisation_name || j.recruitment_category || 'Government Recruitment')}</div>
-      <div style="font-size:15px;font-weight:600;color:#102A43;margin-top:2px;">${escHtml(j.job_title)}</div>
-      <div style="font-size:12px;color:#172B3A;margin-top:4px;">Closes: ${escHtml(j.application_end_date || 'See PDF')} &middot; Vacancies: ${escHtml(j.total_vacancies ?? 'See PDF')}</div>
-      <div style="margin-top:8px;">
-        <a href="${escHtml(appUrl)}/job?id=${encodeURIComponent(j.job_id)}" style="color:#027F81;font-weight:600;text-decoration:none;font-size:13px;">Check Eligibility &rarr;</a>
+    <div style="padding:10px 12px;border:1px solid #E2E8F0;border-radius:6px;margin-bottom:8px;">
+      <div style="font-size:12px;color:#64748B;">${escHtml(j.organisation_name || 'Government Organisation')}</div>
+      <div style="font-size:14px;font-weight:700;color:#102A43;margin-top:2px;">${escHtml(j.job_title)}</div>
+      <div style="font-size:12px;color:#102A43;margin-top:4px;">${esc(j.qualification_summary || 'See official PDF')} &middot; Deadline: ${escHtml(j.application_end_date || 'See PDF')}</div>
+      <div style="margin-top:6px;font-size:12px;">
+        <a href="${escHtml(appUrl)}/job?id=${encodeURIComponent(j.job_id)}" style="color:#027F81;font-weight:600;text-decoration:none;margin-right:12px;">View in GovtMatch</a>
+        ${j.official_source_url || j.application_url ? `<a href="${escHtml(j.application_url || j.official_source_url)}" style="color:#64748B;text-decoration:underline;">Official link</a>` : ''}
       </div>
     </div>
   `).join('');
 
   return {
     subject: emailType === 'JOB_UPDATE'
-      ? 'Official Recruitment Update — GovtMatch by CEERAS'
-      : `GovtMatch Alert: ${jobs.length || 'New'} Matching Recruitment Notification(s)`,
+      ? 'Recruitment update in GovtMatch'
+      : `${jobs.length || 'New'} new jobs matching your profile`,
     html: buildBrandedEmailHtml({
       appUrl,
-      heading: emailType === 'JOB_UPDATE' ? 'Recruitment Update Notice' : 'Matching Government Opportunities',
-      bodyHtml: `
-        <p style="margin:0 0 12px 0;">Hello ${name}, here are the latest recruitment updates matched to your preferences:</p>
-        ${jobsHtml || '<p>Log into your dashboard to view newly updated eligibility matches.</p>'}
-      `,
-      ctaText: 'View Eligible Jobs',
+      heading: emailType === 'JOB_UPDATE' ? 'Recruitment update' : 'Jobs matching your profile',
+      bodyHtml: jobsHtml || '<p style="margin:0;">Open GovtMatch to view matched opportunities.</p>',
+      ctaText: 'View in GovtMatch',
       ctaUrl: `${appUrl}/eligible-jobs`,
     }),
   };
 }
+
+function esc(s) { return escHtml(s); }
 
 export async function sendResendEmail(env, { to, subject, html }) {
   const apiKey = String(env?.RESEND_API_KEY || env?.EMAIL_PROVIDER_API_KEY || '').trim();
@@ -174,7 +160,8 @@ export async function sendResendEmail(env, { to, subject, html }) {
     return { sent: false, skipped: true, reason: 'RESEND_API_KEY not configured' };
   }
   const fromEmail = String(env?.SENDER_EMAIL || 'support@ceeras.in').trim();
-  const fromHeader = fromEmail.includes('<') ? fromEmail : `GovtMatch by CEERAS <${fromEmail}>`;
+  const rawEmail = fromEmail.includes('<') ? fromEmail.replace(/^.*<([^>]+)>.*$/, '$1') : fromEmail;
+  const fromHeader = `GovtMatch <${rawEmail}>`;
 
   const resp = await fetch('https://api.resend.com/emails', {
     method: 'POST',

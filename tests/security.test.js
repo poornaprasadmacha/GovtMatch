@@ -58,7 +58,7 @@ test('signed Apps Script canonical payload produces deterministic HMAC', async (
   assert.equal(sig.length, 64);
 });
 
-test('strict design & CSP compliance: zero shadows, zero emojis, zero inline scripts', () => {
+test('strict design, branding & CSP compliance: zero shadows, zero gradients, zero emojis, zero inline scripts', () => {
   const root = path.resolve('.');
   const scanDirs = ['public', 'templates'];
   const emojiRegex = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
@@ -73,6 +73,12 @@ test('strict design & CSP compliance: zero shadows, zero emojis, zero inline scr
         assert.equal(/text-shadow\s*:/i.test(content), false, `Found text-shadow in ${full}`);
         assert.equal(/feDropShadow/i.test(content), false, `Found feDropShadow in ${full}`);
         assert.equal(emojiRegex.test(content), false, `Found emoji character in ${full}`);
+        if (/\.(css)$/i.test(ent.name) || dir.startsWith(path.join(root, 'templates'))) {
+          assert.equal(/(linear|radial)-gradient\s*\(/i.test(content), false, `Found CSS gradient in ${full}`);
+        }
+        if (dir.startsWith(path.join(root, 'templates'))) {
+          assert.equal(/CEERAS/i.test(content), false, `Found CEERAS branding in email template ${full}`);
+        }
         if (dir.startsWith(path.join(root, 'public')) && /\.html$/i.test(ent.name)) {
           // Every <script> tag in public HTML must load an external src that exists on disk (required by strict CSP)
           const scriptTags = content.match(/<script\b[^>]*>/gi) || [];

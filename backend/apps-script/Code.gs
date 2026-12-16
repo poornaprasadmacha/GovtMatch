@@ -2166,7 +2166,7 @@ function sendEmailViaProvider_(toEmail, subject, htmlBody) {
       method: 'post',
       contentType: 'application/json',
       headers: { Authorization: 'Bearer ' + apiKey },
-      payload: JSON.stringify({ from: 'GovtMatch by CEERAS <' + sender + '>', to: [toEmail], subject: subject, html: htmlBody })
+      payload: JSON.stringify({ from: 'GovtMatch <' + sender + '>', to: [toEmail], subject: subject, html: htmlBody })
     });
     var parsed = JSON.parse(resp.getContentText());
     return { messageId: parsed.id || 'resend' };
@@ -2178,7 +2178,7 @@ function sendEmailViaProvider_(toEmail, subject, htmlBody) {
       contentType: 'application/json',
       headers: { 'api-key': apiKey },
       payload: JSON.stringify({
-        sender: { name: 'GovtMatch by CEERAS', email: sender },
+        sender: { name: 'GovtMatch', email: sender },
         to: [{ email: toEmail }],
         subject: subject,
         htmlContent: htmlBody
@@ -2192,7 +2192,7 @@ function sendEmailViaProvider_(toEmail, subject, htmlBody) {
     to: toEmail,
     subject: subject,
     htmlBody: htmlBody,
-    name: 'GovtMatch by CEERAS'
+    name: 'GovtMatch'
   });
   return { messageId: 'mailapp_' + Date.now() };
 }
@@ -2203,61 +2203,55 @@ function buildEmailContent_(emailType, user, jobs) {
   var unsubUrl = ScriptApp.getService().getUrl() + '?action=unsubscribe&token=' + encodeURIComponent(createUnsubscribeToken_(user.user_id));
   var firstName = (user.full_name || 'Candidate').split(' ')[0];
 
-  var subject = 'GovtMatch by CEERAS Notification';
-  var preheader = 'Update from GovtMatch by CEERAS';
+  var subject = 'GovtMatch Notification';
+  var preheader = 'Update from GovtMatch';
   var bodyRows = '';
 
   if (emailType === 'WELCOME') {
-    subject = 'Welcome to GovtMatch by CEERAS';
-    preheader = 'Complete your eligibility profile to see exact Central, State, and PSU matches.';
-    bodyRows = '<h1 style="margin:0 0 12px;font-size:20px;line-height:1.25;color:#102A43;">Welcome to GovtMatch, ' + escapeHtml_(firstName) + '</h1>' +
-      '<p style="margin:0 0 14px;">Your account on <strong>GovtMatch by CEERAS</strong> is ready. Complete your eligibility profile so our deterministic engine can evaluate your exact age on cut-off dates, qualifications, and category relaxations.</p>' +
-      '<p style="margin:20px 0 4px;"><a href="' + appUrl + '/onboarding" class="email-btn" style="display:inline-block;padding:13px 22px;background:#027F81;color:#FFFFFF;text-decoration:none;border-radius:6px;font-size:15px;font-weight:600;">Complete Eligibility Profile</a></p>';
+    subject = 'Welcome to GovtMatch';
+    preheader = 'Complete your profile to see matching government jobs.';
+    bodyRows = '<h1 style="margin:0 0 10px;font-size:18px;line-height:1.25;color:#102A43;">Welcome, ' + escapeHtml_(firstName) + '</h1>' +
+      '<p style="margin:0 0 14px;">Your GovtMatch account is ready. Complete your education, age, and category details to see matching government notifications.</p>' +
+      '<p style="margin:16px 0 4px;"><a href="' + appUrl + '/onboarding" class="email-btn" style="display:inline-block;padding:11px 18px;background:#027F81;color:#FFFFFF;text-decoration:none;border-radius:6px;font-size:14px;font-weight:600;">View in GovtMatch</a></p>';
   } else if (emailType === 'PAYMENT_CONFIRMATION') {
-    subject = 'GovtMatch Premium Membership Activated';
-    preheader = 'Payment of INR 49 verified. Your GovtMatch Premium annual membership is active.';
-    bodyRows = '<span style="display:inline-block;padding:3px 9px;background:#ECFDF5;border:1px solid #BBF7D0;color:#15803D;font-size:12px;font-weight:600;border-radius:4px;margin-bottom:10px;">Payment Verified</span>' +
-      '<h1 style="margin:0 0 10px;font-size:20px;line-height:1.25;color:#102A43;">GovtMatch Premium Activated</h1>' +
-      '<p style="margin:0 0 14px;">Hello ' + escapeHtml_(firstName) + ', your payment of <strong>INR 49</strong> has been verified and your <strong>GovtMatch Premium</strong> annual membership is active.</p>' +
-      '<p style="margin:20px 0 4px;"><a href="' + appUrl + '/membership" class="email-btn" style="display:inline-block;padding:13px 22px;background:#027F81;color:#FFFFFF;text-decoration:none;border-radius:6px;font-size:15px;font-weight:600;">View Membership &amp; Receipt</a></p>';
+    subject = 'Your GovtMatch Premium is active';
+    preheader = 'INR 49 annual membership active.';
+    bodyRows = '<h1 style="margin:0 0 10px;font-size:18px;line-height:1.25;color:#15803D;">Your GovtMatch Premium is active</h1>' +
+      '<p style="margin:0 0 14px;">Payment of <strong>INR 49</strong> verified.</p>' +
+      '<p style="margin:16px 0 4px;"><a href="' + appUrl + '/membership" class="email-btn" style="display:inline-block;padding:11px 18px;background:#027F81;color:#FFFFFF;text-decoration:none;border-radius:6px;font-size:14px;font-weight:600;">View in GovtMatch</a></p>';
   } else if (emailType === 'DEADLINE_REMINDER') {
-    subject = 'Application Deadline Reminder - GovtMatch by CEERAS';
-    preheader = 'Action required: application closing soon for your saved or tracked government job(s).';
-    bodyRows = '<span style="display:inline-block;padding:3px 9px;background:#FFFBEB;border:1px solid #FDE68A;color:#B45309;font-size:12px;font-weight:600;border-radius:4px;margin-bottom:10px;">Deadline Reminder</span>' +
-      '<h1 style="margin:0 0 10px;font-size:20px;line-height:1.25;color:#102A43;">Application Closing Soon</h1>' +
-      '<p style="margin:0 0 14px;color:#475569;">Hello ' + escapeHtml_(firstName) + ', the following saved or tracked government jobs have upcoming closing dates:</p>' + renderJobsTableHtml_(jobs, appUrl);
+    subject = 'Application deadline reminder';
+    preheader = 'Application closing soon for your saved job(s).';
+    bodyRows = '<h1 style="margin:0 0 10px;font-size:18px;line-height:1.25;color:#B45309;">Application Closing Soon</h1>' + renderJobsTableHtml_(jobs, appUrl);
   } else if (emailType === 'RECRUITMENT_UPDATE') {
-    subject = 'Recruitment Update - GovtMatch by CEERAS';
-    preheader = 'Official update published for a recruitment you saved or applied to.';
-    bodyRows = '<h1 style="margin:0 0 10px;font-size:20px;line-height:1.25;color:#102A43;">Recruitment Update</h1>' +
-      '<p style="margin:0 0 14px;color:#475569;">Hello ' + escapeHtml_(firstName) + ', an update has been published for a recruitment you are tracking:</p>' + renderJobsTableHtml_(jobs, appUrl);
+    subject = 'Admit card / recruitment update';
+    preheader = 'Official update published.';
+    bodyRows = '<h1 style="margin:0 0 10px;font-size:18px;line-height:1.25;color:#102A43;">Recruitment Update</h1>' + renderJobsTableHtml_(jobs, appUrl);
   } else if (emailType === 'MEMBERSHIP_EXPIRY_REMINDER') {
-    subject = 'GovtMatch Premium Renewal Reminder';
-    preheader = 'Your annual GovtMatch Premium membership is due to expire in 7 days.';
-    bodyRows = '<h1 style="margin:0 0 10px;font-size:20px;line-height:1.25;color:#102A43;">Renewal Reminder</h1>' +
-      '<p style="margin:0 0 14px;">Hello ' + escapeHtml_(firstName) + ', your annual GovtMatch Premium membership is due to expire soon. Renew manually for INR 49/year to continue receiving personalised alerts.</p>' +
-      '<p style="margin:20px 0 4px;"><a href="' + appUrl + '/pricing" class="email-btn" style="display:inline-block;padding:13px 22px;background:#027F81;color:#FFFFFF;text-decoration:none;border-radius:6px;font-size:15px;font-weight:600;">Renew Membership</a></p>';
+    subject = 'Membership expires in 7 days';
+    preheader = 'Renew GovtMatch Premium for INR 49/year.';
+    bodyRows = '<h1 style="margin:0 0 10px;font-size:18px;line-height:1.25;color:#102A43;">Membership expires soon</h1>' +
+      '<p style="margin:0 0 14px;">Renew manually for INR 49/year to continue alerts.</p>' +
+      '<p style="margin:16px 0 4px;"><a href="' + appUrl + '/pricing" class="email-btn" style="display:inline-block;padding:11px 18px;background:#027F81;color:#FFFFFF;text-decoration:none;border-radius:6px;font-size:14px;font-weight:600;">Renew in GovtMatch</a></p>';
   } else {
-    subject = 'Eligible Government Jobs Digest - GovtMatch by CEERAS';
-    preheader = 'New government recruitment notifications matched to your GovtMatch profile.';
-    bodyRows = '<h1 style="margin:0 0 10px;font-size:20px;line-height:1.25;color:#102A43;">Eligible Government Jobs Digest</h1>' +
-      '<p style="margin:0 0 14px;color:#475569;">Hello ' + escapeHtml_(firstName) + ', these active recruitment notifications match your eligibility profile and preferences:</p>' + renderJobsTableHtml_(jobs, appUrl) +
-      '<p style="margin:20px 0 4px;"><a href="' + appUrl + '/eligible-jobs" class="email-btn" style="display:inline-block;padding:13px 22px;background:#027F81;color:#FFFFFF;text-decoration:none;border-radius:6px;font-size:15px;font-weight:600;">View All Eligible Matches</a></p>';
+    subject = (jobs ? jobs.length : 'New') + ' new jobs matching your profile';
+    preheader = 'Jobs matching your GovtMatch profile.';
+    bodyRows = '<h1 style="margin:0 0 10px;font-size:18px;line-height:1.25;color:#102A43;">Jobs matching your profile</h1>' + renderJobsTableHtml_(jobs, appUrl) +
+      '<p style="margin:16px 0 4px;"><a href="' + appUrl + '/eligible-jobs" class="email-btn" style="display:inline-block;padding:11px 18px;background:#027F81;color:#FFFFFF;text-decoration:none;border-radius:6px;font-size:14px;font-weight:600;">View in GovtMatch</a></p>';
   }
 
   var html = '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">' +
-    '<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">' +
-    '<style>@media only screen and (max-width:600px){.email-wrap{padding:12px 8px !important;}.email-body{padding:20px 16px !important;}.email-btn{display:block !important;width:100% !important;text-align:center !important;box-sizing:border-box !important;}}</style></head>' +
-    '<body style="margin:0;padding:0;background:#F5F8FA;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;color:#172B3A;">' +
+    '<style>@media only screen and (max-width:600px){.email-wrap{padding:10px 8px !important;}.email-body{padding:16px 14px !important;}.email-btn{display:block !important;width:100% !important;text-align:center !important;box-sizing:border-box !important;}}</style></head>' +
+    '<body style="margin:0;padding:0;background:#F5F8FA;font-family:Inter,Arial,sans-serif;color:#102A43;">' +
     '<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;">' + escapeHtml_(preheader) + '</div>' +
-    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="email-wrap" style="background:#F5F8FA;padding:24px 12px;"><tr><td align="center">' +
-    '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#FFFFFF;border-radius:10px;overflow:hidden;">' +
-    '<tr><td style="padding:20px 24px;background-color:#0A2540;background-image:linear-gradient(135deg,#0A2540 0%,#016567 60%,#027F81 100%);color:#FFFFFF;">' +
-    '<strong style="font-size:19px;letter-spacing:-0.3px;">Govt<span style="color:#5EEAD4;">Match</span></strong> <span style="font-size:11px;color:#CBD5E1;letter-spacing:1.2px;text-transform:uppercase;">by CEERAS</span></td></tr>' +
-    '<tr><td class="email-body" style="padding:26px 24px;font-size:15px;line-height:1.6;">' + bodyRows + '</td></tr>' +
-    '<tr><td style="padding:16px 24px;border-top:1px solid #E2E8F0;font-size:12px;line-height:1.5;color:#64748B;background:#F8FAFC;">' +
-    '<p style="margin:0 0 8px;">GovtMatch by CEERAS is an independent platform not affiliated with any government authority. Verify details using official notifications.</p>' +
-    '<a href="' + appUrl + '/preferences" style="color:#027F81;text-decoration:underline;">Manage Email Preferences</a> &nbsp;|&nbsp; <a href="' + unsubUrl + '" style="color:#64748B;text-decoration:underline;">Unsubscribe</a>' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="email-wrap" style="background:#F5F8FA;padding:16px 10px;"><tr><td align="center">' +
+    '<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:8px;overflow:hidden;">' +
+    '<tr><td style="padding:14px 18px;background-color:#102A43;border-bottom:3px solid #027F81;color:#FFFFFF;">' +
+    '<strong style="font-size:18px;letter-spacing:-0.3px;">Govt<span style="color:#4FD1C5;">Match</span></strong></td></tr>' +
+    '<tr><td class="email-body" style="padding:18px;font-size:14px;line-height:1.5;">' + bodyRows + '</td></tr>' +
+    '<tr><td style="padding:12px 18px;border-top:1px solid #E2E8F0;font-size:12px;line-height:1.5;color:#64748B;background:#F5F8FA;">' +
+    '<p style="margin:0 0 6px;">GovtMatch &middot; Verify details on official notifications.</p>' +
+    '<a href="' + appUrl + '/preferences" style="color:#027F81;text-decoration:underline;">Preferences</a> &nbsp;|&nbsp; <a href="' + unsubUrl + '" style="color:#64748B;text-decoration:underline;">Unsubscribe</a>' +
     '</td></tr></table></td></tr></table></body></html>';
 
   return { subject: subject, html: html };
@@ -2430,7 +2424,7 @@ function handleSignedUnsubscribeGet_(token) {
         updateRowByIndex_(pSheet, i + 2, { email_enabled: false, updated_at: nowIso_() });
       }
     }
-    return HtmlService.createHtmlOutput('<div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:40px auto;padding:24px;border:1px solid #E2E8F0;border-radius:8px;"><h2 style="color:#102A43;">Unsubscribed</h2><p>You have been unsubscribed from optional GovtMatch by CEERAS recruitment emails.</p></div>');
+    return HtmlService.createHtmlOutput('<div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:40px auto;padding:24px;border:1px solid #E2E8F0;border-radius:8px;"><h2 style="color:#102A43;">Unsubscribed</h2><p>You have been unsubscribed from optional GovtMatch recruitment emails.</p></div>');
   } catch (e) {
     return HtmlService.createHtmlOutput('<p>Invalid or expired unsubscribe link.</p>');
   }

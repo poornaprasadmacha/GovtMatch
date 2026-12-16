@@ -1,11 +1,32 @@
 /**
- * GovtMatch by CEERAS - User Dashboard & Eligible Jobs Controller
+ * GovtMatch - User Dashboard & Eligible Jobs Controller (Mobile-First Compact)
  */
 
 import { apiRequest, getConfig } from './api.js';
 import { requireUserSession, logoutUser } from './auth.js';
 import { mountUserShell, renderJobCard, renderEmptyState, renderEligibilityBadge } from './components.js';
 import { esc, formatDate } from './utils.js';
+
+function bindDashboardBookmarks(container, savedSet) {
+  container.querySelectorAll('.save-job-btn').forEach((btn) => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const jobId = btn.dataset.jobId;
+      const isSaved = savedSet.has(jobId);
+      if (isSaved) {
+        await apiRequest(`/api/saved/${encodeURIComponent(jobId)}`, { method: 'DELETE' }).catch(() => {});
+        savedSet.delete(jobId);
+        btn.classList.remove('is-saved');
+        btn.setAttribute('aria-pressed', 'false');
+      } else {
+        await apiRequest('/api/saved', { method: 'POST', body: JSON.stringify({ job_id: jobId }) }).catch(() => {});
+        savedSet.add(jobId);
+        btn.classList.add('is-saved');
+        btn.setAttribute('aria-pressed', 'true');
+      }
+    });
+  });
+}
 
 export async function initDashboard() {
   const session = await requireUserSession();
@@ -20,95 +41,116 @@ export async function initDashboard() {
     const s = d.stats;
     const comp = d.profile_completion;
     const savedSet = new Set((d.saved_jobs || []).map((x) => x.job_id));
+    const firstName = (session.user.full_name || 'Aspirant').split(' ')[0];
+
+    // Avoid duplicating the same job across dashboard sections
+    const seen = new Set();
+    const recJobs = (d.recommended_jobs || []).slice(0, 4);
+    recJobs.forEach((j) => seen.add(j.job_id));
+    const closingJobs = (d.closing_soon_jobs || []).filter((j) => !seen.has(j.job_id)).slice(0, 4);
+    closingJobs.forEach((j) => seen.add(j.job_id));
 
     root.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+        <h1 style="font-size:1.125rem;font-weight:700;color:var(--navy);margin:0;">Hi, ${esc(firstName)}</h1>
+        ${!d.is_premium ? `<a href="/pricing" class="btn btn--primary btn--sm" style="min-height:34px;padding:4px 10px;">Upgrade ₹49/yr</a>` : ''}
+      </div>
+
       ${comp.percentage < 100 ? `
-        <div class="alert alert--info" style="margin-bottom:16px;justify-content:space-between;flex-wrap:wrap;">
-          <div>
-            <strong>Profile Completion: ${esc(comp.percentage)}%</strong>
-            <div style="font-size:0.8125rem;margin-top:2px;">Add missing fields to improve eligibility precision: ${comp.missing_fields.map(esc).join(', ')}</div>
+        <a href="/onboarding" class="card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;text-decoration:none;border-color:#B7DFDF;background-color:var(--primary-light);">
+          <div style="min-width:0;flex:1;">
+            <div style="display:flex;justify-content:space-between;font-size:0.75rem;font-weight:600;color:var(--navy);margin-bottom:4px;">
+              <span>Profile ${esc(comp.percentage)}% complete</span>
+              <span style="color:var(--primary);">Finish &rarr;</span>
+            </div>
+            <div class="progress-bar" style="height:6px;"><div class="progress-bar__fill" style="width:${esc(comp.percentage)}%;"></div></div>
           </div>
-          <a href="/onboarding" class="btn btn--primary btn--sm">Update Profile</a>
-        </div>
+        </a>
       ` : ''}
 
-      ${!d.is_premium ? `
-        <div class="card card--highlight" style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-          <div>
-            <strong style="color:var(--navy);">Unlock Full Eligibility Explanations & Automated Email Alerts</strong>
-            <p style="font-size:0.8125rem;color:var(--text-secondary);margin-top:2px;">GovtMatch Premium is INR 49/year — one-time annual payment, no auto-renewal traps.</p>
-          </div>
-          <a href="/pricing" class="btn btn--primary btn--sm">Upgrade for INR 49/yr</a>
-        </div>
-      ` : ''}
+      <div class="grid-3 compact-3col-grid" style="margin-bottom:14px;">
+        <a href="/eligible-jobs" class="stat-tile" style="text-decoration:none;">
+          <div class="stat-tile__label">Eligible</div>
+          <div class="stat-tile__value">${esc(s.eligible_jobs)}</div>
+        </a>
+        <a href="/jobs?sort=latest" class="stat-tile" style="text-decoration:none;">
+          <div class="stat-tile__label">New Matches</div>
+          <div class="stat-tile__value">${esc(s.new_matching_jobs ?? s.eligible_jobs)}</div>
+        </a>
+        <a href="/jobs?status=CLOSING_SOON" class="stat-tile" style="text-decoration:none;">
+          <div class="stat-tile__label">Closing Soon</div>
+          <div class="stat-tile__value">${esc(s.closing_soon)}</div>
+        </a>
+      </div>
 
-      <div class="grid-4" style="margin-bottom:20px;">
-        <div class="stat-tile"><div class="stat-tile__label">Eligible Jobs</div><div class="stat-tile__value">${esc(s.eligible_jobs)}</div><div class="stat-tile__meta">Matched to your profile</div></div>
-        <div class="stat-tile"><div class="stat-tile__label">Closing Soon</div><div class="stat-tile__value">${esc(s.closing_soon)}</div><div class="stat-tile__meta">Within next 7 days</div></div>
-        <div class="stat-tile"><div class="stat-tile__label">Central & PSU</div><div class="stat-tile__value">${esc((s.central_jobs || 0) + (s.psu_jobs || 0))}</div><div class="stat-tile__meta">State jobs: ${esc(s.state_jobs)}</div></div>
-        <div class="stat-tile"><div class="stat-tile__label">Saved & Applied</div><div class="stat-tile__value">${esc(s.saved_jobs)} / ${esc(s.applied_jobs)}</div><div class="stat-tile__meta">Tracked in your workspace</div></div>
+      <div class="chip-bar" style="margin-bottom:14px;">
+        <a href="/applications" class="filter-chip">Applications (${esc(s.applied_jobs)})</a>
+        <a href="/calendar" class="filter-chip">Calendar</a>
+        <a href="/membership" class="filter-chip">${d.is_premium ? 'Premium Active' : 'Membership'}</a>
+        <a href="/preferences" class="filter-chip">Email Alerts</a>
       </div>
 
       <div class="dashboard-grid">
         <div>
-          <div class="section__head" style="margin-bottom:12px;">
-            <div>
-              <h2 class="section__title" style="font-size:1.125rem;">Recommended Eligible Jobs</h2>
-              <p class="section__desc">Evaluated deterministically using your age, qualifications, category, and domicile.</p>
-            </div>
-            <a href="/eligible-jobs" class="btn btn--secondary btn--sm">View All Matches</a>
+          <div class="section__head" style="margin-bottom:8px;">
+            <h2 class="section__title">Recommended for You</h2>
+            <a href="/eligible-jobs" class="btn btn--ghost btn--sm">View All</a>
           </div>
-          <div style="display:flex;flex-direction:column;gap:12px;">
-            ${d.recommended_jobs.length === 0
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            ${recJobs.length === 0
               ? renderEmptyState({
-                  title: 'No confirmed eligible jobs yet',
-                  description: 'Complete your date of birth, category, and qualifications or browse all public notifications.',
-                  actionHtml: '<a href="/jobs" class="btn btn--primary btn--sm">Browse All Jobs</a>',
+                  title: 'No matched jobs yet',
+                  description: 'Complete your profile or browse public notifications.',
+                  actionHtml: '<a href="/jobs" class="btn btn--primary btn--sm">Browse Jobs</a>',
                 })
-              : d.recommended_jobs.map((j) => renderJobCard(j, { isSaved: savedSet.has(j.job_id) })).join('')}
+              : recJobs.map((j) => renderJobCard(j, { isSaved: savedSet.has(j.job_id) })).join('')}
           </div>
         </div>
 
-        <aside style="display:flex;flex-direction:column;gap:16px;">
-          <section class="card card--compact">
-            <h3 class="card__title" style="margin-bottom:8px;">Closing Within 7 Days</h3>
-            ${d.closing_soon_jobs.length === 0
-              ? '<p style="font-size:0.8125rem;color:var(--text-secondary);">No active jobs closing within 7 days.</p>'
-              : d.closing_soon_jobs.map((j) => `
-                <div style="padding:8px 0;border-bottom:1px solid var(--border);">
-                  <a href="/job?id=${encodeURIComponent(j.job_id)}" style="font-weight:600;font-size:0.875rem;color:var(--navy);">${esc(j.job_title)}</a>
+        <aside style="display:flex;flex-direction:column;gap:12px;">
+          <section class="card">
+            <div class="section__head" style="margin-bottom:6px;">
+              <h3 class="card__title">Closing Soon</h3>
+              <a href="/jobs?status=CLOSING_SOON" style="font-size:0.75rem;">View All</a>
+            </div>
+            ${closingJobs.length === 0
+              ? '<p style="font-size:0.8125rem;color:var(--text-secondary);">No additional deadlines within 7 days.</p>'
+              : closingJobs.map((j) => `
+                <a href="/job?id=${encodeURIComponent(j.job_id)}" style="display:block;padding:8px 0;border-bottom:1px solid var(--border);text-decoration:none;">
+                  <div style="font-weight:600;font-size:0.8125rem;color:var(--navy);">${esc(j.job_title)}</div>
                   <div style="font-size:0.75rem;color:var(--warning);">Closes ${esc(formatDate(j.application_end_date))}</div>
-                </div>
+                </a>
               `).join('')}
           </section>
 
-          <section class="card card--compact">
-            <h3 class="card__title" style="margin-bottom:8px;">Recent Recruitment Updates</h3>
-            ${d.recent_updates.length === 0
-              ? '<p style="font-size:0.8125rem;color:var(--text-secondary);">No recent updates published.</p>'
-              : d.recent_updates.slice(0, 5).map((u) => `
-                <div style="padding:8px 0;border-bottom:1px solid var(--border);">
-                  <span class="badge badge--teal" style="margin-bottom:3px;">${esc(u.update_type)}</span>
+          <section class="card">
+            <div class="section__head" style="margin-bottom:6px;">
+              <h3 class="card__title">Updates</h3>
+              <a href="/updates" style="font-size:0.75rem;">View All</a>
+            </div>
+            ${(d.recent_updates || []).length === 0
+              ? '<p style="font-size:0.8125rem;color:var(--text-secondary);">No updates yet.</p>'
+              : (d.recent_updates || []).slice(0, 4).map((u) => `
+                <div style="padding:7px 0;border-bottom:1px solid var(--border);">
                   <div style="font-size:0.8125rem;font-weight:600;color:var(--navy);">${esc(u.update_title)}</div>
-                  <div style="font-size:0.75rem;color:var(--text-secondary);">${esc(formatDate(u.effective_date))}</div>
+                  <div style="font-size:0.75rem;color:var(--text-secondary);">${esc(u.update_type)} &middot; ${esc(formatDate(u.effective_date))}</div>
                 </div>
               `).join('')}
-          </section>
-
-          <section class="card card--compact">
-            <h3 class="card__title" style="margin-bottom:6px;">Membership Status</h3>
-            <p style="font-size:0.8125rem;color:var(--text-secondary);">
-              ${d.is_premium
-                ? `Active until ${esc(formatDate(d.subscription?.expiry_date))}`
-                : 'Free account (limited eligibility preview).'}
-            </p>
-            <a href="/membership" class="btn btn--secondary btn--sm" style="margin-top:8px;">Manage Membership</a>
           </section>
         </aside>
       </div>
     `;
+
+    bindDashboardBookmarks(root, savedSet);
   } catch (err) {
-    root.innerHTML = `<div class="alert alert--error">${esc(err.message)}</div>`;
+    if (err.code === 'BACKEND_UNCONFIGURED') {
+      root.innerHTML = renderEmptyState({
+        title: 'Database setup pending',
+        description: 'Connect Neon Postgres in environment settings to activate live jobs.',
+      });
+    } else {
+      root.innerHTML = `<div class="alert alert--error">${esc(err.message)}</div>`;
+    }
   }
 }
 
@@ -121,44 +163,30 @@ export async function initEligibleJobsPage() {
   const root = document.getElementById('eligible-jobs-root');
   try {
     const res = await apiRequest('/api/jobs/eligible');
-    const { items, counts, is_premium } = res.data;
+    const items = res.data || [];
+    if (items.length === 0) {
+      root.innerHTML = renderEmptyState({
+        title: 'No matching jobs found',
+        description: 'Update your education or browse all open jobs.',
+        actionHtml: '<a href="/onboarding" class="btn btn--primary btn--sm">Update Profile</a> <a href="/jobs" class="btn btn--secondary btn--sm">All Jobs</a>',
+      });
+      return;
+    }
+
     root.innerHTML = `
-      <div class="grid-4" style="margin-bottom:16px;">
-        <div class="stat-tile"><div class="stat-tile__label">Eligible</div><div class="stat-tile__value" style="color:var(--success);">${esc(counts.eligible)}</div></div>
-        <div class="stat-tile"><div class="stat-tile__label">Potentially Eligible</div><div class="stat-tile__value" style="color:var(--info);">${esc(counts.potentially_eligible)}</div></div>
-        <div class="stat-tile"><div class="stat-tile__label">Needs Verification</div><div class="stat-tile__value" style="color:var(--warning);">${esc(counts.needs_verification)}</div></div>
-        <div class="stat-tile"><div class="stat-tile__label">Not Eligible</div><div class="stat-tile__value">${esc(counts.not_eligible)}</div></div>
-      </div>
-
-      ${!is_premium ? `
-        <div class="alert alert--warning" style="margin-bottom:16px;justify-content:space-between;flex-wrap:wrap;">
-          <span>Free Plan displays top 5 eligibility previews. Upgrade to GovtMatch Premium (INR 49/year) for all eligible jobs and condition-by-condition explanations.</span>
-          <a href="/pricing" class="btn btn--primary btn--sm">Upgrade Now</a>
-        </div>
-      ` : ''}
-
-      <div style="display:flex;flex-direction:column;gap:14px;">
-        ${items.length === 0
-          ? renderEmptyState({
-              title: 'No jobs evaluated yet',
-              description: 'Update your profile or check back when new recruitment notifications are published.',
-              actionHtml: '<a href="/onboarding" class="btn btn--primary btn--sm">Update Eligibility Profile</a>',
-            })
-          : items.map((j) => `
-            <div>
-              ${renderJobCard(j)}
-              ${j.eligibility && !j.eligibility.preview_only ? `
-                <div class="card card--compact" style="border-top:none;border-top-left-radius:0;border-top-right-radius:0;background:var(--bg-page);">
-                  <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
-                    <strong>Eligibility Breakdown:</strong> ${renderEligibilityBadge(j.eligibility.overall_status)}
-                  </div>
-                  <ul style="margin:0;padding-left:18px;font-size:0.8125rem;color:var(--text-primary);">
-                    ${(j.eligibility.rule_results || []).map((r) => `<li><strong>${esc(r.criterion)} (${esc(r.status)}):</strong> ${esc(r.reason)}</li>`).join('')}
-                  </ul>
-                </div>
-              ` : ''}
-            </div>
-          `).join('')}
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${items.map((j) => `
+          <div>
+            ${renderJobCard(j, { showSave: true })}
+            ${j.eligibility && !j.eligibility.preview_only ? `
+              <div style="margin:-4px 4px 4px;padding:6px 10px;background:var(--bg-card);border:1px solid var(--border);border-top:none;border-radius:0 0 6px 6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                ${renderEligibilityBadge(j.eligibility.overall_status)}
+                ${(j.eligibility.passed_conditions || []).slice(0, 2).map((c) => `<span style="font-size:0.75rem;color:var(--success);">${esc(c)}</span>`).join('')}
+                ${(j.eligibility.failed_conditions || []).slice(0, 1).map((c) => `<span style="font-size:0.75rem;color:var(--error);">${esc(c)}</span>`).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `).join('')}
       </div>
     `;
   } catch (err) {

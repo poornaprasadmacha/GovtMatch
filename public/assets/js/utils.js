@@ -1,5 +1,5 @@
 /**
- * GovtMatch by CEERAS - Frontend Utility Helpers
+ * GovtMatch - Frontend Utility Helpers
  */
 
 export function esc(str) {
@@ -113,7 +113,7 @@ export function downloadIcsEvent({ title, description, startDate, url }) {
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//GovtMatch by CEERAS//Recruitment Calendar//EN',
+    'PRODID:-//GovtMatch//Recruitment Calendar//EN',
     'BEGIN:VEVENT',
     `UID:${Date.now()}@govtmatch.ceeras.in`,
     `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,

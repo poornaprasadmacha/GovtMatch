@@ -1,48 +1,36 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1.0">
-  <meta name="color-scheme" content="light dark">
-  <meta name="supported-color-schemes" content="light dark">
-  <title>Application Deadline Reminder — GovtMatch by CEERAS</title>
-  <style>
-    @media only screen and (max-width: 600px) {
-      .email-wrap { padding: 12px 8px !important; }
-      .email-body { padding: 20px 16px !important; }
-      .email-btn { display: block !important; width: 100% !important; text-align: center !important; box-sizing: border-box !important; }
-    }
-  </style>
-</head>
-<body style="margin:0;padding:0;background-color:#F5F8FA;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#172B3A;">
-  <div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;">Action required: application closing date approaching for your saved or tracked government job(s).</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="email-wrap" style="background-color:#F5F8FA;padding:24px 12px;">
-    <tr><td align="center">
-      <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background-color:#FFFFFF;border-radius:10px;overflow:hidden;">
-        <tr>
-          <td style="padding:20px 24px;background-color:#0A2540;background-image:linear-gradient(135deg,#0A2540 0%,#016567 60%,#027F81 100%);color:#FFFFFF;">
-            <span style="font-size:19px;font-weight:700;letter-spacing:-0.3px;">Govt<span style="color:#5EEAD4;">Match</span></span>
-            <span style="font-size:11px;color:#CBD5E1;letter-spacing:1.2px;text-transform:uppercase;"> by CEERAS</span>
-          </td>
-        </tr>
-        <tr>
-          <td class="email-body" style="padding:26px 24px;font-size:15px;line-height:1.6;">
-            <span style="display:inline-block;padding:3px 9px;background-color:#FFFBEB;border:1px solid #FDE68A;color:#B45309;font-size:12px;font-weight:600;border-radius:4px;margin-bottom:10px;">Deadline Reminder</span>
-            <h1 style="margin:0 0 8px;font-size:20px;line-height:1.25;color:#102A43;">Application Closing Soon</h1>
-            <p style="margin:0 0 16px;color:#475569;">Hello {{first_name}}, the closing deadline is approaching for the following saved or tracked job(s):</p>
-            {{jobs_table_html}}
-            <p style="margin:20px 0 4px;">
-              <a href="{{app_url}}/saved-jobs" class="email-btn" style="display:inline-block;padding:13px 22px;background-color:#027F81;color:#FFFFFF;text-decoration:none;border-radius:6px;font-size:15px;font-weight:600;">Review Saved Jobs</a>
-            </p>
-          </td>
-        </tr>
-        <tr>
-          <td style="padding:16px 24px;background-color:#F8FAFC;border-top:1px solid #E2E8F0;font-size:12px;line-height:1.5;color:#64748B;">
-            <a href="{{app_url}}/preferences" style="color:#027F81;text-decoration:underline;">Manage Reminder Settings</a> &nbsp;|&nbsp; <a href="{{unsubscribe_url}}" style="color:#64748B;text-decoration:underline;">Unsubscribe</a>
-          </td>
-        </tr>
-      </table>
-    </td></tr>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Application closes tomorrow</title></head>
+<body style="margin:0;padding:0;background-color:#F5F8FA;font-family:Inter,Arial,sans-serif;color:#102A43;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="padding:16px 10px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background-color:#FFFFFF;border:1px solid #E2E8F0;border-radius:8px;">
+          <tr>
+            <td style="background-color:#102A43;padding:14px 18px;border-bottom:3px solid #027F81;">
+              <span style="font-size:18px;font-weight:700;color:#FFFFFF;">Govt<span style="color:#4FD1C5;">Match</span></span>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:18px;font-size:14px;line-height:1.5;">
+              <h1 style="margin:0 0 10px 0;font-size:17px;color:#B45309;">Deadline Reminder</h1>
+              <div style="border:1px solid #E2E8F0;border-radius:6px;padding:12px;margin-bottom:12px;">
+                <div style="font-size:12px;color:#64748B;">{{organisation_name}}</div>
+                <div style="font-size:15px;font-weight:700;color:#102A43;margin-top:2px;">{{job_title}}</div>
+                <div style="font-size:12px;color:#102A43;margin-top:4px;">{{qualification_summary}} &middot; Deadline: <strong>{{application_end_date}}</strong></div>
+              </div>
+              <a href="{{official_url}}" style="display:inline-block;padding:10px 18px;background-color:#027F81;color:#FFFFFF;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;margin-right:8px;">Official link</a>
+              <a href="{{app_url}}/job?id={{job_id}}" style="display:inline-block;padding:10px 16px;border:1px solid #E2E8F0;color:#102A43;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;">View in GovtMatch</a>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:12px 18px;background-color:#F5F8FA;border-top:1px solid #E2E8F0;font-size:12px;color:#64748B;">
+              GovtMatch &middot; <a href="{{app_url}}/preferences" style="color:#027F81;">Preferences</a> &middot; <a href="{{unsubscribe_url}}" style="color:#64748B;">Unsubscribe</a>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
   </table>
 </body>
 </html>

@@ -1,5 +1,5 @@
 /**
- * GovtMatch by CEERAS - Fetch API Client with Automatic CSRF & Error Handling
+ * GovtMatch - Fetch API Client with Automatic CSRF & Error Handling
  */
 
 import { getCookie } from './utils.js';

@@ -1,5 +1,5 @@
 /**
- * GovtMatch by CEERAS - Public Homepage Controller
+ * GovtMatch - Public Homepage Controller
  */
 
 import { getConfig, fetchSwrJson } from './api.js';

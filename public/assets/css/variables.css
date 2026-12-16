@@ -1,29 +1,18 @@
 :root {
-  /* Core Brand & Executive Corporate Palette */
+  /* GovtMatch Compact Colour System (No Gradients, Predominantly White) */
   --primary: #027F81;
   --primary-dark: #016567;
   --primary-light: #E8F5F4;
-  --navy: #0A2540;
+  --navy: #102A43;
   --navy-mid: #102A43;
-  --navy-deep: #07192C;
-  --text-primary: #172B3A;
-  --text-secondary: #4E6073;
-  --bg-page: #F4F7FA;
+  --navy-deep: #102A43;
+  --text-primary: #102A43;
+  --text-secondary: #64748B;
+  --bg-page: #F5F8FA;
   --bg-card: #FFFFFF;
-  --bg-subtle: #F7FAFC;
-  --border: #E6ECF2;
+  --bg-subtle: #F5F8FA;
+  --border: #E2E8F0;
   --border-strong: #CBD5E1;
-
-  /* Corporate Atmospheric Gradients */
-  --grad-brand: linear-gradient(135deg, #0A2540 0%, #016567 58%, #027F81 100%);
-  --grad-hero-mesh:
-    radial-gradient(at 12% 14%, rgba(2, 127, 129, 0.13) 0px, transparent 52%),
-    radial-gradient(at 88% 8%, rgba(10, 37, 64, 0.09) 0px, transparent 48%),
-    radial-gradient(at 72% 85%, rgba(2, 127, 129, 0.08) 0px, transparent 50%),
-    linear-gradient(180deg, #FFFFFF 0%, #EFF5F8 100%);
-  --grad-surface: linear-gradient(135deg, #EAF6F6 0%, #EDF4FA 100%);
-  --grad-cta: linear-gradient(135deg, #027F81 0%, #016567 100%);
-  --grad-navy: linear-gradient(135deg, #0A2540 0%, #163A59 100%);
 
   /* Semantic Status Colours */
   --success: #15803D;
@@ -44,25 +33,25 @@
   --font-brand: 'Aboreto', Georgia, serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  /* Tight Corporate Radii */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 10px;
+  /* Compact Radii */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
 
-  /* Spacing Scale */
+  /* Compact Spacing Scale */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 20px;
   --space-6: 24px;
-  --space-8: 36px;
-  --space-10: 52px;
+  --space-8: 28px;
+  --space-10: 36px;
 
   /* Layout Dimensions */
-  --topbar-height: 64px;
-  --sidebar-width: 248px;
-  --sidebar-collapsed-width: 68px;
-  --bottomnav-height: 62px;
-  --container-max: 1200px;
+  --topbar-height: 56px;
+  --sidebar-width: 232px;
+  --sidebar-collapsed-width: 64px;
+  --bottomnav-height: 60px;
+  --container-max: 1180px;
 }

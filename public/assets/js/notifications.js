@@ -1,5 +1,5 @@
 /**
- * GovtMatch by CEERAS - Public & User Recruitment Updates Feed
+ * GovtMatch - Public & User Recruitment Updates Feed
  */
 
 import { apiRequest, getConfig, fetchSwrJson } from './api.js';

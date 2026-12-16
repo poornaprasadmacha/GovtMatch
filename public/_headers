@@ -51,3 +51,10 @@
 
 /assets/*
   Cache-Control: public, max-age=300, stale-while-revalidate=86400
+
+/service-worker.js
+  Cache-Control: no-cache
+
+/manifest.webmanifest
+  Content-Type: application/manifest+json; charset=utf-8
+  Cache-Control: public, max-age=300

@@ -1,5 +1,5 @@
 /**
- * GovtMatch by CEERAS - Reusable UI Shell, SVG Logo, Job Cards & State Components
+ * GovtMatch - Reusable UI Shell, SVG Logo, Compact Job Cards & Mobile Navigation
  */
 
 import { esc, safeJson, formatDate, daysUntil } from './utils.js';
@@ -10,7 +10,7 @@ export function iconSvg(id, cls = 'icon') {
 
 export function renderLogo({ href = '/', dark = false } = {}) {
   return `
-    <a class="brand-logo" href="${esc(href)}" aria-label="GovtMatch by CEERAS Home">
+    <a class="brand-logo" href="${esc(href)}" aria-label="GovtMatch Home">
       <svg class="brand-logo__shield" viewBox="0 0 36 40" fill="none" aria-hidden="true">
         <path d="M18 2L4 7.5V18.5C4 27.6 10 34.8 18 38C26 34.8 32 27.6 32 18.5V7.5L18 2Z" fill="#E8F5F4" stroke="${dark ? '#FFFFFF' : '#102A43'}" stroke-width="2.2" stroke-linejoin="round"/>
         <path d="M18 5.4L7.2 9.7V18.4C7.2 25.5 11.8 31.3 18 34.1C24.2 31.3 28.8 25.5 28.8 18.4V9.7L18 5.4Z" fill="#FFFFFF" stroke="#027F81" stroke-width="1.5" stroke-linejoin="round"/>
@@ -26,18 +26,47 @@ export function renderLogo({ href = '/', dark = false } = {}) {
   `;
 }
 
+function getUserInitials(user) {
+  const parts = String(user?.full_name || 'U').trim().split(/\s+/);
+  return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || 'U';
+}
+
+export function mountBottomNav(activePage) {
+  document.body.classList.add('has-bottom-nav');
+  let bNav = document.getElementById('mobile-bottom-nav');
+  if (!bNav) {
+    bNav = document.createElement('nav');
+    bNav.id = 'mobile-bottom-nav';
+    bNav.className = 'mobile-bottom-nav';
+    bNav.setAttribute('aria-label', 'Primary Mobile Navigation');
+    document.body.appendChild(bNav);
+  }
+  const bottomItems = [
+    { key: 'dashboard', href: '/dashboard', label: 'Home', icon: 'icon-home' },
+    { key: 'jobs', href: '/jobs', label: 'Jobs', icon: 'icon-briefcase' },
+    { key: 'saved', href: '/saved-jobs', label: 'Saved', icon: 'icon-bookmark' },
+    { key: 'updates', href: '/updates', label: 'Updates', icon: 'icon-bell' },
+    { key: 'profile', href: '/profile', label: 'Profile', icon: 'icon-user' },
+  ];
+  bNav.innerHTML = `
+    <div class="mobile-bottom-nav__list">
+      ${bottomItems.map((it) => `
+        <a class="mobile-bottom-nav__item" href="${it.href}" ${activePage === it.key ? 'aria-current="page"' : ''}>
+          ${iconSvg(it.icon)}
+          <span>${esc(it.label)}</span>
+        </a>
+      `).join('')}
+    </div>
+  `;
+}
+
 export function showDemoBannerIfNeeded(isDemo) {
   if (!isDemo || document.getElementById('gm-demo-banner')) return;
   const banner = document.createElement('div');
   banner.id = 'gm-demo-banner';
   banner.className = 'demo-banner';
-  banner.textContent = 'LOCAL DEMONSTRATION MODE: Displaying sample recruitment records and sample profiles for UI testing. Disabled in production.';
-  const appMain = document.querySelector('.app-main');
-  if (appMain) {
-    appMain.prepend(banner);
-  } else {
-    document.body.prepend(banner);
-  }
+  banner.textContent = 'Demo Mode: Sample records only.';
+  document.body.prepend(banner);
 }
 
 export function mountPublicShell({ activePath = window.location.pathname, user = null, demoMode = false } = {}) {
@@ -46,46 +75,32 @@ export function mountPublicShell({ activePath = window.location.pathname, user =
   if (headerEl) {
     const navLinks = [
       { href: '/', label: 'Home' },
-      { href: '/jobs', label: 'Government Jobs' },
-      { href: '/#how-it-works', label: 'How It Works' },
-      { href: '/pricing', label: 'Pricing' },
+      { href: '/jobs', label: 'Jobs' },
+      { href: '/updates', label: 'Updates' },
+      { href: '/pricing', label: 'Premium' },
     ];
     headerEl.className = 'site-header';
     headerEl.innerHTML = `
       <div class="container site-header__inner">
-        ${renderLogo({ href: '/' })}
+        ${renderLogo({ href: user ? '/dashboard' : '/' })}
         <nav class="site-nav" aria-label="Primary Navigation">
           ${navLinks.map((l) => `<a class="site-nav__link" href="${l.href}" ${activePath === l.href ? 'aria-current="page"' : ''}>${esc(l.label)}</a>`).join('')}
         </nav>
         <div class="site-header__actions">
+          <a href="/jobs" class="icon-btn" aria-label="Search jobs">${iconSvg('icon-search')}</a>
+          <a href="/updates" class="icon-btn" aria-label="Recruitment updates">${iconSvg('icon-bell')}</a>
           ${user
-            ? `<a href="/dashboard" class="btn btn--primary btn--sm">Dashboard</a>`
-            : `<a href="/login" class="btn btn--secondary btn--sm">Sign In</a>
-               <a href="/login?intent=start" class="btn btn--primary btn--sm">Get Started</a>`}
+            ? `<a href="/profile" class="avatar-pill" aria-label="Profile">${esc(getUserInitials(user))}</a>`
+            : `<a href="/login" class="icon-btn desktop-hidden-btn" aria-label="Sign in">${iconSvg('icon-user')}</a>
+               <a href="/login" class="btn btn--primary btn--sm mobile-hidden-btn" style="margin-left:4px;">Sign In</a>`}
         </div>
-        <button type="button" class="mobile-menu-btn" id="mobile-menu-toggle" aria-expanded="false" aria-controls="mobile-drawer" aria-label="Toggle navigation menu">
-          ${iconSvg('icon-menu')}
-        </button>
-      </div>
-      <div class="mobile-drawer" id="mobile-drawer">
-        <nav class="mobile-drawer__links" aria-label="Mobile Navigation">
-          ${navLinks.map((l) => `<a class="sidebar-link" href="${l.href}">${esc(l.label)}</a>`).join('')}
-          <hr style="border:none;border-top:1px solid var(--border);margin:6px 0;">
-          ${user
-            ? `<a class="btn btn--primary btn--sm" href="/dashboard">Go to Dashboard</a>`
-            : `<a class="btn btn--secondary btn--sm" href="/login">Sign In</a>
-               <a class="btn btn--primary btn--sm" href="/login?intent=start">Get Started</a>`}
-        </nav>
       </div>
     `;
-    const toggleBtn = document.getElementById('mobile-menu-toggle');
-    const drawer = document.getElementById('mobile-drawer');
-    if (toggleBtn && drawer) {
-      toggleBtn.addEventListener('click', () => {
-        const open = drawer.classList.toggle('is-open');
-        toggleBtn.setAttribute('aria-expanded', String(open));
-      });
-    }
+  }
+
+  if (user) {
+    const pathMap = { '/jobs': 'jobs', '/updates': 'updates', '/saved-jobs': 'saved', '/profile': 'profile', '/dashboard': 'dashboard' };
+    mountBottomNav(pathMap[activePath] || (activePath.startsWith('/jobs') ? 'jobs' : 'dashboard'));
   }
 
   const footerEl = document.getElementById('site-footer');
@@ -96,37 +111,37 @@ export function mountPublicShell({ activePath = window.location.pathname, user =
         <div class="site-footer__grid">
           <div>
             ${renderLogo({ href: '/', dark: true })}
-            <p style="margin-top:12px;font-size:0.875rem;color:#BCCCDC;">Right Jobs. Right Eligibility.<br>by CEERAS</p>
+            <p style="margin-top:8px;font-size:0.8125rem;color:#BCCCDC;">Right Jobs. Right Eligibility.</p>
           </div>
           <div>
             <div class="site-footer__heading">Platform</div>
             <ul class="site-footer__list">
               <li><a href="/jobs">Government Jobs</a></li>
-              <li><a href="/updates">Recruitment Updates</a></li>
-              <li><a href="/pricing">Premium Membership (INR 49/yr)</a></li>
-              <li><a href="/help">Help and Support</a></li>
+              <li><a href="/updates">Updates</a></li>
+              <li><a href="/pricing">Premium (INR 49/yr)</a></li>
+              <li><a href="/help">Help</a></li>
             </ul>
           </div>
           <div>
-            <div class="site-footer__heading">Company</div>
+            <div class="site-footer__heading">GovtMatch</div>
             <ul class="site-footer__list">
-              <li><a href="/about">About GovtMatch</a></li>
-              <li><a href="/contact">Contact Us</a></li>
+              <li><a href="/about">About</a></li>
+              <li><a href="/contact">Contact</a></li>
               <li><a href="/disclaimer">Disclaimer</a></li>
-              <li><a href="/admin/login">Admin Portal</a></li>
+              <li><a href="/admin/login">Admin</a></li>
             </ul>
           </div>
           <div>
-            <div class="site-footer__heading">Legal & Privacy</div>
+            <div class="site-footer__heading">Legal</div>
             <ul class="site-footer__list">
               <li><a href="/privacy">Privacy Policy</a></li>
-              <li><a href="/terms">Terms and Conditions</a></li>
-              <li><a href="/refund">Refund & Cancellation</a></li>
+              <li><a href="/terms">Terms</a></li>
+              <li><a href="/refund">Refund Policy</a></li>
             </ul>
           </div>
         </div>
         <div class="site-footer__bottom">
-          <span>&copy; ${new Date().getFullYear()} CEERAS. All rights reserved.</span>
+          <span>&copy; ${new Date().getFullYear()} GovtMatch. All rights reserved.</span>
           <span>govtmatch.ceeras.in</span>
         </div>
       </div>
@@ -137,17 +152,16 @@ export function mountPublicShell({ activePath = window.location.pathname, user =
 export function mountUserShell({ activePage = 'dashboard', user = null, onLogout = null, demoMode = false } = {}) {
   showDemoBannerIfNeeded(demoMode);
   const sidebarItems = [
-    { key: 'dashboard', href: '/dashboard', label: 'Overview', icon: 'icon-home' },
+    { key: 'dashboard', href: '/dashboard', label: 'Home', icon: 'icon-home' },
     { key: 'eligible', href: '/eligible-jobs', label: 'Eligible Jobs', icon: 'icon-check-circle' },
-    { key: 'jobs', href: '/jobs', label: 'All Government Jobs', icon: 'icon-briefcase' },
-    { key: 'saved', href: '/saved-jobs', label: 'Saved Jobs', icon: 'icon-bookmark' },
-    { key: 'applications', href: '/applications', label: 'My Applications', icon: 'icon-file' },
-    { key: 'calendar', href: '/calendar', label: 'Recruitment Calendar', icon: 'icon-calendar' },
-    { key: 'updates', href: '/updates', label: 'Latest Updates', icon: 'icon-bell' },
-    { key: 'preferences', href: '/preferences', label: 'Email Preferences', icon: 'icon-mail' },
-    { key: 'profile', href: '/profile', label: 'My Profile', icon: 'icon-user' },
+    { key: 'jobs', href: '/jobs', label: 'All Jobs', icon: 'icon-briefcase' },
+    { key: 'saved', href: '/saved-jobs', label: 'Saved', icon: 'icon-bookmark' },
+    { key: 'updates', href: '/updates', label: 'Updates', icon: 'icon-bell' },
+    { key: 'applications', href: '/applications', label: 'Applications', icon: 'icon-file' },
+    { key: 'calendar', href: '/calendar', label: 'Calendar', icon: 'icon-calendar' },
+    { key: 'preferences', href: '/preferences', label: 'Email Alerts', icon: 'icon-mail' },
     { key: 'membership', href: '/membership', label: 'Membership', icon: 'icon-credit-card' },
-    { key: 'help', href: '/help', label: 'Help and Support', icon: 'icon-help' },
+    { key: 'profile', href: '/profile', label: 'Profile', icon: 'icon-user' },
   ];
 
   const sidebarEl = document.getElementById('app-sidebar');
@@ -156,9 +170,6 @@ export function mountUserShell({ activePage = 'dashboard', user = null, onLogout
     sidebarEl.innerHTML = `
       <div class="app-sidebar__head">
         ${renderLogo({ href: '/dashboard' })}
-        <button type="button" class="btn btn--sm btn--ghost" id="sidebar-collapse-btn" aria-label="Collapse sidebar">
-          ${iconSvg('icon-chevron-left', 'icon icon--sm')}
-        </button>
       </div>
       <nav class="app-sidebar__nav" aria-label="Dashboard Navigation">
         ${sidebarItems.map((item) => `
@@ -173,9 +184,6 @@ export function mountUserShell({ activePage = 'dashboard', user = null, onLogout
         </button>
       </nav>
     `;
-    document.getElementById('sidebar-collapse-btn')?.addEventListener('click', () => {
-      sidebarEl.classList.toggle('is-collapsed');
-    });
     document.getElementById('sidebar-logout-btn')?.addEventListener('click', () => {
       if (onLogout) onLogout();
     });
@@ -183,75 +191,42 @@ export function mountUserShell({ activePage = 'dashboard', user = null, onLogout
 
   const topbarEl = document.getElementById('app-topbar');
   if (topbarEl) {
-    const firstName = (user?.full_name || 'Aspirant').split(' ')[0];
     const isPrem = Boolean(user?.is_premium || user?.role === 'PREMIUM' || user?.admin_role);
     topbarEl.className = 'app-topbar';
     topbarEl.innerHTML = `
       <div class="app-topbar__left">
-        <button type="button" class="mobile-menu-btn" id="mobile-sidebar-open" aria-label="Open navigation">
-          ${iconSvg('icon-menu')}
-        </button>
-        <div>
-          <strong style="color:var(--navy);font-size:0.9375rem;">Hello, ${esc(firstName)}</strong>
-          <span class="badge ${isPrem ? 'badge--teal' : 'badge--navy'}" style="margin-left:8px;">
-            ${isPrem ? 'Premium Member' : 'Free Plan'}
-          </span>
-        </div>
+        <div class="desktop-hidden-btn">${renderLogo({ href: '/dashboard' })}</div>
+        <span class="badge ${isPrem ? 'badge--teal' : 'badge--navy'}">${isPrem ? 'Premium' : 'Free'}</span>
       </div>
-      <div class="app-topbar__right">
-        <a href="/updates" class="btn btn--sm btn--ghost" aria-label="Recruitment Updates">${iconSvg('icon-bell')}</a>
-        <a href="/profile" class="btn btn--sm btn--secondary">${iconSvg('icon-user', 'icon icon--sm')} Profile</a>
+      <div class="app-topbar__right" style="gap:4px;">
+        <a href="/jobs" class="icon-btn" aria-label="Search jobs">${iconSvg('icon-search')}</a>
+        <a href="/updates" class="icon-btn" aria-label="Notifications">${iconSvg('icon-bell')}</a>
+        <a href="/profile" class="avatar-pill" aria-label="Profile">${esc(getUserInitials(user))}</a>
       </div>
     `;
-    document.getElementById('mobile-sidebar-open')?.addEventListener('click', () => {
-      sidebarEl?.classList.toggle('is-mobile-open');
-    });
   }
 
-  // Mobile Bottom Navigation
-  if (!document.getElementById('mobile-bottom-nav')) {
-    const bNav = document.createElement('nav');
-    bNav.id = 'mobile-bottom-nav';
-    bNav.className = 'mobile-bottom-nav';
-    bNav.setAttribute('aria-label', 'Mobile Bottom Navigation');
-    const bottomItems = [
-      { key: 'dashboard', href: '/dashboard', label: 'Overview', icon: 'icon-home' },
-      { key: 'eligible', href: '/eligible-jobs', label: 'Eligible', icon: 'icon-check-circle' },
-      { key: 'jobs', href: '/jobs', label: 'Jobs', icon: 'icon-briefcase' },
-      { key: 'saved', href: '/saved-jobs', label: 'Saved', icon: 'icon-bookmark' },
-      { key: 'profile', href: '/profile', label: 'Profile', icon: 'icon-user' },
-    ];
-    bNav.innerHTML = `
-      <div class="mobile-bottom-nav__list">
-        ${bottomItems.map((it) => `
-          <a class="mobile-bottom-nav__item" href="${it.href}" ${activePage === it.key ? 'aria-current="page"' : ''}>
-            ${iconSvg(it.icon)}
-            <span>${esc(it.label)}</span>
-          </a>
-        `).join('')}
-      </div>
-    `;
-    document.body.appendChild(bNav);
-  }
+  // Exact 5 primary mobile bottom navigation destinations: Home, Jobs, Saved, Updates, Profile
+  mountBottomNav(['dashboard', 'eligible'].includes(activePage) ? 'dashboard' : activePage);
 }
 
-export function mountAdminShell({ activePage = 'overview', user = null, pageTitle = 'Admin Overview', onLogout = null, demoMode = false } = {}) {
+export function mountAdminShell({ activePage = 'overview', user = null, pageTitle = 'Admin', onLogout = null, demoMode = false } = {}) {
   showDemoBannerIfNeeded(demoMode);
   const adminNav = [
     { key: 'overview', href: '/admin', label: 'Overview', icon: 'icon-home' },
-    { key: 'notifications', href: '/admin/notifications', label: 'Recruitment Notifications', icon: 'icon-file' },
-    { key: 'add-notification', href: '/admin/add-notification', label: 'Add Notification', icon: 'icon-briefcase' },
-    { key: 'job-posts', href: '/admin/job-posts', label: 'Individual Job Posts', icon: 'icon-check-circle' },
-    { key: 'organisations', href: '/admin/organisations', label: 'Organisations', icon: 'icon-building' },
-    { key: 'updates', href: '/admin/updates', label: 'Recruitment Updates', icon: 'icon-bell' },
-    { key: 'rules', href: '/admin/eligibility-rules', label: 'Eligibility Rules', icon: 'icon-sliders' },
+    { key: 'notifications', href: '/admin/notifications', label: 'Notifications', icon: 'icon-file' },
+    { key: 'add-notification', href: '/admin/add-notification', label: 'Publish Job', icon: 'icon-briefcase' },
+    { key: 'job-posts', href: '/admin/job-posts', label: 'Posts', icon: 'icon-check-circle' },
+    { key: 'organisations', href: '/admin/organisations', label: 'Orgs', icon: 'icon-building' },
+    { key: 'updates', href: '/admin/updates', label: 'Updates', icon: 'icon-bell' },
+    { key: 'rules', href: '/admin/eligibility-rules', label: 'Rules', icon: 'icon-sliders' },
     { key: 'users', href: '/admin/users', label: 'Users', icon: 'icon-user' },
-    { key: 'subscriptions', href: '/admin/subscriptions', label: 'Memberships', icon: 'icon-shield' },
+    { key: 'subscriptions', href: '/admin/subscriptions', label: 'Members', icon: 'icon-shield' },
     { key: 'payments', href: '/admin/payments', label: 'Payments', icon: 'icon-credit-card' },
-    { key: 'emails', href: '/admin/emails', label: 'Email Management', icon: 'icon-mail' },
-    { key: 'reports', href: '/admin/reports', label: 'Reported Issues', icon: 'icon-alert-circle' },
-    { key: 'audit-logs', href: '/admin/audit-logs', label: 'Audit Logs', icon: 'icon-clock' },
-    { key: 'administrators', href: '/admin/administrators', label: 'Administrators', icon: 'icon-shield' },
+    { key: 'emails', href: '/admin/emails', label: 'Emails', icon: 'icon-mail' },
+    { key: 'reports', href: '/admin/reports', label: 'Reports', icon: 'icon-alert-circle' },
+    { key: 'audit-logs', href: '/admin/audit-logs', label: 'Audit', icon: 'icon-clock' },
+    { key: 'administrators', href: '/admin/administrators', label: 'Admins', icon: 'icon-shield' },
     { key: 'settings', href: '/admin/settings', label: 'Settings', icon: 'icon-sliders' },
   ];
 
@@ -262,7 +237,7 @@ export function mountAdminShell({ activePage = 'overview', user = null, pageTitl
       <div class="app-sidebar__head">
         ${renderLogo({ href: '/admin', dark: true })}
       </div>
-      <div class="sidebar-section-title">Administration</div>
+      <div class="sidebar-section-title">Admin</div>
       <nav class="app-sidebar__nav" aria-label="Admin Navigation">
         ${adminNav.map((item) => `
           <a class="sidebar-link" href="${item.href}" ${activePage === item.key ? 'aria-current="page"' : ''}>
@@ -286,31 +261,41 @@ export function mountAdminShell({ activePage = 'overview', user = null, pageTitl
     topbarEl.className = 'app-topbar';
     topbarEl.innerHTML = `
       <div class="app-topbar__left">
-        <button type="button" class="mobile-menu-btn" id="admin-mobile-open" aria-label="Open menu">
+        <button type="button" class="icon-btn desktop-hidden-btn" id="admin-mobile-open" aria-label="Open menu">
           ${iconSvg('icon-menu')}
         </button>
-        <h1 style="font-size:1.0625rem;font-weight:700;color:var(--navy);">${esc(pageTitle)}</h1>
+        <h1 style="font-size:1rem;font-weight:700;color:var(--navy);">${esc(pageTitle)}</h1>
       </div>
       <div class="app-topbar__right">
         <span class="badge badge--navy">${esc(user?.admin_role || 'ADMIN')}</span>
-        <span style="font-size:0.8125rem;color:var(--text-secondary);">${esc(user?.email || '')}</span>
-        <a href="/jobs" class="btn btn--sm btn--secondary">Public Site</a>
+        <a href="/jobs" class="btn btn--sm btn--secondary">Jobs</a>
       </div>
     `;
     document.getElementById('admin-mobile-open')?.addEventListener('click', () => {
       sidebarEl?.classList.toggle('is-mobile-open');
     });
+
+    if (!document.getElementById('admin-mobile-tabs')) {
+      const strip = document.createElement('nav');
+      strip.id = 'admin-mobile-tabs';
+      strip.className = 'admin-mobile-tabs';
+      strip.setAttribute('aria-label', 'Quick Admin Sections');
+      strip.innerHTML = adminNav.slice(0, 10).map((item) => `
+        <a href="${item.href}" class="filter-chip ${activePage === item.key ? 'is-active' : ''}">${esc(item.label)}</a>
+      `).join('');
+      topbarEl.insertAdjacentElement('afterend', strip);
+    }
   }
 }
 
 export function renderEligibilityBadge(status) {
   switch (status) {
     case 'ELIGIBLE':
-      return `<span class="badge badge--success">${iconSvg('icon-check-circle', 'icon icon--sm')} Eligible based on profile</span>`;
+      return `<span class="badge badge--success">${iconSvg('icon-check-circle', 'icon icon--sm')} Eligible</span>`;
     case 'POTENTIALLY_ELIGIBLE':
-      return `<span class="badge badge--info">${iconSvg('icon-alert-circle', 'icon icon--sm')} Potentially eligible</span>`;
+      return `<span class="badge badge--info">${iconSvg('icon-alert-circle', 'icon icon--sm')} Potential</span>`;
     case 'NEEDS_VERIFICATION':
-      return `<span class="badge badge--warning">${iconSvg('icon-alert-circle', 'icon icon--sm')} Needs verification</span>`;
+      return `<span class="badge badge--warning">${iconSvg('icon-alert-circle', 'icon icon--sm')} Verify</span>`;
     case 'NOT_ELIGIBLE':
       return `<span class="badge badge--error">${iconSvg('icon-x-circle', 'icon icon--sm')} Not eligible</span>`;
     default:
@@ -320,13 +305,13 @@ export function renderEligibilityBadge(status) {
 
 export function renderAppStatusBadge(status, endDate) {
   if (status === 'CANCELLED') return `<span class="badge badge--error">Cancelled</span>`;
-  if (status === 'CLOSED') return `<span class="badge">Applications closed</span>`;
-  if (status === 'OPENING_SOON') return `<span class="badge badge--info">Opening soon</span>`;
+  if (status === 'CLOSED') return `<span class="badge">Closed</span>`;
+  if (status === 'OPENING_SOON') return `<span class="badge badge--info">Soon</span>`;
   const days = daysUntil(endDate);
   if (days !== null && days >= 0 && days <= 7) {
-    return `<span class="badge badge--warning">Closing soon (${days}d left)</span>`;
+    return `<span class="badge badge--warning">${days === 0 ? 'Closes today' : `${days}d left`}</span>`;
   }
-  return `<span class="badge badge--teal">Applications open</span>`;
+  return `<span class="badge badge--teal">Open</span>`;
 }
 
 export function getOrgMonogram(name, abbr) {
@@ -338,69 +323,45 @@ export function getOrgMonogram(name, abbr) {
 }
 
 export function renderJobCard(job, { showSave = true, isSaved = false, selected = false } = {}) {
-  const locations = safeJson(job.locations_json, ['All India']);
-  const selProc = safeJson(job.selection_process_json, []);
-  const salaryText = job.salary_min
-    ? `INR ${Number(job.salary_min).toLocaleString('en-IN')}${job.salary_max ? '–' + Number(job.salary_max).toLocaleString('en-IN') : ''}`
-    : (job.pay_level || 'As per rules');
-  const ageText = job.maximum_age ? `${job.minimum_age || 18}–${job.maximum_age} yrs` : 'See PDF';
   const eligStatus = job.eligibility_status || job.eligibility?.overall_status || null;
   const monogram = getOrgMonogram(job.organisation_name, job.organisation_abbr);
+  const salaryText = job.salary_min
+    ? `₹${Number(job.salary_min).toLocaleString('en-IN')}+`
+    : (job.pay_level || '');
+  const expText = job.experience_summary || 'Fresher';
+  const deadline = formatDate(job.application_end_date);
+  const vacText = job.total_vacancies ? `${job.total_vacancies} posts` : '';
 
   return `
-    <article class="job-card ${selected ? 'is-selected' : ''}" data-job-id="${esc(job.job_id)}">
+    <article class="job-card ${selected ? 'is-selected' : ''}" data-job-id="${esc(job.job_id)}" data-href="/job?id=${encodeURIComponent(job.job_id)}">
       <div class="job-card__top">
         <div class="job-card__identity">
           <div class="org-monogram" aria-hidden="true">${esc(monogram)}</div>
-          <div>
-            <div class="job-card__org">${esc(job.organisation_name || job.organisation_abbr || 'Government Organisation')}</div>
-            <h3 class="job-card__title">
-              <a href="/job?id=${encodeURIComponent(job.job_id)}" class="job-card-link">${esc(job.job_title)}</a>
-            </h3>
-          </div>
+          <span class="job-card__org">${esc(job.organisation_name || job.organisation_abbr || 'Government Organisation')}</span>
         </div>
-        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-          ${renderAppStatusBadge(job.computed_application_status, job.application_end_date)}
-          ${eligStatus ? renderEligibilityBadge(eligStatus) : ''}
-        </div>
-      </div>
-
-      <div class="job-card__meta">
-        <div class="job-card__meta-item">
-          <strong>Sector &amp; Location</strong>
-          <span>${esc(job.recruitment_category)}, ${esc(Array.isArray(locations) ? locations.slice(0, 2).join(', ') : locations)}</span>
-        </div>
-        <div class="job-card__meta-item">
-          <strong>Vacancies &amp; Age</strong>
-          <span>${job.total_vacancies ? esc(job.total_vacancies) + ' posts' : 'See PDF'}, ${esc(ageText)}</span>
-        </div>
-        <div class="job-card__meta-item">
-          <strong>Qualification</strong>
-          <span>${esc(job.qualification_summary || 'See official notification')}</span>
-        </div>
-        <div class="job-card__meta-item">
-          <strong>Pay &amp; Deadline</strong>
-          <span>${esc(salaryText)}, closes ${esc(formatDate(job.application_end_date))}</span>
+        <div class="job-card__actions">
+          ${eligStatus ? renderEligibilityBadge(eligStatus) : renderAppStatusBadge(job.computed_application_status, job.application_end_date)}
+          ${showSave ? `
+            <button type="button" class="bookmark-btn save-job-btn ${isSaved ? 'is-saved' : ''}" data-job-id="${esc(job.job_id)}" aria-pressed="${isSaved ? 'true' : 'false'}" aria-label="${isSaved ? 'Remove bookmark' : 'Save job'}">
+              ${iconSvg('icon-bookmark', 'icon icon--sm')}
+            </button>
+          ` : ''}
         </div>
       </div>
 
-      <div class="job-card__tags">
-        <span class="badge badge--navy">${esc(job.employment_type || 'Permanent')}</span>
-        <span class="badge">${esc(job.experience_summary || 'Check experience')}</span>
-        ${(Array.isArray(selProc) ? selProc : []).slice(0, 1).map((s) => `<span class="badge">${esc(s)}</span>`).join('')}
+      <div class="job-card__title-row">
+        <h3 class="job-card__title">
+          <a href="/job?id=${encodeURIComponent(job.job_id)}" class="job-card-link">${esc(job.job_title)}</a>
+        </h3>
+        <span style="color:var(--text-secondary);flex-shrink:0;" aria-hidden="true">${iconSvg('icon-chevron-right', 'icon icon--sm')}</span>
       </div>
 
-      <div class="job-card__actions">
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <a href="/job?id=${encodeURIComponent(job.job_id)}" class="btn btn--primary btn--sm">View Details &amp; Eligibility</a>
-          ${job.application_url ? `<a href="${esc(job.application_url)}" target="_blank" rel="noopener noreferrer" class="btn btn--secondary btn--sm">Official Apply ${iconSvg('icon-external', 'icon icon--sm')}</a>` : ''}
-        </div>
-        ${showSave ? `
-          <button type="button" class="btn btn--ghost btn--sm save-job-btn" data-job-id="${esc(job.job_id)}" aria-pressed="${isSaved ? 'true' : 'false'}">
-            ${iconSvg('icon-bookmark', 'icon icon--sm')}
-            <span>${isSaved ? 'Saved' : 'Save Job'}</span>
-          </button>
-        ` : ''}
+      <div class="job-card__summary-line">
+        <span class="job-card__summary-item">${iconSvg('icon-file', 'icon icon--sm')} ${esc(job.qualification_summary || 'Check official PDF')}</span>
+        <span class="job-card__summary-item">&middot; ${esc(expText)}</span>
+        ${vacText ? `<span class="job-card__summary-item">&middot; ${esc(vacText)}</span>` : ''}
+        ${salaryText ? `<span class="job-card__summary-item">&middot; ${esc(salaryText)}</span>` : ''}
+        <span class="job-card__summary-item" style="color:var(--navy);font-weight:500;">${iconSvg('icon-clock', 'icon icon--sm')} ${esc(deadline)}</span>
       </div>
     </article>
   `;
@@ -411,7 +372,7 @@ export function renderEmptyState({ title, description, actionHtml = '' }) {
     <div class="empty-state">
       ${iconSvg('icon-briefcase', 'empty-state__icon')}
       <h3 class="empty-state__title">${esc(title)}</h3>
-      <p class="empty-state__desc">${esc(description)}</p>
+      ${description ? `<p class="empty-state__desc">${esc(description)}</p>` : ''}
       ${actionHtml}
     </div>
   `;

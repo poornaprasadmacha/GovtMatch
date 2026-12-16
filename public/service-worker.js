@@ -1,0 +1,130 @@
+/**
+ * GovtMatch Safe Service Worker (Cache v3)
+ * Caches public app shell, CSS, public JS, SVG icons, and public job feeds.
+ * Strictly NEVER caches auth, private profiles, payments, eligibility evaluations, or admin APIs.
+ */
+
+const SHELL_CACHE = 'gm-shell-v3';
+const PUBLIC_API_CACHE = 'gm-public-api-v3';
+
+const PRECACHE_URLS = [
+  '/',
+  '/jobs',
+  '/updates',
+  '/pricing',
+  '/manifest.webmanifest',
+  '/assets/css/app.min.css',
+  '/assets/js/boot.js',
+  '/assets/js/api.js',
+  '/assets/js/auth.js',
+  '/assets/js/components.js',
+  '/assets/js/utils.js',
+  '/assets/js/pwa.js',
+  '/assets/svg/favicon.svg',
+  '/assets/svg/icons.svg',
+];
+
+const NEVER_CACHE_PREFIXES = [
+  '/api/auth/',
+  '/api/user/',
+  '/api/dashboard',
+  '/api/saved',
+  '/api/applications',
+  '/api/payments',
+  '/api/webhooks',
+  '/api/admin',
+  '/api/subscription',
+  '/api/cron',
+  '/api/jobs/eligible',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(SHELL_CACHE).then((cache) => cache.addAll(PRECACHE_URLS).catch(() => {}))
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys
+          .filter((k) => k !== SHELL_CACHE && k !== PUBLIC_API_CACHE)
+          .map((k) => caches.delete(k))
+      )
+    )
+  );
+  self.clients.claim();
+});
+
+function isSensitiveRequest(url) {
+  const path = url.pathname;
+  if (path.startsWith('/admin')) return true;
+  if (/^\/api\/jobs\/[^/]+\/eligibility/.test(path)) return true;
+  return NEVER_CACHE_PREFIXES.some((prefix) => path.startsWith(prefix));
+}
+
+function isCacheablePublicApi(url) {
+  const path = url.pathname;
+  return path === '/api/config' || path === '/api/jobs' || path === '/api/jobs/updates' || path === '/api/plans';
+}
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (isSensitiveRequest(url)) return; // Strict Network-Only
+
+  if (isCacheablePublicApi(url)) {
+    event.respondWith(
+      fetch(req)
+        .then(async (netRes) => {
+          if (netRes.ok) {
+            const cache = await caches.open(PUBLIC_API_CACHE);
+            const headers = new Headers(netRes.headers);
+            headers.set('X-Sw-Cached-At', new Date().toISOString());
+            const body = await netRes.clone().arrayBuffer();
+            await cache.put(req, new Response(body, { status: netRes.status, statusText: netRes.statusText, headers }));
+          }
+          return netRes;
+        })
+        .catch(async () => {
+          const cached = await caches.match(req);
+          return cached || new Response(JSON.stringify({ success: false, error: 'OFFLINE', message: 'You are offline.' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
+        })
+    );
+    return;
+  }
+
+  // Static assets & public HTML pages: Network-first with fast shell fallback
+  if (url.pathname.startsWith('/assets/') || url.pathname === '/manifest.webmanifest') {
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        const netFetch = fetch(req).then((res) => {
+          if (res.ok) {
+            caches.open(SHELL_CACHE).then((c) => c.put(req, res.clone())).catch(() => {});
+          }
+          return res;
+        });
+        return cached || netFetch;
+      })
+    );
+    return;
+  }
+
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok) {
+            caches.open(SHELL_CACHE).then((c) => c.put(req, res.clone())).catch(() => {});
+          }
+          return res;
+        })
+        .catch(async () => (await caches.match(req)) || (await caches.match('/')) || Response.error())
+    );
+  }
+});

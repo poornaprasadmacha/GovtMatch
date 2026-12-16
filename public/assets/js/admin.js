@@ -1,5 +1,5 @@
 /**
- * GovtMatch by CEERAS - Complete Administration Portal Controller
+ * GovtMatch - Complete Administration Portal Controller
  */
 
 import { apiRequest, getConfig } from './api.js';
@@ -63,9 +63,9 @@ async function renderOverview(root) {
     ['Failed Emails', d.failed_emails],
   ];
   root.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
-      <p style="color:var(--text-secondary);">Live platform metrics derived from Google Sheets records.</p>
-      <a href="/admin/add-notification" class="btn btn--primary btn--sm">Add Recruitment Notification</a>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+      <p style="font-size:0.8125rem;color:var(--text-secondary);">Live platform counts.</p>
+      <a href="/admin/add-notification" class="btn btn--primary btn--sm">Publish Job</a>
     </div>
     <div class="admin-kpi-grid">
       ${kpis.map(([label, val]) => `
@@ -87,7 +87,7 @@ async function renderNotifications(root) {
       <a href="/admin/add-notification" class="btn btn--primary btn--sm">New Notification</a>
     </div>
     <div class="table-wrap">
-      <table class="data-table">
+      <table class="data-table data-table--mobile-cards">
         <thead><tr><th>Advt No.</th><th>Title</th><th>Year</th><th>Closing</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>
           ${list.map((n) => `
@@ -158,8 +158,9 @@ async function renderNotificationWizard(root, config) {
       <p class="card__subtitle" style="margin-bottom:16px;">Configure organisation, official source PDF, one or multiple posts, eligibility rules, relaxations, and preview eligibility before publishing.</p>
 
       <form id="notif-wizard-form">
-        <fieldset style="border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:14px;">
-          <legend style="font-weight:700;color:var(--navy);padding:0 6px;">Steps 1–3: Organisation, Notification & Official Source PDF</legend>
+        <details class="accordion" open>
+          <summary>1. Organisation, Notification &amp; Source PDF</summary>
+          <div class="accordion__body">
           <div class="form-row">
             <div class="form-group">
               <label class="form-label">Recruiting Organisation</label>
@@ -185,16 +186,20 @@ async function renderNotificationWizard(root, config) {
             <div class="form-group"><label class="form-label">Application Opening Date</label><input id="nw-start" type="date" class="form-control"></div>
             <div class="form-group"><label class="form-label">Application Closing Date</label><input id="nw-end" type="date" class="form-control"></div>
           </div>
-        </fieldset>
+          </div>
+        </details>
 
-        <fieldset style="border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:14px;">
-          <legend style="font-weight:700;color:var(--navy);padding:0 6px;">Steps 4–8: Job Post, Eligibility Rules, Age Relaxations, Salary & Fees</legend>
+        <details class="accordion" open>
+          <summary>2. Posts, Eligibility Rules &amp; Fees</summary>
+          <div class="accordion__body">
           <div id="wizard-posts-container"></div>
           <button type="button" id="add-post-block-btn" class="btn btn--secondary btn--sm">+ Add Another Post to This Notification</button>
-        </fieldset>
+          </div>
+        </details>
 
-        <fieldset style="border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:14px;background:var(--bg-page);">
-          <legend style="font-weight:700;color:var(--navy);padding:0 6px;">Step 9: Live Eligibility Preview (First Post)</legend>
+        <details class="accordion">
+          <summary>3. Eligibility Engine Preview</summary>
+          <div class="accordion__body">
           <div class="form-row">
             <div class="form-group"><label class="form-label">Candidate DOB</label><input id="prev-dob" type="date" class="form-control" value="1999-06-15"></div>
             <div class="form-group"><label class="form-label">Central Category</label><select id="prev-cat" class="form-control"><option>UR</option><option>OBC</option><option>SC</option><option>ST</option><option>EWS</option></select></div>
@@ -204,11 +209,12 @@ async function renderNotificationWizard(root, config) {
           </div>
           <button type="button" id="run-preview-btn" class="btn btn--secondary btn--sm">Run Eligibility Engine Preview</button>
           <div id="preview-output" style="margin-top:10px;"></div>
-        </fieldset>
+          </div>
+        </details>
 
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <button type="submit" data-mode="DRAFT" class="btn btn--secondary">Step 10: Save as Draft</button>
-          <button type="submit" data-mode="PUBLISHED" class="btn btn--primary">Step 10: Save & Publish Notification</button>
+        <div class="admin-sticky-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+          <button type="submit" data-mode="DRAFT" class="btn btn--secondary" style="flex:1;">Save Draft</button>
+          <button type="submit" data-mode="PUBLISHED" class="btn btn--primary" style="flex:1.4;">Publish Notification</button>
         </div>
       </form>
     </div>
@@ -426,7 +432,7 @@ async function renderJobPosts(root) {
       <a href="/admin/add-notification" class="btn btn--primary btn--sm">Add via Notification Builder</a>
     </div>
     <div class="table-wrap">
-      <table class="data-table">
+      <table class="data-table data-table--mobile-cards">
         <thead><tr><th>Job ID</th><th>Title</th><th>Category</th><th>Vacancies</th><th>Closing</th><th>Rule Ver</th><th>Status</th></tr></thead>
         <tbody>
           ${jobs.map((j) => `
@@ -544,7 +550,7 @@ async function renderOrganisations(root, config) {
       </form>
       <div class="card">
         <h2 class="card__title" style="margin-bottom:12px;">Registered Organisations (${orgs.length})</h2>
-        <div class="table-wrap"><table class="data-table">
+        <div class="table-wrap"><table class="data-table data-table--mobile-cards">
           <thead><tr><th>Abbr</th><th>Name</th><th>Category</th><th>State</th></tr></thead>
           <tbody>${orgs.map((o) => `<tr><td><strong>${esc(o.abbreviation)}</strong></td><td>${esc(o.organisation_name)}</td><td>${esc(o.recruitment_category)}</td><td>${esc(o.state)}</td></tr>`).join('')}</tbody>
         </table></div>
@@ -623,14 +629,14 @@ async function renderEmails(root) {
     <div class="alert alert--info" style="margin-bottom:14px;">Remaining Daily MailApp Quota: <strong>${esc(remaining_daily_quota ?? 'N/A')}</strong></div>
     <div class="card" style="margin-bottom:16px;">
       <h2 class="card__title" style="margin-bottom:10px;">Email Queue (${queue.length})</h2>
-      <div class="table-wrap"><table class="data-table">
+      <div class="table-wrap"><table class="data-table data-table--mobile-cards">
         <thead><tr><th>Queue ID</th><th>User</th><th>Type</th><th>Status</th><th>Retries</th><th>Action</th></tr></thead>
         <tbody>${queue.map((q) => `<tr><td><code>${esc(q.queue_id)}</code></td><td>${esc(q.user_id)}</td><td>${esc(q.email_type)}</td><td><span class="badge">${esc(q.processing_status)}</span></td><td>${esc(q.retry_count)}</td><td>${q.processing_status === 'FAILED' ? `<button class="btn btn--sm btn--secondary retry-btn" data-id="${esc(q.queue_id)}">Retry</button>` : '-'}</td></tr>`).join('')}</tbody>
       </table></div>
     </div>
     <div class="card">
       <h2 class="card__title" style="margin-bottom:10px;">Recent Delivery Logs (${logs.length})</h2>
-      <div class="table-wrap"><table class="data-table">
+      <div class="table-wrap"><table class="data-table data-table--mobile-cards">
         <thead><tr><th>Log ID</th><th>Queue ID</th><th>Type</th><th>Status</th><th>Sent At</th></tr></thead>
         <tbody>${logs.map((l) => `<tr><td><code>${esc(l.email_log_id)}</code></td><td>${esc(l.queue_id)}</td><td>${esc(l.email_type)}</td><td>${esc(l.delivery_status)}</td><td>${esc(l.sent_at)}</td></tr>`).join('')}</tbody>
       </table></div>
@@ -650,7 +656,7 @@ async function renderReports(root) {
   const list = res.data || [];
   root.innerHTML = `
     <div class="card"><h2 class="card__title" style="margin-bottom:12px;">Reported Issues (${list.length})</h2>
-    <div class="table-wrap"><table class="data-table">
+    <div class="table-wrap"><table class="data-table data-table--mobile-cards">
       <thead><tr><th>ID</th><th>Job ID</th><th>Type</th><th>Description</th><th>Status</th><th>Action</th></tr></thead>
       <tbody>${list.map((r) => `<tr><td><code>${esc(r.report_id)}</code></td><td>${esc(r.job_id)}</td><td>${esc(r.report_type)}</td><td>${esc(r.description)}</td><td><span class="badge">${esc(r.status)}</span></td><td>${r.status !== 'RESOLVED' ? `<button class="btn btn--sm btn--primary res-rpt-btn" data-id="${esc(r.report_id)}">Resolve</button>` : 'Resolved'}</td></tr>`).join('')}</tbody>
     </table></div></div>
@@ -678,7 +684,7 @@ async function renderAdmins(root, session) {
           <button type="submit" class="btn btn--primary">Add / Update Admin</button>
         </form>
       ` : '<p class="card__subtitle">Only Super Administrators can add or modify admin accounts.</p>'}
-      <div class="table-wrap"><table class="data-table">
+      <div class="table-wrap"><table class="data-table data-table--mobile-cards">
         <thead><tr><th>Email</th><th>Role</th><th>Active</th><th>Created</th></tr></thead>
         <tbody>${admins.map((a) => `<tr><td>${esc(a.email)}</td><td><span class="badge badge--navy">${esc(a.admin_role)}</span></td><td>${esc(String(a.active))}</td><td>${esc(formatDate(a.created_at))}</td></tr>`).join('')}</tbody>
       </table></div>
@@ -700,7 +706,7 @@ async function renderSettings(root) {
   const settings = res.data || [];
   root.innerHTML = `
     <div class="card"><h2 class="card__title" style="margin-bottom:12px;">System Settings (Super Admin)</h2>
-    <div class="table-wrap"><table class="data-table">
+    <div class="table-wrap"><table class="data-table data-table--mobile-cards">
       <thead><tr><th>Key</th><th>Value</th><th>Description</th><th>Action</th></tr></thead>
       <tbody>${settings.map((s) => `
         <tr>
@@ -728,7 +734,7 @@ async function renderAdminTable(root, endpoint, title, cols) {
   root.innerHTML = `
     <div class="card">
       <h2 class="card__title" style="margin-bottom:12px;">${esc(title)} (${rows.length})</h2>
-      <div class="table-wrap"><table class="data-table">
+      <div class="table-wrap"><table class="data-table data-table--mobile-cards">
         <thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead>
         <tbody>
           ${rows.length === 0 ? `<tr><td colspan="${cols.length}" style="text-align:center;color:var(--text-secondary);">No records found.</td></tr>`

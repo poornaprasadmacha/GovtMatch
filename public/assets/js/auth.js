@@ -1,5 +1,5 @@
 /**
- * GovtMatch by CEERAS - Authentication & Clerk JS Helper (1-Year Persistent Edge Sessions)
+ * GovtMatch - Authentication & Clerk JS Helper (1-Year Persistent Edge Sessions)
  */
 
 import { apiRequest, getConfig, readSwrCache, writeSwrCache, removeSwrCache } from './api.js';

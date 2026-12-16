@@ -1,17 +1,19 @@
 /**
- * GovtMatch by CEERAS - CSP-Compliant External Module Bootstrapper
+ * GovtMatch - CSP-Compliant External Module Bootstrapper
  * Replaces all inline <script type="module"> blocks so strict script-src 'self' is preserved.
  */
 
 import { mountPublicShell } from './components.js';
 import { getConfig, apiRequest } from './api.js';
 import { getSessionState, initClerkSignIn, getCachedUserHint } from './auth.js';
+import { initPwa } from './pwa.js';
 import { showToast } from './utils.js';
 
 const bootTag = document.querySelector('script[src="/assets/js/boot.js"]');
 const page = bootTag?.dataset.page || '';
 
 async function boot() {
+  initPwa();
   if (page === 'home') {
     const { initHomepage } = await import('./app.js');
     await initHomepage();

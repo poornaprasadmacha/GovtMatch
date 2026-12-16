@@ -1,5 +1,5 @@
 /**
- * GovtMatch by CEERAS - Personal Recruitment Calendar (.ics export, IST)
+ * GovtMatch - Personal Recruitment Calendar (.ics export, IST)
  */
 
 import { apiRequest, getConfig } from './api.js';
@@ -87,7 +87,7 @@ export async function initCalendarPage() {
           const ev = list[Number(btn.dataset.idx)];
           downloadIcsEvent({
             title: ev.title,
-            description: 'GovtMatch by CEERAS Recruitment Calendar Event',
+            description: 'GovtMatch Recruitment Calendar Event',
             startDate: ev.date,
             url: ev.jobId ? `${window.location.origin}/job?id=${ev.jobId}` : window.location.origin,
           });

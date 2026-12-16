@@ -1,5 +1,5 @@
 /**
- * GovtMatch by CEERAS - Client-Side Eligibility Helpers (Shared Deterministic Rules)
+ * GovtMatch - Client-Side Eligibility Helpers (Shared Deterministic Rules)
  */
 
 export function calculateAgeSummary(dobStr, cutoffStr) {

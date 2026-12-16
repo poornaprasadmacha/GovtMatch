@@ -1,10 +1,11 @@
 /**
- * GovtMatch by CEERAS - Profile, Saved Jobs, Application Tracker & Preferences
+ * GovtMatch - Settings-Style Profile, Saved Jobs, Applications & Preferences
  */
 
 import { apiRequest, getConfig } from './api.js';
 import { requireUserSession, logoutUser } from './auth.js';
-import { mountUserShell, renderJobCard, renderEmptyState } from './components.js';
+import { mountUserShell, renderJobCard, renderEmptyState, iconSvg } from './components.js';
+import { canOfferInstall, isStandaloneMode, triggerPwaInstall } from './pwa.js';
 import { esc, safeJson, formatDate, showToast, confirmAction } from './utils.js';
 
 export async function initProfilePage() {
@@ -16,49 +17,101 @@ export async function initProfilePage() {
   const root = document.getElementById('profile-root');
   try {
     const res = await apiRequest('/api/user/profile');
-    const { user, profile, qualifications, experience, certifications } = res.data;
+    const { user, profile, qualifications, experience, certifications, subscription } = res.data;
+    const isPrem = Boolean(subscription?.status === 'ACTIVE' || user?.role === 'PREMIUM' || user?.admin_role);
+    const initials = ((user.full_name || 'U').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2) || 'U').toUpperCase();
+    const showInstall = !isStandaloneMode() && canOfferInstall();
 
     root.innerHTML = `
-      <div class="card" style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-        <div>
-          <h2 class="card__title">${esc(user.full_name || 'Candidate')}</h2>
-          <p class="card__subtitle">${esc(user.email)} | Role: ${esc(user.role)}</p>
+      <div class="card" style="margin-bottom:12px;display:flex;align-items:center;gap:12px;">
+        <div class="avatar-pill" style="width:44px;height:44px;font-size:0.9375rem;flex-shrink:0;">${esc(initials)}</div>
+        <div style="min-width:0;flex:1;">
+          <div style="font-size:1rem;font-weight:700;color:var(--navy);">${esc(user.full_name || 'Candidate')}</div>
+          <div style="font-size:0.75rem;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(user.email)}</div>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <a href="/onboarding" class="btn btn--primary btn--sm">Edit Full Eligibility Profile</a>
-          <button type="button" id="export-data-btn" class="btn btn--secondary btn--sm">Export My Data (JSON)</button>
+        <span class="badge ${isPrem ? 'badge--teal' : 'badge--navy'}">${isPrem ? 'Premium' : 'Free'}</span>
+      </div>
+
+      <div class="settings-group">
+        <a href="/onboarding?step=0" class="settings-row">
+          <span class="settings-row__left">${iconSvg('icon-user', 'icon icon--sm')}<span><span class="settings-row__label">Personal Details</span><div class="settings-row__meta">${esc(profile?.central_category || 'Not set')} &middot; ${esc(profile?.domicile_state || 'State not set')}</div></span></span>
+          ${iconSvg('icon-chevron-right', 'icon icon--sm')}
+        </a>
+        <a href="/onboarding?step=1" class="settings-row">
+          <span class="settings-row__left">${iconSvg('icon-file', 'icon icon--sm')}<span><span class="settings-row__label">Qualifications</span><div class="settings-row__meta">${qualifications.length} education &middot; ${certifications.length} exam score(s)</div></span></span>
+          ${iconSvg('icon-chevron-right', 'icon icon--sm')}
+        </a>
+        <a href="/onboarding?step=2" class="settings-row">
+          <span class="settings-row__left">${iconSvg('icon-briefcase', 'icon icon--sm')}<span><span class="settings-row__label">Work Experience</span><div class="settings-row__meta">${experience.length === 0 ? 'Fresher' : `${experience.length} record(s)`}</div></span></span>
+          ${iconSvg('icon-chevron-right', 'icon icon--sm')}
+        </a>
+        <a href="/onboarding?step=3" class="settings-row">
+          <span class="settings-row__left">${iconSvg('icon-sliders', 'icon icon--sm')}<span class="settings-row__label">Job Preferences</span></span>
+          ${iconSvg('icon-chevron-right', 'icon icon--sm')}
+        </a>
+        <a href="/preferences" class="settings-row">
+          <span class="settings-row__left">${iconSvg('icon-mail', 'icon icon--sm')}<span class="settings-row__label">Email Alerts</span></span>
+          ${iconSvg('icon-chevron-right', 'icon icon--sm')}
+        </a>
+      </div>
+
+      <div class="settings-group">
+        <a href="/applications" class="settings-row">
+          <span class="settings-row__left">${iconSvg('icon-check-circle', 'icon icon--sm')}<span class="settings-row__label">My Applications</span></span>
+          ${iconSvg('icon-chevron-right', 'icon icon--sm')}
+        </a>
+        <a href="/calendar" class="settings-row">
+          <span class="settings-row__left">${iconSvg('icon-calendar', 'icon icon--sm')}<span class="settings-row__label">Recruitment Calendar</span></span>
+          ${iconSvg('icon-chevron-right', 'icon icon--sm')}
+        </a>
+        <a href="/membership" class="settings-row">
+          <span class="settings-row__left">${iconSvg('icon-shield', 'icon icon--sm')}<span class="settings-row__label">Membership</span></span>
+          ${iconSvg('icon-chevron-right', 'icon icon--sm')}
+        </a>
+        <a href="/membership#history" class="settings-row">
+          <span class="settings-row__left">${iconSvg('icon-credit-card', 'icon icon--sm')}<span class="settings-row__label">Payment History</span></span>
+          ${iconSvg('icon-chevron-right', 'icon icon--sm')}
+        </a>
+      </div>
+
+      <div class="settings-group">
+        ${showInstall ? `
+          <button type="button" id="profile-install-btn" class="settings-row">
+            <span class="settings-row__left">${iconSvg('icon-download', 'icon icon--sm')}<span class="settings-row__label">Install App</span></span>
+            ${iconSvg('icon-chevron-right', 'icon icon--sm')}
+          </button>
+        ` : ''}
+        <a href="/help" class="settings-row">
+          <span class="settings-row__left">${iconSvg('icon-help', 'icon icon--sm')}<span class="settings-row__label">Help &amp; Support</span></span>
+          ${iconSvg('icon-chevron-right', 'icon icon--sm')}
+        </a>
+        <button type="button" id="toggle-privacy-panel" class="settings-row">
+          <span class="settings-row__left">${iconSvg('icon-shield', 'icon icon--sm')}<span class="settings-row__label">Privacy &amp; Security</span></span>
+          ${iconSvg('icon-chevron-right', 'icon icon--sm')}
+        </button>
+        <button type="button" id="profile-logout-btn" class="settings-row">
+          <span class="settings-row__left" style="color:var(--error);">${iconSvg('icon-logout', 'icon icon--sm')}<span class="settings-row__label" style="color:var(--error);">Sign Out</span></span>
+          ${iconSvg('icon-chevron-right', 'icon icon--sm')}
+        </button>
+      </div>
+
+      <div id="privacy-panel" class="card" hidden style="margin-bottom:12px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <button type="button" id="export-data-btn" class="btn btn--secondary btn--sm">Export My Data</button>
           <button type="button" id="delete-account-btn" class="btn btn--danger btn--sm">Delete Account</button>
         </div>
-      </div>
-
-      <div class="grid-2">
-        <section class="card">
-          <h3 class="card__title" style="margin-bottom:10px;">Personal & Category Details</h3>
-          <table class="data-table">
-            <tbody>
-              <tr><th>Date of Birth</th><td>${esc(profile?.date_of_birth || 'Not set')}</td></tr>
-              <tr><th>Domicile State / UT</th><td>${esc(profile?.domicile_state || 'Not set')}</td></tr>
-              <tr><th>Central Category</th><td>${esc(profile?.central_category || 'Not set')} ${profile?.obc_ncl_status === 'YES' ? '(OBC-NCL)' : ''}</td></tr>
-              <tr><th>State Category</th><td>${esc(profile?.state_category || 'Same / Not set')}</td></tr>
-              <tr><th>PwBD / ESM / Govt Emp</th><td>PwBD: ${esc(profile?.pwbd_status || 'NO')} | ESM: ${esc(profile?.ex_serviceman || 'NO')} | Govt: ${esc(profile?.government_employee || 'NO')}</td></tr>
-            </tbody>
-          </table>
-        </section>
-
-        <section class="card">
-          <h3 class="card__title" style="margin-bottom:10px;">Qualifications (${qualifications.length})</h3>
-          ${qualifications.length === 0 ? '<p style="color:var(--text-secondary);">No qualifications added.</p>' : qualifications.map((q) => `
-            <div style="padding:8px 0;border-bottom:1px solid var(--border);">
-              <strong>${esc(q.degree_name || q.qualification_type)}</strong> — ${esc(q.specialisation)}
-              <div style="font-size:0.75rem;color:var(--text-secondary);">${esc(q.institution)} | ${esc(q.completion_status)} ${q.percentage ? '| ' + esc(q.percentage) + '%' : ''}</div>
-            </div>
-          `).join('')}
-          <h3 class="card__title" style="margin:14px 0 8px;">Experience (${experience.length}) & Certifications (${certifications.length})</h3>
-          ${experience.map((e) => `<div style="font-size:0.8125rem;">${esc(e.designation)} at ${esc(e.organisation)} (${esc(e.start_date)} - ${e.currently_working ? 'Present' : esc(e.end_date)})</div>`).join('')}
-          ${certifications.map((c) => `<div style="font-size:0.8125rem;margin-top:4px;">${esc(c.certification_type)}: ${esc(c.certification_name)} ${c.score ? '(' + esc(c.score) + ')' : ''}</div>`).join('')}
-        </section>
+        <div style="font-size:0.75rem;color:var(--text-secondary);">
+          <a href="/privacy">Privacy Policy</a> &middot; <a href="/terms">Terms</a>
+        </div>
       </div>
     `;
+
+    document.getElementById('profile-install-btn')?.addEventListener('click', () => triggerPwaInstall());
+    document.getElementById('profile-logout-btn')?.addEventListener('click', () => logoutUser());
+    document.getElementById('toggle-privacy-panel')?.addEventListener('click', () => {
+      const p = document.getElementById('privacy-panel');
+      if (p) p.hidden = !p.hidden;
+    });
 
     document.getElementById('export-data-btn').onclick = () => {
       const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
@@ -70,9 +123,9 @@ export async function initProfilePage() {
 
     document.getElementById('delete-account-btn').onclick = async () => {
       const ok = await confirmAction({
-        title: 'Delete GovtMatch Account',
-        message: 'Your profile and sessions will be deleted/revoked permanently. Verified payment records are retained only where legally required. Proceed?',
-        confirmLabel: 'Delete Permanently',
+        title: 'Delete Account',
+        message: 'Delete your GovtMatch profile and active sessions permanently?',
+        confirmLabel: 'Delete',
         danger: true,
       });
       if (!ok) return;
@@ -97,17 +150,18 @@ export async function initSavedJobsPage() {
       const items = res.data || [];
       if (items.length === 0) {
         root.innerHTML = renderEmptyState({
-          title: 'No saved jobs yet',
-          description: 'Bookmark government recruitment posts to track deadlines and receive reminders.',
-          actionHtml: '<a href="/jobs" class="btn btn--primary btn--sm">Explore Government Jobs</a>',
+          title: 'No saved jobs',
+          description: 'Bookmark jobs to track deadlines.',
+          actionHtml: '<a href="/jobs" class="btn btn--primary btn--sm">Browse Jobs</a>',
         });
         return;
       }
-      root.innerHTML = `<div style="display:flex;flex-direction:column;gap:12px;">${items.filter((i) => i.job).map((i) => renderJobCard(i.job, { isSaved: true })).join('')}</div>`;
+      root.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;">${items.filter((i) => i.job).map((i) => renderJobCard(i.job, { isSaved: true })).join('')}</div>`;
       root.querySelectorAll('.save-job-btn').forEach((btn) => {
-        btn.onclick = async () => {
+        btn.onclick = async (e) => {
+          e.stopPropagation();
           await apiRequest(`/api/saved/${encodeURIComponent(btn.dataset.jobId)}`, { method: 'DELETE' });
-          showToast('Removed from saved jobs.');
+          showToast('Removed.');
           load();
         };
       });
@@ -133,21 +187,20 @@ export async function initApplicationsPage() {
       const items = res.data || [];
       if (items.length === 0) {
         root.innerHTML = renderEmptyState({
-          title: 'No tracked applications',
-          description: 'Track application statuses, reference numbers, and personal notes for jobs you plan to apply to. Note: GovtMatch does not submit applications on your behalf.',
-          actionHtml: '<a href="/jobs" class="btn btn--primary btn--sm">Browse Government Jobs</a>',
+          title: 'No applications tracked',
+          description: 'Track application statuses and notes privately.',
+          actionHtml: '<a href="/jobs" class="btn btn--primary btn--sm">Browse Jobs</a>',
         });
         return;
       }
       root.innerHTML = `
-        <div class="alert alert--info" style="margin-bottom:14px;">Application tracking data is private to your account. Always submit applications directly on official recruiting websites.</div>
-        <div style="display:flex;flex-direction:column;gap:12px;">
+        <div style="display:flex;flex-direction:column;gap:10px;">
           ${items.map((a) => `
             <div class="card" data-app-id="${esc(a.application_id)}">
-              <div class="card__header">
+              <div class="card__header" style="margin-bottom:8px;">
                 <div>
                   <h3 class="card__title">${esc(a.job?.job_title || a.job_id)}</h3>
-                  <div class="card__subtitle">${esc(a.job?.organisation_name || '')} | Closing: ${esc(formatDate(a.job?.application_end_date))}</div>
+                  <div class="card__subtitle">${esc(a.job?.organisation_name || '')} &middot; Closes ${esc(formatDate(a.job?.application_end_date))}</div>
                 </div>
                 <span class="badge badge--teal">${esc(a.application_status)}</span>
               </div>
@@ -163,18 +216,18 @@ export async function initApplicationsPage() {
                   <input type="date" class="form-control app-date-inp" value="${esc(a.applied_date || '')}">
                 </div>
                 <div class="form-group">
-                  <label class="form-label">Application Reference No.</label>
-                  <input class="form-control app-ref-inp" value="${esc(a.application_reference || '')}" placeholder="e.g., REG-2026-001">
+                  <label class="form-label">Reference No.</label>
+                  <input class="form-control app-ref-inp" value="${esc(a.application_reference || '')}" placeholder="REG-2026-001">
                 </div>
               </div>
               <div class="form-group">
-                <label class="form-label">Personal Notes</label>
-                <input class="form-control app-notes-inp" value="${esc(a.notes || '')}" placeholder="Fee receipt, centre preference, etc.">
+                <label class="form-label">Notes</label>
+                <input class="form-control app-notes-inp" value="${esc(a.notes || '')}" placeholder="Exam city, fee note">
               </div>
               <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
                 <div style="display:flex;gap:8px;">
-                  <button type="button" class="btn btn--primary btn--sm save-app-btn">Save Update</button>
-                  ${a.job?.application_url ? `<a href="${esc(a.job.application_url)}" target="_blank" rel="noopener noreferrer" class="btn btn--secondary btn--sm">Official Portal</a>` : ''}
+                  <button type="button" class="btn btn--primary btn--sm save-app-btn">Save</button>
+                  ${a.job?.application_url ? `<a href="${esc(a.job.application_url)}" target="_blank" rel="noopener noreferrer" class="btn btn--secondary btn--sm">Portal</a>` : ''}
                 </div>
                 <button type="button" class="btn btn--danger btn--sm del-app-btn">Remove</button>
               </div>
@@ -195,12 +248,12 @@ export async function initApplicationsPage() {
               notes: card.querySelector('.app-notes-inp').value,
             }),
           });
-          showToast('Application updated.', 'success');
+          showToast('Saved.', 'success');
           load();
         };
         card.querySelector('.del-app-btn').onclick = async () => {
           await apiRequest(`/api/applications/${encodeURIComponent(id)}`, { method: 'DELETE' });
-          showToast('Application removed.');
+          showToast('Removed.');
           load();
         };
       });
@@ -225,35 +278,33 @@ export async function initPreferencesPage() {
 
   root.innerHTML = `
     <form id="pref-form" class="card">
-      <h2 class="card__title" style="margin-bottom:12px;">Email & Notification Preferences</h2>
+      <h2 class="card__title" style="margin-bottom:10px;">Email Alerts</h2>
       <div class="form-group">
         <label class="checkbox-label">
           <input type="checkbox" id="p-email-enabled" ${pref.email_enabled ? 'checked' : ''}>
-          <span>Enable personalised recruitment email notifications (explicit consent)</span>
+          <span>Receive matching recruitment alerts</span>
         </label>
       </div>
-      <div class="form-row">
-        <div class="form-group">
-          <label class="form-label" for="p-freq">Digest Frequency</label>
-          <select id="p-freq" class="form-control">
-            <option value="DAILY" ${pref.email_frequency === 'DAILY' ? 'selected' : ''}>Daily Digest</option>
-            <option value="WEEKLY" ${pref.email_frequency === 'WEEKLY' ? 'selected' : ''}>Weekly Digest</option>
-            <option value="IMPORTANT_ONLY" ${pref.email_frequency === 'IMPORTANT_ONLY' ? 'selected' : ''}>Important Updates Only</option>
-          </select>
-        </div>
+      <div class="form-group">
+        <label class="form-label" for="p-freq">Frequency</label>
+        <select id="p-freq" class="form-control">
+          <option value="DAILY" ${pref.email_frequency === 'DAILY' ? 'selected' : ''}>Daily Digest</option>
+          <option value="WEEKLY" ${pref.email_frequency === 'WEEKLY' ? 'selected' : ''}>Weekly Digest</option>
+          <option value="IMPORTANT_ONLY" ${pref.email_frequency === 'IMPORTANT_ONLY' ? 'selected' : ''}>Important Updates Only</option>
+        </select>
       </div>
       <div class="form-group">
-        <label class="checkbox-label"><input type="checkbox" id="p-deadline" ${pref.deadline_alerts !== false ? 'checked' : ''}> Deadline reminders (7, 3, and 1 day before closing)</label>
-        <label class="checkbox-label"><input type="checkbox" id="p-saved" ${pref.saved_job_alerts !== false ? 'checked' : ''}> Updates on saved jobs</label>
-        <label class="checkbox-label"><input type="checkbox" id="p-applied" ${pref.applied_job_alerts !== false ? 'checked' : ''}> Exam, admit card, and result alerts for applied jobs</label>
+        <label class="checkbox-label"><input type="checkbox" id="p-deadline" ${pref.deadline_alerts !== false ? 'checked' : ''}> Deadline reminders</label>
+        <label class="checkbox-label"><input type="checkbox" id="p-saved" ${pref.saved_job_alerts !== false ? 'checked' : ''}> Saved job updates</label>
+        <label class="checkbox-label"><input type="checkbox" id="p-applied" ${pref.applied_job_alerts !== false ? 'checked' : ''}> Exam &amp; result alerts</label>
       </div>
       <div class="form-group">
-        <label class="form-label">Preferred Recruitment Categories</label>
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;">
+        <label class="form-label">Sectors</label>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px;">
           ${cats.map((c) => `<label class="checkbox-label"><input type="checkbox" name="p-cats" value="${esc(c)}" ${selectedCats.includes(c) ? 'checked' : ''}> ${esc(c)}</label>`).join('')}
         </div>
       </div>
-      <button type="submit" class="btn btn--primary">Save Preferences</button>
+      <button type="submit" class="btn btn--primary">Save</button>
     </form>
   `;
 
@@ -274,7 +325,7 @@ export async function initPreferencesPage() {
           employment_types: safeJson(pref.employment_types_json, []),
         }),
       });
-      showToast('Preferences saved.', 'success');
+      showToast('Saved.', 'success');
     } catch (err) {
       showToast(err.message, 'error');
     }

@@ -1,5 +1,5 @@
 /**
- * GovtMatch by CEERAS - Pricing, Razorpay Checkout & Membership History
+ * GovtMatch - Pricing, Razorpay Checkout & Membership Status
  */
 
 import { apiRequest, getConfig } from './api.js';
@@ -26,7 +26,7 @@ export async function startRazorpayCheckout(planId = 'PLAN_ANNUAL_49') {
   }
   const config = await getConfig();
   if (!config.razorpay_key_id) {
-    showToast('Razorpay payment keys are not configured yet on the server.', 'error');
+    showToast('Razorpay keys are not configured yet.', 'error');
     return;
   }
 
@@ -42,8 +42,8 @@ export async function startRazorpayCheckout(planId = 'PLAN_ANNUAL_49') {
       key: order.key_id,
       amount: order.amount_paise,
       currency: order.currency,
-      name: 'GovtMatch by CEERAS',
-      description: `${order.plan_name} (Annual Membership)`,
+      name: 'GovtMatch',
+      description: 'GovtMatch Premium (1 Year)',
       order_id: order.order_id,
       prefill: order.prefill,
       theme: { color: '#027F81' },
@@ -63,9 +63,7 @@ export async function startRazorpayCheckout(planId = 'PLAN_ANNUAL_49') {
         }
       },
       modal: {
-        ondismiss: () => {
-          showToast('Payment window closed. Membership was not charged.');
-        },
+        ondismiss: () => showToast('Payment cancelled.'),
       },
     });
     rzp.on('payment.failed', (resp) => {
@@ -85,8 +83,7 @@ export async function initPricingPage() {
   ]);
   mountPublicShell({ activePath: '/pricing', user: session.user });
 
-  const buyBtn = document.getElementById('buy-premium-btn');
-  buyBtn?.addEventListener('click', () => startRazorpayCheckout('PLAN_ANNUAL_49'));
+  document.getElementById('buy-premium-btn')?.addEventListener('click', () => startRazorpayCheckout('PLAN_ANNUAL_49'));
 }
 
 export async function initMembershipPage() {
@@ -102,41 +99,43 @@ export async function initMembershipPage() {
     const payments = payRes.data || [];
 
     root.innerHTML = `
-      <div class="card" style="margin-bottom:20px;">
-        <div class="card__header">
+      <div class="card" style="margin-bottom:12px;">
+        <div class="card__header" style="margin-bottom:8px;">
           <div>
-            <h2 class="card__title">GovtMatch Membership Status</h2>
-            <p class="card__subtitle">One-time annual payment of INR 49/year. Manual renewal only (no automatic charges).</p>
+            <h2 class="card__title">GovtMatch Premium</h2>
+            <p class="card__subtitle">&#8377;49/year &middot; Manual renewal</p>
           </div>
-          <span class="badge ${sub.is_active ? 'badge--success' : 'badge--navy'}">${sub.is_active ? 'ACTIVE PREMIUM' : esc(sub.status || 'FREE PLAN')}</span>
+          <span class="badge ${sub.is_active ? 'badge--success' : 'badge--navy'}">${sub.is_active ? 'Premium active' : 'Free'}</span>
         </div>
         ${sub.is_active
-          ? `<p>Active from <strong>${esc(formatDate(sub.start_date))}</strong> until <strong>${esc(formatDate(sub.expiry_date))}</strong>. Renewing early extends your existing expiry date by one full year.</p>`
-          : `<p>Upgrade to GovtMatch Premium for INR 49/year to unlock full eligibility explanations, automated email digests, and deadline reminders.</p>`}
-        <button type="button" id="renew-premium-btn" class="btn btn--primary" style="margin-top:12px;">
-          ${sub.is_active ? 'Extend Membership (+1 Year for INR 49)' : 'Activate Premium (INR 49/year)'}
+          ? `<p style="font-size:0.875rem;margin-bottom:10px;">Expires on <strong>${esc(formatDate(sub.expiry_date))}</strong>.</p>`
+          : `<ul style="font-size:0.8125rem;margin:0 0 12px 18px;display:flex;flex-direction:column;gap:4px;">
+               <li>Personalised job matching</li>
+               <li>Email job alerts &amp; deadline reminders</li>
+               <li>Recruitment updates &amp; application tracking</li>
+             </ul>`}
+        <button type="button" id="renew-premium-btn" class="btn btn--primary btn--sm">
+          ${sub.is_active ? 'Renew membership' : 'Upgrade for ₹49'}
         </button>
       </div>
 
-      <div class="card">
-        <h3 class="card__title" style="margin-bottom:12px;">Payment History</h3>
+      <div id="history" class="card">
+        <h3 class="card__title" style="margin-bottom:8px;">Payment History</h3>
         ${payments.length === 0
-          ? '<p style="color:var(--text-secondary);">No payments recorded yet.</p>'
-          : `<div class="table-wrap"><table class="data-table">
-              <thead><tr><th>Date</th><th>Order ID</th><th>Payment ID</th><th>Amount</th><th>Status</th><th>Verification</th></tr></thead>
+          ? '<p style="font-size:0.8125rem;color:var(--text-secondary);">No payments yet.</p>'
+          : `<table class="data-table data-table--mobile-cards">
+              <thead><tr><th>Date</th><th>Payment ID</th><th>Amount</th><th>Status</th></tr></thead>
               <tbody>
                 ${payments.map((p) => `
                   <tr>
                     <td>${esc(formatDate(p.created_at))}</td>
-                    <td><code>${esc(p.razorpay_order_id)}</code></td>
-                    <td><code>${esc(p.razorpay_payment_id || '-')}</code></td>
-                    <td>INR ${esc(Math.round(Number(p.amount_paise || 0) / 100))}</td>
+                    <td><code>${esc(p.razorpay_payment_id || p.razorpay_order_id)}</code></td>
+                    <td>&#8377;${esc(Math.round(Number(p.amount_paise || 0) / 100))}</td>
                     <td><span class="badge ${p.payment_status === 'CAPTURED' ? 'badge--success' : 'badge--warning'}">${esc(p.payment_status)}</span></td>
-                    <td>${esc(p.verification_status)}</td>
                   </tr>
                 `).join('')}
               </tbody>
-            </table></div>`}
+            </table>`}
       </div>
     `;
     document.getElementById('renew-premium-btn')?.addEventListener('click', () => startRazorpayCheckout('PLAN_ANNUAL_49'));
