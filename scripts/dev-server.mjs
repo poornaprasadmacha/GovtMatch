@@ -126,16 +126,20 @@ export function createAppServer(customEnv = {}) {
         }
         const mwPath = path.join(FUNCTIONS_DIR, '_middleware.js');
         let webRes;
+        const ctx = {
+          request: webReq,
+          env,
+          params: route.params,
+          waitUntil: (p) => Promise.resolve(p).catch(() => {}),
+        };
         if (fs.existsSync(mwPath)) {
           const mw = await import(pathToFileURL(mwPath).href);
           webRes = await mw.onRequest({
-            request: webReq,
-            env,
-            params: route.params,
-            next: () => handler({ request: webReq, env, params: route.params }),
+            ...ctx,
+            next: () => handler(ctx),
           });
         } else {
-          webRes = await handler({ request: webReq, env, params: route.params });
+          webRes = await handler(ctx);
         }
         const outHeaders = {};
         const setCookies = [];

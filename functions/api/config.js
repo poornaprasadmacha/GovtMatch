@@ -1,29 +1,42 @@
 import { jsonResponse } from '../_shared/security.js';
 import { callAppsScript } from '../_shared/appsScriptClient.js';
+import { getEdgeCachedResponse, putEdgeCachedResponse } from '../_shared/edgeCache.js';
 import { ALL_LOCATIONS, QUALIFICATION_TYPES, DEGREE_NAMES, SPECIALISATIONS, RECRUITMENT_CATEGORIES, SELECTION_PROCESS_OPTIONS, EMPLOYMENT_TYPES, APPLICATION_STATUSES, RESERVATION_CATEGORIES, UPDATE_TYPES } from '../_shared/masters.js';
 
-export async function onRequestGet({ env }) {
+export async function onRequestGet({ request, env, waitUntil }) {
+  const cacheKey = new URL('/__edge_cache/api/config', request.url).toString();
+  const cached = await getEdgeCachedResponse(cacheKey);
+  if (cached) return cached;
+
   let stats = null;
-  const googleClientId = String(env.GOOGLE_CLIENT_ID || '').trim();
-  const razorpayKeyId = String(env.RAZORPAY_KEY_ID || '').trim();
   const appsScriptUrl = String(env.APPS_SCRIPT_URL || '').trim();
   const appsScriptSecret = String(env.APPS_SCRIPT_SHARED_SECRET || '').trim();
-  let backendConfigured = Boolean(appsScriptUrl && appsScriptSecret && !appsScriptUrl.includes('YOUR_DEPLOYMENT_ID'));
-  try {
-    const res = await callAppsScript(env, 'getPublicStats', {});
-    stats = res.data;
-  } catch {
-    stats = null;
+  const backendConfigured = Boolean(appsScriptUrl && appsScriptSecret && !appsScriptUrl.includes('YOUR_DEPLOYMENT_ID'));
+
+  if (backendConfigured) {
+    try {
+      // Cap cold-start wait on /api/config to 2.5s so page boot never stalls
+      const res = await Promise.race([
+        callAppsScript(env, 'getPublicStats', {}),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 2500)),
+      ]);
+      stats = res.data;
+    } catch {
+      stats = null;
+    }
   }
 
-  return jsonResponse({
+  const googleClientId = String(env.GOOGLE_CLIENT_ID || '').trim();
+  const razorpayKeyId = String(env.RAZORPAY_KEY_ID || '').trim();
+
+  const resp = jsonResponse({
     data: {
       app_url: String(env.APP_URL || 'https://govtmatch.ceeras.in').trim(),
       google_client_id: googleClientId && !googleClientId.includes('your-google-oauth') ? googleClientId : '',
       razorpay_key_id: razorpayKeyId && !razorpayKeyId.includes('replace_me') ? razorpayKeyId : '',
       payment_mode: env.PAYMENT_MODE || 'test',
       support_email: env.SUPPORT_EMAIL || 'support@ceeras.in',
-      demo_mode: String(env.DEMO_MODE || '').toLowerCase() === 'true',
+      demo_mode: false,
       backend_configured: backendConfigured,
       stats,
       masters: {
@@ -39,5 +52,8 @@ export async function onRequestGet({ env }) {
         update_types: UPDATE_TYPES,
       },
     },
-  });
+  }, 200, { 'Cache-Control': 'public, max-age=120, stale-while-revalidate=300' });
+
+  await putEdgeCachedResponse(cacheKey, resp, 120, waitUntil);
+  return resp;
 }

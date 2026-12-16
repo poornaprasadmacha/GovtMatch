@@ -9,13 +9,6 @@ import { esc } from './utils.js';
 
 export async function initHomepage() {
   mountPublicShell({ activePath: '/' });
-  const [config, session] = await Promise.all([
-    getConfig().catch(() => ({ stats: null })),
-    getSessionState(),
-  ]);
-  if (session.user) {
-    mountPublicShell({ activePath: '/', user: session.user });
-  }
 
   const searchForm = document.getElementById('hero-search-form');
   if (searchForm) {
@@ -26,7 +19,7 @@ export async function initHomepage() {
     });
   }
 
-  // Interactive Hero Rule Engine Simulator (Demonstrates deterministic logic without fake data)
+  // Interactive Hero Rule Engine Simulator (runs synchronously, zero network wait)
   const simScenarios = {
     btech: {
       badgeClass: 'badge badge--success',
@@ -84,7 +77,20 @@ export async function initHomepage() {
     });
   });
 
-  // Populate real database-derived stats in sleek segmented strip
+  // Fire all initial network calls in parallel (no sequential waterfall!)
+  const [cfgSettled, sessSettled, jobsSettled] = await Promise.allSettled([
+    getConfig(),
+    getSessionState(),
+    apiRequest('/api/jobs?limit=12&sort=latest'),
+  ]);
+
+  const config = cfgSettled.status === 'fulfilled' ? cfgSettled.value : { stats: null };
+  const session = sessSettled.status === 'fulfilled' ? sessSettled.value : { user: null };
+  if (session.user) {
+    mountPublicShell({ activePath: '/', user: session.user });
+  }
+
+  // Populate real database-derived stats
   const statsContainer = document.getElementById('home-stats-grid');
   if (statsContainer) {
     const s = config.stats || { published_jobs: 0, closing_soon: 0, central_jobs: 0, psu_jobs: 0, state_jobs: 0, updates_count: 0 };
@@ -97,13 +103,12 @@ export async function initHomepage() {
     `;
   }
 
-  // Fetch latest published jobs
+  // Populate latest and closing-soon jobs from the single parallel fetch
   const latestEl = document.getElementById('home-latest-jobs');
   const closingEl = document.getElementById('home-closing-jobs');
   if (latestEl) {
-    try {
-      const res = await apiRequest('/api/jobs?limit=6&sort=latest');
-      const items = res.data?.items || [];
+    if (jobsSettled.status === 'fulfilled') {
+      const items = jobsSettled.value.data?.items || [];
       if (items.length === 0) {
         latestEl.innerHTML = renderEmptyState({
           title: 'No recruitment notifications published yet',
@@ -112,23 +117,22 @@ export async function initHomepage() {
       } else {
         latestEl.innerHTML = items.slice(0, 4).map((j) => renderJobCard(j, { showSave: false })).join('');
       }
-
       if (closingEl) {
-        const closingRes = await apiRequest('/api/jobs?limit=4&sort=closing_soon&status=CLOSING_SOON');
-        const cItems = closingRes.data?.items || [];
-        closingEl.innerHTML = cItems.length > 0
-          ? cItems.map((j) => renderJobCard(j, { showSave: false })).join('')
+        const closingItems = items.filter((j) => j.computed_application_status === 'CLOSING_SOON').slice(0, 4);
+        closingEl.innerHTML = closingItems.length > 0
+          ? closingItems.map((j) => renderJobCard(j, { showSave: false })).join('')
           : '<div class="card card--compact"><p style="color:var(--text-secondary);">No published jobs are closing within the next seven days.</p></div>';
       }
-    } catch (err) {
-      if (err.code === 'BACKEND_UNCONFIGURED') {
+    } else {
+      const err = jobsSettled.reason;
+      if (err?.code === 'BACKEND_UNCONFIGURED') {
         latestEl.innerHTML = renderEmptyState({
           title: 'Ready for Live Recruitment Data',
           description: 'Configure your Google Sheets Apps Script backend in environment secrets to publish and display live government job notifications.',
         });
         if (closingEl) closingEl.innerHTML = '';
       } else {
-        latestEl.innerHTML = `<div class="alert alert--warning">${esc(err.message)}</div>`;
+        latestEl.innerHTML = `<div class="alert alert--warning">${esc(err?.message || 'Unable to load jobs.')}</div>`;
       }
     }
   }

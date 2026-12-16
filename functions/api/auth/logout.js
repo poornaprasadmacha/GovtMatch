@@ -1,13 +1,17 @@
 import { jsonResponse, clearCookie } from '../../_shared/security.js';
 import { getAuthenticatedActor, SESSION_COOKIE_NAME, CSRF_COOKIE_NAME } from '../../_shared/authMiddleware.js';
 import { callAppsScript } from '../../_shared/appsScriptClient.js';
+import { deleteEdgeCachedResponse } from '../../_shared/edgeCache.js';
 
 export async function onRequestPost({ request, env }) {
   const actor = await getAuthenticatedActor(request, env);
-  if (actor && actor.sid_hash && env.DEMO_MODE !== 'true') {
-    try {
-      await callAppsScript(env, 'revokeSession', { session_id_hash: actor.sid_hash }, actor);
-    } catch {}
+  if (actor && actor.sid_hash) {
+    await deleteEdgeCachedResponse(new URL(`/__edge_cache/session/${encodeURIComponent(actor.sid_hash)}`, request.url).toString());
+    if (env.APPS_SCRIPT_URL) {
+      try {
+        await callAppsScript(env, 'revokeSession', { session_id_hash: actor.sid_hash }, actor);
+      } catch {}
+    }
   }
 
   const isSecure = request.url.startsWith('https://') || (env.APP_URL || '').startsWith('https://');

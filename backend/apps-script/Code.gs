@@ -745,6 +745,11 @@ function handleHealth_() {
 }
 
 function handleGetPublicStats_() {
+  var cache = CacheService.getScriptCache();
+  var cached = cache.get('gm_public_stats');
+  if (cached) {
+    try { return JSON.parse(cached); } catch (e) {}
+  }
   var ss = getSpreadsheet_();
   var jobs = readSheetObjects_(ss.getSheetByName('JobPosts'));
   var orgs = readSheetObjects_(ss.getSheetByName('Organisations'));
@@ -755,7 +760,7 @@ function handleGetPublicStats_() {
   var closingSoon = publishedJobs.filter(function(j) {
     return j.application_end_date && j.application_end_date >= nowStr && j.application_end_date <= sevenDaysStr;
   });
-  return {
+  var result = {
     published_jobs: publishedJobs.length,
     closing_soon: closingSoon.length,
     central_jobs: publishedJobs.filter(function(j) { return j.recruitment_scope === 'CENTRAL'; }).length,
@@ -764,6 +769,14 @@ function handleGetPublicStats_() {
     organisations_count: orgs.length,
     updates_count: updates.length
   };
+  try { cache.put('gm_public_stats', JSON.stringify(result), 120); } catch (e) {}
+  return result;
+}
+
+function invalidatePublicCache_() {
+  try {
+    CacheService.getScriptCache().removeAll(['gm_public_stats', 'gm_public_jobs', 'gm_public_updates']);
+  } catch (e) {}
 }
 
 function handleGetMasters_() {
@@ -1105,6 +1118,11 @@ function handleUpdateUserPreferences_(payload, actor) {
  * ============================================================================
  */
 function handleListPublicJobs_(payload) {
+  var cache = CacheService.getScriptCache();
+  var cached = cache.get('gm_public_jobs');
+  if (cached) {
+    try { return JSON.parse(cached); } catch (e) {}
+  }
   var ss = getSpreadsheet_();
   var jobs = readSheetObjects_(ss.getSheetByName('JobPosts')).filter(function(j) {
     return j.publication_status === 'PUBLISHED';
@@ -1132,6 +1150,10 @@ function handleListPublicJobs_(payload) {
     });
   });
 
+  try {
+    var json = JSON.stringify(enriched);
+    if (json.length < 95000) cache.put('gm_public_jobs', json, 120);
+  } catch (e) {}
   if (payload && payload.include_all) return enriched;
   return enriched;
 }
@@ -1150,9 +1172,18 @@ function handleGetJobDetails_(payload) {
 }
 
 function handleListUpdates_() {
+  var cache = CacheService.getScriptCache();
+  var cached = cache.get('gm_public_updates');
+  if (cached) {
+    try { return JSON.parse(cached); } catch (e) {}
+  }
   var ss = getSpreadsheet_();
   var updates = readSheetObjects_(ss.getSheetByName('JobUpdates'));
   updates.sort(function(a, b) { return String(b.published_at || '').localeCompare(String(a.published_at || '')); });
+  try {
+    var json = JSON.stringify(updates);
+    if (json.length < 95000) cache.put('gm_public_updates', json, 120);
+  } catch (e) {}
   return updates;
 }
 
@@ -1609,6 +1640,7 @@ function handlePublishNotification_(payload, actor) {
 
   // Queue matching job alerts for active premium subscribers
   queueMatchingAlertsForJobs_(ss, publishedJobIds);
+  invalidatePublicCache_();
   logAudit_(ss, admin.email, admin.admin_role, 'PUBLISH_NOTIFICATION', 'NOTIFICATION', notifId, { published_jobs: publishedJobIds });
   return { published: true, notification_id: notifId, job_ids: publishedJobIds };
 }
@@ -1632,6 +1664,7 @@ function handleArchiveNotification_(payload, actor) {
       updateRowByIndex_(jSheet, j + 2, { publication_status: status, updated_at: now });
     }
   }
+  invalidatePublicCache_();
   logAudit_(ss, admin.email, admin.admin_role, 'ARCHIVE_NOTIFICATION', 'NOTIFICATION', payload.notification_id, { status: status });
   return { updated: true, status: status };
 }
@@ -1682,6 +1715,7 @@ function handleUpsertJobPost_(payload, actor) {
       if (rows[i].job_id === id) {
         data.eligibility_rule_version = Number(rows[i].eligibility_rule_version || 1) + 1;
         updateRowByIndex_(sheet, i + 2, data);
+        invalidatePublicCache_();
         logAudit_(ss, admin.email, admin.admin_role, 'UPDATE_JOB', 'JOB', id, {});
         return Object.assign({}, rows[i], data);
       }
@@ -1795,6 +1829,7 @@ function handleCreateJobUpdate_(payload, actor) {
   if (payload.job_id) {
     queueUpdateAlertsForJob_(ss, payload.job_id, update);
   }
+  invalidatePublicCache_();
   logAudit_(ss, admin.email, admin.admin_role, 'CREATE_JOB_UPDATE', 'JOB', payload.job_id || payload.notification_id, update);
   return update;
 }

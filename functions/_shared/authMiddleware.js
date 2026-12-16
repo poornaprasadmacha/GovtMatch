@@ -10,6 +10,7 @@ import {
   jsonResponse,
 } from './security.js';
 import { callAppsScript } from './appsScriptClient.js';
+import { getEdgeCachedResponse, putEdgeCachedResponse } from './edgeCache.js';
 
 export const SESSION_COOKIE_NAME = 'gm_session';
 export const CSRF_COOKIE_NAME = 'gm_csrf';
@@ -25,20 +26,31 @@ export async function getAuthenticatedActor(request, env) {
   const session = await verifySessionToken(token, secret);
   if (!session || !session.user_id) return null;
 
-  // Validate session revocation & current role with backend when Apps Script is configured
+  // Validate session revocation & current role with backend (edge-cached 60s per sid_hash for fast navigation)
   const appsScriptUrl = String(env.APPS_SCRIPT_URL || '').trim();
   if (appsScriptUrl && session.sid_hash) {
     try {
-      const res = await callAppsScript(env, 'validateSession', { session_id_hash: session.sid_hash });
-      if (!res.data || !res.data.valid) return null;
-      const u = res.data.user;
+      const cacheKey = new URL(`/__edge_cache/session/${encodeURIComponent(session.sid_hash)}`, request.url).toString();
+      const cached = await getEdgeCachedResponse(cacheKey);
+      let resData = null;
+      if (cached) {
+        resData = await cached.json();
+      } else {
+        const res = await callAppsScript(env, 'validateSession', { session_id_hash: session.sid_hash });
+        resData = res.data;
+        if (resData && resData.valid) {
+          await putEdgeCachedResponse(cacheKey, new Response(JSON.stringify(resData)), 60);
+        }
+      }
+      if (!resData || !resData.valid) return null;
+      const u = resData.user;
       return {
         user_id: u.user_id,
         email: u.email,
         full_name: u.full_name,
-        role: res.data.admin_role || (res.data.is_premium ? 'PREMIUM' : u.role || 'USER'),
-        admin_role: res.data.admin_role || null,
-        is_premium: Boolean(res.data.is_premium || res.data.admin_role),
+        role: resData.admin_role || (resData.is_premium ? 'PREMIUM' : u.role || 'USER'),
+        admin_role: resData.admin_role || null,
+        is_premium: Boolean(resData.is_premium || resData.admin_role),
         onboarding_completed: Boolean(u.onboarding_completed),
         sid_hash: session.sid_hash,
       };

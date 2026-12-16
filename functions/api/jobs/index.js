@@ -2,8 +2,9 @@ import { jsonResponse } from '../../_shared/security.js';
 import { callAppsScript } from '../../_shared/appsScriptClient.js';
 import { getAuthenticatedActor } from '../../_shared/authMiddleware.js';
 import { evaluateCandidateForJob } from '../../_shared/eligibility.js';
+import { getEdgeCachedResponse, putEdgeCachedResponse } from '../../_shared/edgeCache.js';
 
-export async function onRequestGet({ request, env }) {
+export async function onRequestGet({ request, env, waitUntil }) {
   const url = new URL(request.url);
   const q = (url.searchParams.get('q') || '').trim().toLowerCase();
   const category = (url.searchParams.get('category') || '').trim();
@@ -23,6 +24,13 @@ export async function onRequestGet({ request, env }) {
   const page = Math.max(1, Number(url.searchParams.get('page') || 1));
   const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit') || 15)));
 
+  const actor = await getAuthenticatedActor(request, env);
+  const publicCacheKey = !actor ? new URL(`/__edge_cache${url.pathname}${url.search}`, request.url).toString() : null;
+  if (publicCacheKey) {
+    const cached = await getEdgeCachedResponse(publicCacheKey);
+    if (cached) return cached;
+  }
+
   let jobsRes;
   try {
     jobsRes = await callAppsScript(env, 'listPublicJobs', {});
@@ -33,8 +41,6 @@ export async function onRequestGet({ request, env }) {
   let jobs = jobsRes.data || [];
   const todayStr = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
 
-  // Check optional authenticated user for eligibility annotations
-  const actor = await getAuthenticatedActor(request, env);
   let profileBundle = null;
   if (actor) {
     try {
@@ -117,9 +123,14 @@ export async function onRequestGet({ request, env }) {
   const totalPages = Math.max(1, Math.ceil(total / limit));
   const paged = jobs.slice((page - 1) * limit, page * limit);
 
-  const cacheHeader = actor ? 'private, no-store' : 'public, max-age=120';
-  return jsonResponse({
+  const cacheHeader = actor ? 'private, no-store' : 'public, max-age=120, stale-while-revalidate=240';
+  const resp = jsonResponse({
     data: { items: paged, is_demo: jobsRes.is_demo },
     pagination: { page, limit, total, total_pages: totalPages },
   }, 200, { 'Cache-Control': cacheHeader });
+
+  if (publicCacheKey) {
+    await putEdgeCachedResponse(publicCacheKey, resp, 120, waitUntil);
+  }
+  return resp;
 }

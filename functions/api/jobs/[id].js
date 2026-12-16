@@ -2,11 +2,19 @@ import { jsonResponse } from '../../_shared/security.js';
 import { callAppsScript } from '../../_shared/appsScriptClient.js';
 import { getAuthenticatedActor } from '../../_shared/authMiddleware.js';
 import { evaluateCandidateForJob } from '../../_shared/eligibility.js';
+import { getEdgeCachedResponse, putEdgeCachedResponse } from '../../_shared/edgeCache.js';
 
-export async function onRequestGet({ request, env, params }) {
+export async function onRequestGet({ request, env, params, waitUntil }) {
   const jobId = params.id;
   if (!jobId) {
     return jsonResponse({ error: 'BAD_REQUEST', message: 'Job ID is required.' }, 400);
+  }
+
+  const actor = await getAuthenticatedActor(request, env);
+  const cacheKey = !actor ? new URL(`/__edge_cache/api/jobs/${encodeURIComponent(jobId)}`, request.url).toString() : null;
+  if (cacheKey) {
+    const cached = await getEdgeCachedResponse(cacheKey);
+    if (cached) return cached;
   }
 
   let jobRes;
@@ -17,7 +25,6 @@ export async function onRequestGet({ request, env, params }) {
   }
 
   const job = jobRes.data;
-  const actor = await getAuthenticatedActor(request, env);
   let eligibility = null;
 
   if (actor) {
@@ -41,11 +48,16 @@ export async function onRequestGet({ request, env, params }) {
     } catch {}
   }
 
-  return jsonResponse({
+  const resp = jsonResponse({
     data: {
       job,
       eligibility,
       is_demo: jobRes.is_demo,
     },
-  }, 200, { 'Cache-Control': actor ? 'private, no-store' : 'public, max-age=120' });
+  }, 200, { 'Cache-Control': actor ? 'private, no-store' : 'public, max-age=120, stale-while-revalidate=240' });
+
+  if (cacheKey) {
+    await putEdgeCachedResponse(cacheKey, resp, 120, waitUntil);
+  }
+  return resp;
 }
