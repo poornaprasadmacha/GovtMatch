@@ -273,6 +273,29 @@
   padding: 0 0 18px;
 }
 
+/* Homepage: Extend hero light-teal background seamlessly down to footer */
+.home-main {
+  background-color: #EAF6F5;
+  padding-bottom: 16px;
+}
+
+.home-main .section,
+.home-main .section--alt,
+.home-main .section--stats {
+  background-color: transparent;
+  border-top: none;
+  border-bottom: none;
+}
+
+.home-main .btn--ghost {
+  background-color: var(--bg-card);
+  border-color: var(--border);
+}
+
+.home-main + .site-footer {
+  margin-top: 0;
+}
+
 .section__head {
   display: flex;
   align-items: center;
