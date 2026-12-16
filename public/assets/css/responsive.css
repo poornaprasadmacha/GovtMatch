@@ -150,12 +150,23 @@
     background: linear-gradient(
       180deg,
       transparent 0%,
-      transparent 50vw,
-      #014D53 60vw,
-      #01484F 106vw,
+      transparent 33vw,
+      #014A54 44vw,
+      #024550 87.44vw,
       #0B2A38 100%
     );
-    padding: 58vw 0 18px;
+    padding: 40vw 0 18px;
+  }
+
+  .home-main + .site-footer {
+    background: linear-gradient(
+      180deg,
+      #EAF6F5 0%,
+      #EAF6F5 33vw,
+      #014A54 44vw,
+      #024550 87.44vw,
+      #0B2A38 100%
+    );
   }
 
   .has-bottom-nav .site-footer {
@@ -163,24 +174,16 @@
   }
 
   .site-footer__img {
-    aspect-ratio: 860 / 941;
+    aspect-ratio: 860 / 752;
     -webkit-mask-image: linear-gradient(
       to bottom,
-      transparent 0%,
-      rgba(0, 0, 0, 0.07) 5%,
-      rgba(0, 0, 0, 0.28) 10%,
-      rgba(0, 0, 0, 0.62) 15%,
-      #000000 20.5%,
+      #000000 0%,
       #000000 94%,
       transparent 100%
     );
     mask-image: linear-gradient(
       to bottom,
-      transparent 0%,
-      rgba(0, 0, 0, 0.07) 5%,
-      rgba(0, 0, 0, 0.28) 10%,
-      rgba(0, 0, 0, 0.62) 15%,
-      #000000 20.5%,
+      #000000 0%,
       #000000 94%,
       transparent 100%
     );

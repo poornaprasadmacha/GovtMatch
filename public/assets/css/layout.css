@@ -396,6 +396,14 @@
 
 .home-main + .site-footer {
   margin-top: 0;
+  background: linear-gradient(
+    180deg,
+    #EAF6F5 0%,
+    #EAF6F5 19.5vw,
+    #014E50 26vw,
+    #025558 31.094vw,
+    #0D293A 100%
+  );
 }
 
 .section__head {
@@ -663,19 +671,19 @@
   color: var(--text-secondary);
 }
 
-/* Seamless Illustrated Footer */
+/* Seamless Illustrated Footer (Transparent Upper Skyline, Extended Dark Teal Ground) */
 .site-footer {
   position: relative;
   background: linear-gradient(
     180deg,
     transparent 0%,
-    transparent 21vw,
-    #015855 28vw,
-    #014A4D 33.333vw,
+    transparent 19.5vw,
+    #014E50 26vw,
+    #025558 31.094vw,
     #0D293A 100%
   );
   color: #E6FFFA;
-  padding: 22.5vw 0 22px;
+  padding: 20.4vw 0 22px;
   margin-top: auto;
   overflow-x: clip;
 }
@@ -693,26 +701,16 @@
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 1920 / 640;
+  aspect-ratio: 1920 / 597;
   -webkit-mask-image: linear-gradient(
     to bottom,
-    transparent 0%,
-    rgba(0, 0, 0, 0.06) 3%,
-    rgba(0, 0, 0, 0.22) 7%,
-    rgba(0, 0, 0, 0.52) 11%,
-    rgba(0, 0, 0, 0.82) 15%,
-    #000000 19%,
+    #000000 0%,
     #000000 94%,
     transparent 100%
   );
   mask-image: linear-gradient(
     to bottom,
-    transparent 0%,
-    rgba(0, 0, 0, 0.06) 3%,
-    rgba(0, 0, 0, 0.22) 7%,
-    rgba(0, 0, 0, 0.52) 11%,
-    rgba(0, 0, 0, 0.82) 15%,
-    #000000 19%,
+    #000000 0%,
     #000000 94%,
     transparent 100%
   );

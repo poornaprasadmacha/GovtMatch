@@ -120,13 +120,13 @@ export function mountPublicShell({ activePath = window.location.pathname, user =
     footerEl.innerHTML = `
       <div class="site-footer__art" aria-hidden="true">
         <picture>
-          <source media="(max-width: 767.98px)" srcset="/assets/images/footer-mobile.webp" type="image/webp">
-          <source media="(min-width: 768px)" srcset="/assets/images/footer-desktop.webp" type="image/webp">
+          <source media="(max-width: 767.98px)" srcset="/assets/images/footer-mobile-v2.webp" type="image/webp">
+          <source media="(min-width: 768px)" srcset="/assets/images/footer-desktop-v2.webp" type="image/webp">
           <img
-            src="/assets/images/footer-desktop.webp"
+            src="/assets/images/footer-desktop-v2.webp"
             alt=""
             width="1920"
-            height="640"
+            height="597"
             loading="lazy"
             decoding="async"
             class="site-footer__img"
