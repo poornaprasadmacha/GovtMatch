@@ -1,0 +1,61 @@
+/* GovtMatch by CEERAS - Admin Portal Styles */
+
+.admin-sidebar {
+  background-color: var(--navy);
+  color: #E2E8F0;
+  border-right: 1px solid #243B53;
+}
+
+.admin-sidebar .app-sidebar__head {
+  border-bottom-color: #243B53;
+}
+
+.admin-sidebar .brand-logo__govt,
+.admin-sidebar .brand-logo__ceeras {
+  color: #FFFFFF;
+}
+
+.admin-sidebar .brand-logo__sub {
+  color: #BCCCDC;
+}
+
+.admin-sidebar .sidebar-section-title {
+  color: #9FB3C8;
+}
+
+.admin-sidebar .sidebar-link {
+  color: #D9E2EC;
+}
+
+.admin-sidebar .sidebar-link:hover {
+  background-color: #243B53;
+  color: #FFFFFF;
+}
+
+.admin-sidebar .sidebar-link[aria-current="page"] {
+  background-color: var(--primary);
+  color: #FFFFFF;
+}
+
+.rule-builder-group {
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--primary);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
+  background-color: var(--bg-page);
+  margin-bottom: var(--space-3);
+}
+
+.rule-builder-row {
+  display: grid;
+  grid-template-columns: 160px 140px 1fr auto;
+  gap: var(--space-2);
+  align-items: center;
+  margin-bottom: var(--space-2);
+}
+
+.admin-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: var(--space-3);
+}

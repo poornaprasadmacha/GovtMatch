@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <title>Welcome to GovtMatch by CEERAS</title>
+  <style>
+    @media only screen and (max-width: 600px) {
+      .email-wrap { padding: 12px 8px !important; }
+      .email-body { padding: 20px 16px !important; }
+      .email-btn { display: block !important; width: 100% !important; text-align: center !important; box-sizing: border-box !important; }
+    }
+  </style>
+</head>
+<body style="margin:0;padding:0;background-color:#F5F8FA;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#172B3A;">
+  <div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;">Complete your GovtMatch eligibility profile to see exact Central, State, and PSU matches.</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="email-wrap" style="background-color:#F5F8FA;padding:24px 12px;">
+    <tr><td align="center">
+      <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background-color:#FFFFFF;border-radius:10px;overflow:hidden;">
+        <tr>
+          <td style="padding:20px 24px;background-color:#0A2540;background-image:linear-gradient(135deg,#0A2540 0%,#016567 60%,#027F81 100%);color:#FFFFFF;">
+            <span style="font-size:19px;font-weight:700;letter-spacing:-0.3px;">Govt<span style="color:#5EEAD4;">Match</span></span>
+            <span style="font-size:11px;color:#CBD5E1;letter-spacing:1.2px;text-transform:uppercase;"> by CEERAS</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="email-body" style="padding:28px 24px;font-size:15px;line-height:1.6;color:#172B3A;">
+            <h1 style="margin:0 0 12px;font-size:20px;line-height:1.25;color:#102A43;letter-spacing:-0.2px;">Welcome to GovtMatch, {{first_name}}</h1>
+            <p style="margin:0 0 14px;">Your account on <strong>GovtMatch by CEERAS</strong> is active. Take two minutes to complete your eligibility profile so our deterministic engine can evaluate your exact age on cut-off dates, qualifications, and category relaxations.</p>
+            <table role="presentation" width="100%" cellpadding="12" cellspacing="0" style="background-color:#F5F8FA;border:1px solid #E2E8F0;border-radius:6px;margin:16px 0;">
+              <tr><td style="font-size:13px;line-height:1.55;color:#172B3A;">
+                <strong>What happens next:</strong><br>
+                1. Add your date of birth, domicile state, and reservation category.<br>
+                2. List all qualifications (10th, 12th, ITI, Diploma, Degree).<br>
+                3. Review eligible posts with rule-by-rule explanations.
+              </td></tr>
+            </table>
+            <p style="margin:20px 0 6px;">
+              <a href="{{app_url}}/onboarding.html" class="email-btn" style="display:inline-block;padding:13px 22px;background-color:#027F81;color:#FFFFFF;text-decoration:none;border-radius:6px;font-size:15px;font-weight:600;">Complete Eligibility Profile</a>
+            </p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:16px 24px;background-color:#F8FAFC;border-top:1px solid #E2E8F0;font-size:12px;line-height:1.5;color:#64748B;">
+            <p style="margin:0 0 6px;">GovtMatch by CEERAS is an independent platform not affiliated with any government authority.</p>
+            <a href="{{app_url}}/preferences.html" style="color:#027F81;text-decoration:underline;">Manage Email Preferences</a> &nbsp;|&nbsp; <a href="{{unsubscribe_url}}" style="color:#64748B;text-decoration:underline;">Unsubscribe</a>
+          </td>
+        </tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>

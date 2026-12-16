@@ -1,0 +1,175 @@
+/**
+ * GovtMatch by CEERAS - Zero-Dependency Local Development & Pages Functions Emulator
+ * Serves static files from ./public and executes ./functions Pages Functions locally.
+ */
+
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+const PUBLIC_DIR = path.join(ROOT, 'public');
+const FUNCTIONS_DIR = path.join(ROOT, 'functions');
+
+function loadEnvVars() {
+  const env = { ...process.env };
+  const devVarsPath = path.join(ROOT, '.dev.vars');
+  if (fs.existsSync(devVarsPath)) {
+    for (const line of fs.readFileSync(devVarsPath, 'utf8').split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const eq = trimmed.indexOf('=');
+      if (eq === -1) continue;
+      const k = trimmed.slice(0, eq).trim();
+      const v = trimmed.slice(eq + 1).trim();
+      if (!(k in env)) env[k] = v;
+    }
+  }
+  return env;
+}
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.json': 'application/json; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+};
+
+/**
+ * Match request pathname against ./functions routes, prioritizing literal segments over [param].
+ */
+function resolveFunctionRoute(pathname) {
+  if (pathname === '/sitemap.xml') {
+    const sm = path.join(FUNCTIONS_DIR, 'sitemap.xml.js');
+    if (fs.existsSync(sm)) return { file: sm, params: {} };
+  }
+  if (!pathname.startsWith('/api')) return null;
+
+  const segments = pathname.replace(/^\/+|\/+$/g, '').split('/');
+  function walk(dir, idx, params) {
+    if (!fs.existsSync(dir)) return null;
+    if (idx === segments.length) {
+      const idxFile = path.join(dir, 'index.js');
+      if (fs.existsSync(idxFile)) return { file: idxFile, params };
+      return null;
+    }
+    const seg = segments[idx];
+    // 1. Exact file at final segment
+    if (idx === segments.length - 1) {
+      const exactFile = path.join(dir, `${seg}.js`);
+      if (fs.existsSync(exactFile)) return { file: exactFile, params };
+    }
+    // 2. Exact directory
+    const exactDir = path.join(dir, seg);
+    if (fs.existsSync(exactDir) && fs.statSync(exactDir).isDirectory()) {
+      const found = walk(exactDir, idx + 1, params);
+      if (found) return found;
+    }
+    // 3. Dynamic [param] files/directories
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    for (const ent of entries) {
+      const m = /^\[(.+)\]$/.exec(ent.name.replace(/\.js$/, ''));
+      if (!m) continue;
+      const paramName = m[1];
+      if (ent.isFile() && ent.name.endsWith('.js') && idx === segments.length - 1) {
+        return { file: path.join(dir, ent.name), params: { ...params, [paramName]: decodeURIComponent(seg) } };
+      }
+      if (ent.isDirectory()) {
+        const found = walk(path.join(dir, ent.name), idx + 1, { ...params, [paramName]: decodeURIComponent(seg) });
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+  return walk(FUNCTIONS_DIR, 0, {});
+}
+
+export function createAppServer(customEnv = {}) {
+  const env = { ...loadEnvVars(), ...customEnv };
+
+  return http.createServer(async (req, res) => {
+    const reqUrl = new URL(req.url, `http://${req.headers.host || 'localhost:8788'}`);
+    const pathname = reqUrl.pathname;
+
+    // 1. Pages Function API / Sitemap
+    const route = resolveFunctionRoute(pathname);
+    if (route) {
+      try {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        const bodyBuf = Buffer.concat(chunks);
+        const headers = new Headers();
+        for (const [k, v] of Object.entries(req.headers)) {
+          if (v !== undefined) headers.set(k, Array.isArray(v) ? v.join(', ') : v);
+        }
+        const webReq = new Request(reqUrl.toString(), {
+          method: req.method,
+          headers,
+          body: ['GET', 'HEAD'].includes(req.method) ? undefined : bodyBuf,
+        });
+
+        const mod = await import(pathToFileURL(route.file).href);
+        const methodName = `onRequest${req.method[0].toUpperCase()}${req.method.slice(1).toLowerCase()}`;
+        const handler = mod[methodName] || mod.onRequest;
+        if (!handler) {
+          res.writeHead(405, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'METHOD_NOT_ALLOWED' }));
+          return;
+        }
+        const webRes = await handler({ request: webReq, env, params: route.params });
+        const outHeaders = {};
+        const setCookies = [];
+        webRes.headers.forEach((val, key) => {
+          if (key.toLowerCase() === 'set-cookie') setCookies.push(val);
+          else outHeaders[key] = val;
+        });
+        if (setCookies.length > 0) outHeaders['Set-Cookie'] = setCookies;
+        res.writeHead(webRes.status, outHeaders);
+        const ab = await webRes.arrayBuffer();
+        res.end(Buffer.from(ab));
+      } catch (err) {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, error: 'INTERNAL_ERROR', message: err.message }));
+      }
+      return;
+    }
+
+    // 2. Clean URL redirects / static asset serving
+    let filePath = path.join(PUBLIC_DIR, pathname === '/' ? 'index.html' : pathname);
+    if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+      if (pathname.startsWith('/jobs/')) {
+        filePath = path.join(PUBLIC_DIR, 'job.html');
+      } else if (fs.existsSync(filePath + '.html')) {
+        filePath = filePath + '.html';
+      } else if (fs.existsSync(path.join(filePath, 'index.html'))) {
+        filePath = path.join(filePath, 'index.html');
+      } else {
+        filePath = path.join(PUBLIC_DIR, '404.html');
+        res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+        fs.createReadStream(filePath).pipe(res);
+        return;
+      }
+    }
+
+    const ext = path.extname(filePath).toLowerCase();
+    res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+    fs.createReadStream(filePath).pipe(res);
+  });
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const port = Number(process.env.PORT || 8788);
+  const server = createAppServer();
+  server.listen(port, () => {
+    console.log(`GovtMatch by CEERAS dev server running at http://localhost:${port}`);
+    console.log(`DEMO_MODE=${process.env.DEMO_MODE || 'false'}`);
+  });
+}

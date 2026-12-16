@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Eligibility Profile Setup — GovtMatch by CEERAS</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/svg/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Aboreto&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/variables.css">
+  <link rel="stylesheet" href="/assets/css/reset.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+  <link rel="stylesheet" href="/assets/css/dashboard.css">
+  <link rel="stylesheet" href="/assets/css/responsive.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar"></header>
+      <main class="app-content">
+        <div style="max-width:900px;">
+          <h1 style="font-size:1.375rem;color:var(--navy);margin-bottom:6px;">Eligibility Profile Onboarding</h1>
+          <div class="progress-bar" style="margin-bottom:14px;"><div id="onboarding-progress-fill" class="progress-bar__fill" style="width:14%;"></div></div>
+          <div id="onboarding-stepper" class="stepper"></div>
+          <div id="onboarding-body" class="card">Loading profile setup...</div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script type="module">
+    import { initOnboarding } from '/assets/js/onboarding.js';
+    initOnboarding();
+  </script>
+</body>
+</html>

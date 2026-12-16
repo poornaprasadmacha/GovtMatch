@@ -1,0 +1,51 @@
+import { jsonResponse } from '../../_shared/security.js';
+import { callAppsScript } from '../../_shared/appsScriptClient.js';
+import { getAuthenticatedActor } from '../../_shared/authMiddleware.js';
+import { evaluateCandidateForJob } from '../../_shared/eligibility.js';
+
+export async function onRequestGet({ request, env, params }) {
+  const jobId = params.id;
+  if (!jobId) {
+    return jsonResponse({ error: 'BAD_REQUEST', message: 'Job ID is required.' }, 400);
+  }
+
+  let jobRes;
+  try {
+    jobRes = await callAppsScript(env, 'getJobDetails', { job_id: jobId });
+  } catch (err) {
+    return jsonResponse({ error: 'NOT_FOUND', message: err.message }, 404);
+  }
+
+  const job = jobRes.data;
+  const actor = await getAuthenticatedActor(request, env);
+  let eligibility = null;
+
+  if (actor) {
+    try {
+      const pRes = await callAppsScript(env, 'getUserFullProfile', {}, actor);
+      const bundle = pRes.data;
+      const isPremium = Boolean(actor.is_premium || bundle?.subscription?.is_active);
+      const fullEval = evaluateCandidateForJob({
+        userId: actor.user_id,
+        profile: bundle?.profile || {},
+        qualifications: bundle?.qualifications || [],
+        experience: bundle?.experience || [],
+        certifications: bundle?.certifications || [],
+        job,
+        eligibilityRules: job.eligibility_rules || [],
+        ageRelaxations: job.age_relaxations || [],
+      });
+      eligibility = isPremium
+        ? fullEval
+        : { overall_status: fullEval.overall_status, preview_only: true };
+    } catch {}
+  }
+
+  return jsonResponse({
+    data: {
+      job,
+      eligibility,
+      is_demo: jobRes.is_demo,
+    },
+  }, 200, { 'Cache-Control': actor ? 'private, no-store' : 'public, max-age=120' });
+}

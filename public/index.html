@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GovtMatch by CEERAS — Find Government Jobs You Are Actually Eligible For</title>
+  <meta name="description" content="GovtMatch by CEERAS helps Indian government job aspirants discover Central, State, and PSU jobs matched to their exact age, education, category, and experience.">
+  <link rel="canonical" href="https://govtmatch.ceeras.in/">
+  <meta property="og:title" content="GovtMatch by CEERAS — Right Jobs. Right Eligibility.">
+  <meta property="og:description" content="Deterministic eligibility matching for Indian government jobs across Central, State, PSU, Railways, and Banking.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="/assets/svg/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Aboreto&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/variables.css">
+  <link rel="stylesheet" href="/assets/css/reset.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/responsive.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <header id="site-header"></header>
+
+  <main id="main-content">
+    <section class="hero">
+      <div class="container hero__grid">
+        <div>
+          <h1 class="hero__title">Find government jobs you are actually eligible for.</h1>
+          <p class="hero__subtitle">GovtMatch helps you discover government job opportunities based on your education, age, category, experience and career preferences.</p>
+          <div class="hero__cta">
+            <a href="/login.html?intent=start" class="btn btn--primary btn--lg">Find My Eligible Jobs</a>
+            <a href="/jobs.html" class="btn btn--secondary btn--lg">Explore Government Jobs</a>
+          </div>
+          <form id="hero-search-form" class="hero__search-bar" role="search">
+            <label for="hero-search-input" class="sr-only">Search government jobs</label>
+            <input id="hero-search-input" type="search" placeholder="Search by post, organisation, degree, branch, or state...">
+            <button type="submit" class="btn btn--navy">Search Jobs</button>
+          </form>
+          <div class="chip-bar" style="margin-top:12px;" aria-label="Popular searches">
+            <a href="/jobs.html?scope=CENTRAL" class="filter-chip">Central Govt</a>
+            <a href="/jobs.html?scope=PSU" class="filter-chip">PSU</a>
+            <a href="/jobs.html?fresher=true" class="filter-chip">Freshers</a>
+            <a href="/jobs.html?no_interview=true" class="filter-chip">No Interview</a>
+            <a href="/jobs.html?status=CLOSING_SOON" class="filter-chip">Closing Soon</a>
+          </div>
+        </div>
+
+        <div class="hero-preview" aria-label="Interactive Eligibility Engine Showcase">
+          <div class="hero-preview__bar">
+            <strong style="font-size:0.875rem;color:var(--navy);">Deterministic Rule Engine</strong>
+            <span id="sim-overall-badge" class="badge badge--success">ELIGIBLE</span>
+          </div>
+          <div class="chip-bar" style="margin-bottom:12px;" role="group" aria-label="Rule Evaluation Scenarios">
+            <button type="button" class="filter-chip is-active sim-tab" data-sim="btech">B.Tech CSE (24 yrs)</button>
+            <button type="button" class="filter-chip sim-tab" data-sim="diploma">Diploma (27 yrs)</button>
+            <button type="button" class="filter-chip sim-tab" data-sim="cgpa">CGPA Only</button>
+          </div>
+          <div id="sim-rows">
+            <div class="hero-preview__row">
+              <div>
+                <strong style="font-size:0.875rem;color:var(--navy);">Age on Cut-off Date</strong>
+                <div style="font-size:0.75rem;color:var(--text-secondary);">24y 3m 11d within permitted 21–30y range</div>
+              </div>
+              <span class="badge badge--success">Passed</span>
+            </div>
+            <div class="hero-preview__row">
+              <div>
+                <strong style="font-size:0.875rem;color:var(--navy);">Educational Pathway &amp; Branch</strong>
+                <div style="font-size:0.75rem;color:var(--text-secondary);">B.Tech CSE matched rule pathway (60%+ verified)</div>
+              </div>
+              <span class="badge badge--success">Passed</span>
+            </div>
+            <div class="hero-preview__row">
+              <div>
+                <strong style="font-size:0.875rem;color:var(--navy);">Experience Requirement</strong>
+                <div style="font-size:0.75rem;color:var(--text-secondary);">Fresher eligible (overlapping intervals merged)</div>
+              </div>
+              <span class="badge badge--teal">Fresher OK</span>
+            </div>
+            <div class="hero-preview__row">
+              <div>
+                <strong style="font-size:0.875rem;color:var(--navy);">Domicile &amp; Category Rules</strong>
+                <div style="font-size:0.75rem;color:var(--text-secondary);">Central vs State reservation evaluated separately</div>
+              </div>
+              <span class="badge badge--success">Passed</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section__head">
+          <div>
+            <h2 class="section__title">Live Recruitment Coverage</h2>
+            <p class="section__desc">All counts reflect verified active records in our database.</p>
+          </div>
+        </div>
+        <div id="home-stats-grid" class="grid-4">
+          <div class="skeleton-card"><div class="skeleton"></div></div>
+          <div class="skeleton-card"><div class="skeleton"></div></div>
+          <div class="skeleton-card"><div class="skeleton"></div></div>
+          <div class="skeleton-card"><div class="skeleton"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--alt">
+      <div class="container">
+        <div class="section__head">
+          <div>
+            <h2 class="section__title">Latest Recruitment Notifications</h2>
+            <p class="section__desc">Recently published posts with official notification links and structured criteria.</p>
+          </div>
+          <a href="/jobs.html" class="btn btn--secondary btn--sm">View All Government Jobs</a>
+        </div>
+        <div id="home-latest-jobs" class="grid-2">
+          <div class="skeleton-card"><div class="skeleton"></div><div class="skeleton"></div></div>
+          <div class="skeleton-card"><div class="skeleton"></div><div class="skeleton"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section__head">
+          <div>
+            <h2 class="section__title">Browse by Category &amp; Qualification</h2>
+            <p class="section__desc">Jump straight into filtered recruitment opportunities.</p>
+          </div>
+        </div>
+        <div class="grid-4">
+          <a href="/jobs.html?scope=CENTRAL" class="sector-row">
+            <div class="sector-row__left">
+              <span class="sector-row__icon"><svg class="icon" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-building"></use></svg></span>
+              <div><div class="sector-row__title">Central Government</div><div class="sector-row__desc">Ministries, SSC, UPSC, NIC</div></div>
+            </div>
+            <svg class="icon icon--sm" style="color:var(--text-secondary);" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-chevron-right"></use></svg>
+          </a>
+          <a href="/jobs.html?scope=STATE" class="sector-row">
+            <div class="sector-row__left">
+              <span class="sector-row__icon"><svg class="icon" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-shield"></use></svg></span>
+              <div><div class="sector-row__title">State Government</div><div class="sector-row__desc">State PSCs &amp; state departments</div></div>
+            </div>
+            <svg class="icon icon--sm" style="color:var(--text-secondary);" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-chevron-right"></use></svg>
+          </a>
+          <a href="/jobs.html?scope=PSU" class="sector-row">
+            <div class="sector-row__left">
+              <span class="sector-row__icon"><svg class="icon" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-briefcase"></use></svg></span>
+              <div><div class="sector-row__title">PSU Recruitment</div><div class="sector-row__desc">Maharatna &amp; Navratna PSUs</div></div>
+            </div>
+            <svg class="icon icon--sm" style="color:var(--text-secondary);" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-chevron-right"></use></svg>
+          </a>
+          <a href="/jobs.html?fresher=true" class="sector-row">
+            <div class="sector-row__left">
+              <span class="sector-row__icon"><svg class="icon" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-check-circle"></use></svg></span>
+              <div><div class="sector-row__title">Jobs for Freshers</div><div class="sector-row__desc">Zero prior experience required</div></div>
+            </div>
+            <svg class="icon icon--sm" style="color:var(--text-secondary);" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-chevron-right"></use></svg>
+          </a>
+          <a href="/jobs.html?qualification=10th" class="sector-row">
+            <div class="sector-row__left">
+              <span class="sector-row__icon"><svg class="icon" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-file"></use></svg></span>
+              <div><div class="sector-row__title">10th / 12th / ITI</div><div class="sector-row__desc">Matriculation &amp; trade posts</div></div>
+            </div>
+            <svg class="icon icon--sm" style="color:var(--text-secondary);" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-chevron-right"></use></svg>
+          </a>
+          <a href="/jobs.html?qualification=Diploma" class="sector-row">
+            <div class="sector-row__left">
+              <span class="sector-row__icon"><svg class="icon" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-sliders"></use></svg></span>
+              <div><div class="sector-row__title">Polytechnic Diploma</div><div class="sector-row__desc">Junior Engineer &amp; technician</div></div>
+            </div>
+            <svg class="icon icon--sm" style="color:var(--text-secondary);" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-chevron-right"></use></svg>
+          </a>
+          <a href="/jobs.html?qualification=B.Tech" class="sector-row">
+            <div class="sector-row__left">
+              <span class="sector-row__icon"><svg class="icon" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-briefcase"></use></svg></span>
+              <div><div class="sector-row__title">Engineering &amp; Tech</div><div class="sector-row__desc">B.E., B.Tech, M.Sc., MCA</div></div>
+            </div>
+            <svg class="icon icon--sm" style="color:var(--text-secondary);" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-chevron-right"></use></svg>
+          </a>
+          <a href="/jobs.html?no_interview=true" class="sector-row">
+            <div class="sector-row__left">
+              <span class="sector-row__icon"><svg class="icon" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-clock"></use></svg></span>
+              <div><div class="sector-row__title">No Interview Posts</div><div class="sector-row__desc">CBT or written exam only</div></div>
+            </div>
+            <svg class="icon icon--sm" style="color:var(--text-secondary);" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-chevron-right"></use></svg>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--alt">
+      <div class="container">
+        <div class="section__head">
+          <div>
+            <h2 class="section__title">Application Deadlines Approaching</h2>
+            <p class="section__desc">Notifications closing within the next seven days.</p>
+          </div>
+          <a href="/jobs.html?sort=closing_soon" class="btn btn--secondary btn--sm">Sort by Closing Soon</a>
+        </div>
+        <div id="home-closing-jobs" class="grid-2"></div>
+      </div>
+    </section>
+
+    <section id="how-it-works" class="section">
+      <div class="container">
+        <div class="section__head">
+          <div>
+            <h2 class="section__title">How GovtMatch Works</h2>
+            <p class="section__desc">Built to eliminate ambiguity and missed deadlines.</p>
+          </div>
+        </div>
+        <div class="grid-3">
+          <div class="card">
+            <span class="badge badge--teal" style="margin-bottom:8px;">Step 1</span>
+            <h3 class="card__title">Create Your Eligibility Profile</h3>
+            <p class="card__subtitle" style="margin-top:6px;">Enter your date of birth, domicile, central/state category, multiple qualifications, experience, and exam scores such as GATE or NET.</p>
+          </div>
+          <div class="card">
+            <span class="badge badge--teal" style="margin-bottom:8px;">Step 2</span>
+            <h3 class="card__title">Rule-by-Rule Matching</h3>
+            <p class="card__subtitle" style="margin-top:6px;">Our deterministic engine evaluates official cut-off dates, branch aliases, marks, and relaxations—never guessing when rules require manual verification.</p>
+          </div>
+          <div class="card">
+            <span class="badge badge--teal" style="margin-bottom:8px;">Step 3</span>
+            <h3 class="card__title">Track &amp; Never Miss Deadlines</h3>
+            <p class="card__subtitle" style="margin-top:6px;">Receive daily or weekly eligible job digests, 7/3/1-day deadline reminders, admit card updates, and track applications privately.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--alt">
+      <div class="container">
+        <div class="card card--highlight" style="display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;">
+          <div>
+            <span class="badge badge--navy" style="margin-bottom:8px;">GovtMatch Premium</span>
+            <h2 style="font-size:1.375rem;color:var(--navy);">Complete Eligibility Intelligence for INR 49 / Year</h2>
+            <p style="color:var(--text-secondary);margin-top:4px;max-width:640px;">One-time annual payment with manual renewal. Includes full eligibility explanations, automated email alerts, deadline reminders, unlimited saved jobs, application tracker, and .ics calendar.</p>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <a href="/pricing.html" class="btn btn--primary btn--lg">View INR 49/Year Plan</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <h2 class="section__title" style="margin-bottom:16px;">Frequently Asked Questions</h2>
+        <details class="faq-item">
+          <summary>Is GovtMatch affiliated with any government department?</summary>
+          <p>No. GovtMatch by CEERAS is an independent recruitment information and eligibility assistance platform operated by CEERAS. Always verify final details in official notifications.</p>
+        </details>
+        <details class="faq-item">
+          <summary>What does the INR 49 annual membership cover?</summary>
+          <p>INR 49/year covers GovtMatch platform features: personalised eligibility explanations, email digests, deadline reminders, and recruitment updates. It is not a government exam application fee.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Can I add both a Diploma and a B.Tech degree?</summary>
+          <p>Yes. GovtMatch stores multiple educational qualifications separately and evaluates alternative pathways accurately without assuming higher degrees automatically replace lower ones.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Does GovtMatch convert my CGPA to percentage automatically?</summary>
+          <p>No. Because Indian universities use different conversion formulas, GovtMatch never invents a universal percentage from CGPA. It marks such cases as "Needs verification" unless you enter your official percentage.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer id="site-footer"></footer>
+  <script type="module">
+    import { initHomepage } from '/assets/js/app.js';
+    initHomepage();
+  </script>
+</body>
+</html>

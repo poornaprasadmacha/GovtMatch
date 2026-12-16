@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <title>GovtMatch Premium Activated</title>
+  <style>
+    @media only screen and (max-width: 600px) {
+      .email-wrap { padding: 12px 8px !important; }
+      .email-body { padding: 20px 16px !important; }
+      .email-btn { display: block !important; width: 100% !important; text-align: center !important; box-sizing: border-box !important; }
+      .receipt-cell { display: block !important; width: 100% !important; text-align: left !important; padding: 4px 12px !important; }
+    }
+  </style>
+</head>
+<body style="margin:0;padding:0;background-color:#F5F8FA;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#172B3A;">
+  <div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;">Payment of INR 49 verified. Your GovtMatch Premium annual membership is now active.</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="email-wrap" style="background-color:#F5F8FA;padding:24px 12px;">
+    <tr><td align="center">
+      <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background-color:#FFFFFF;border-radius:10px;overflow:hidden;">
+        <tr>
+          <td style="padding:20px 24px;background-color:#0A2540;background-image:linear-gradient(135deg,#0A2540 0%,#016567 60%,#027F81 100%);color:#FFFFFF;">
+            <span style="font-size:19px;font-weight:700;letter-spacing:-0.3px;">Govt<span style="color:#5EEAD4;">Match</span></span>
+            <span style="font-size:11px;color:#CBD5E1;letter-spacing:1.2px;text-transform:uppercase;"> by CEERAS</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="email-body" style="padding:26px 24px;font-size:15px;line-height:1.6;">
+            <span style="display:inline-block;padding:3px 9px;background-color:#ECFDF5;border:1px solid #BBF7D0;color:#15803D;font-size:12px;font-weight:600;border-radius:4px;margin-bottom:10px;">Payment Verified</span>
+            <h1 style="margin:0 0 8px;font-size:20px;line-height:1.25;color:#102A43;">GovtMatch Premium Activated</h1>
+            <p style="margin:0 0 16px;color:#475569;">Hello {{first_name}}, your payment of <strong>INR 49</strong> has been verified and your annual membership is active.</p>
+            <table role="presentation" width="100%" cellpadding="10" cellspacing="0" style="border:1px solid #E2E8F0;border-radius:6px;border-collapse:collapse;margin:14px 0;font-size:14px;background-color:#F8FAFC;">
+              <tr>
+                <td class="receipt-cell" style="border-bottom:1px solid #E2E8F0;color:#64748B;">Razorpay Payment ID</td>
+                <td class="receipt-cell" style="border-bottom:1px solid #E2E8F0;font-weight:600;color:#102A43;text-align:right;">{{razorpay_payment_id}}</td>
+              </tr>
+              <tr>
+                <td class="receipt-cell" style="border-bottom:1px solid #E2E8F0;color:#64748B;">Plan &amp; Billing</td>
+                <td class="receipt-cell" style="border-bottom:1px solid #E2E8F0;font-weight:600;color:#102A43;text-align:right;">INR 49 / 1 Year (Manual Renewal)</td>
+              </tr>
+              <tr>
+                <td class="receipt-cell" style="color:#64748B;">Valid Until</td>
+                <td class="receipt-cell" style="font-weight:600;color:#15803D;text-align:right;">{{expiry_date}}</td>
+              </tr>
+            </table>
+            <p style="margin:20px 0 4px;">
+              <a href="{{app_url}}/membership.html" class="email-btn" style="display:inline-block;padding:13px 22px;background-color:#027F81;color:#FFFFFF;text-decoration:none;border-radius:6px;font-size:15px;font-weight:600;">View Membership &amp; Receipt</a>
+            </p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:16px 24px;background-color:#F8FAFC;border-top:1px solid #E2E8F0;font-size:12px;line-height:1.5;color:#64748B;">
+            <p style="margin:0;">INR 49 is charged for GovtMatch software services, not for any government recruitment application.</p>
+          </td>
+        </tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>

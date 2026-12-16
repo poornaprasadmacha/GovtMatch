@@ -1,0 +1,18 @@
+import { jsonResponse, clearCookie } from '../../_shared/security.js';
+import { getAuthenticatedActor, SESSION_COOKIE_NAME, CSRF_COOKIE_NAME } from '../../_shared/authMiddleware.js';
+import { callAppsScript } from '../../_shared/appsScriptClient.js';
+
+export async function onRequestPost({ request, env }) {
+  const actor = await getAuthenticatedActor(request, env);
+  if (actor && actor.sid_hash && env.DEMO_MODE !== 'true') {
+    try {
+      await callAppsScript(env, 'revokeSession', { session_id_hash: actor.sid_hash }, actor);
+    } catch {}
+  }
+
+  const isSecure = (env.APP_URL || '').startsWith('https://');
+  const resp = jsonResponse({ data: { logged_out: true }, message: 'Signed out successfully.' });
+  resp.headers.append('Set-Cookie', clearCookie(SESSION_COOKIE_NAME, isSecure));
+  resp.headers.append('Set-Cookie', `${CSRF_COOKIE_NAME}=; Path=/; SameSite=Lax; Max-Age=0`);
+  return resp;
+}

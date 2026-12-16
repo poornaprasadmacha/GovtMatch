@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Job Notification &amp; Eligibility Details — GovtMatch by CEERAS</title>
+  <meta name="description" content="Detailed government recruitment notification, age limits, educational eligibility, pay scale, and official application links.">
+  <link rel="icon" type="image/svg+xml" href="/assets/svg/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Aboreto&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/variables.css">
+  <link rel="stylesheet" href="/assets/css/reset.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/responsive.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <header id="site-header"></header>
+
+  <main id="main-content" class="container" style="padding-top:24px;padding-bottom:32px;">
+    <div id="job-detail-root">
+      <div class="skeleton-card"><div class="skeleton"></div><div class="skeleton"></div></div>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+  <script type="module">
+    import { initJobDetails } from '/assets/js/jobs.js';
+    initJobDetails();
+  </script>
+</body>
+</html>

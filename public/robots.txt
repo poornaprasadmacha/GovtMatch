@@ -1,0 +1,28 @@
+User-agent: *
+Allow: /
+Allow: /jobs
+Allow: /pricing
+Allow: /about
+Allow: /contact
+Allow: /privacy
+Allow: /terms
+Allow: /refund
+Allow: /disclaimer
+Allow: /help
+
+Disallow: /admin/
+Disallow: /api/
+Disallow: /dashboard
+Disallow: /eligible-jobs
+Disallow: /onboarding
+Disallow: /profile
+Disallow: /saved-jobs
+Disallow: /applications
+Disallow: /calendar
+Disallow: /preferences
+Disallow: /membership
+Disallow: /payments
+Disallow: /payment-success
+Disallow: /payment-failed
+
+Sitemap: https://govtmatch.ceeras.in/sitemap.xml

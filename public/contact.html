@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contact Us — GovtMatch by CEERAS</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/svg/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Aboreto&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/variables.css">
+  <link rel="stylesheet" href="/assets/css/reset.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/responsive.css">
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="container prose-page card">
+    <h1>Contact CEERAS</h1>
+    <p>For support, membership payment queries, data deletion requests, or reporting incorrect notification information:</p>
+    <ul>
+      <li><strong>Support Email:</strong> support@ceeras.in</li>
+      <li><strong>Website:</strong> https://govtmatch.ceeras.in</li>
+      <li><strong>Operating Hours:</strong> Monday to Saturday, 10:00 AM to 6:00 PM IST</li>
+    </ul>
+    <h2>Report Notification Discrepancy</h2>
+    <form id="contact-report-form" style="margin-top:14px;">
+      <div class="form-group"><label class="form-label" for="cr-type">Subject</label><select id="cr-type" class="form-control"><option value="GENERAL_SUPPORT">General Support</option><option value="DATA_DELETION">Data Deletion Request</option><option value="PAYMENT_QUERY">Payment / Membership Query</option><option value="INCORRECT_INFO">Incorrect Job Information</option></select></div>
+      <div class="form-group"><label class="form-label" for="cr-desc">Message</label><textarea id="cr-desc" class="form-control" required placeholder="Include your registered email or Job ID if applicable."></textarea></div>
+      <button type="submit" class="btn btn--primary">Send Message</button>
+    </form>
+  </main>
+  <footer id="site-footer"></footer>
+  <script type="module">
+    import { mountPublicShell } from '/assets/js/components.js';
+    import { apiRequest } from '/assets/js/api.js';
+    import { showToast } from '/assets/js/utils.js';
+    mountPublicShell();
+    document.getElementById('contact-report-form').onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        await apiRequest('/api/reports', {
+          method: 'POST',
+          body: JSON.stringify({
+            report_type: document.getElementById('cr-type').value,
+            description: document.getElementById('cr-desc').value,
+          }),
+        });
+        showToast('Message submitted. Our team will respond via email.', 'success');
+        e.target.reset();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    };
+  </script>
+</body>
+</html>

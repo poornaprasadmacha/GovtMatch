@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Government Jobs Directory — GovtMatch by CEERAS</title>
+  <meta name="description" content="Search and filter Central Government, State Government, PSU, Railways, and Banking recruitment notifications across India.">
+  <link rel="icon" type="image/svg+xml" href="/assets/svg/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Aboreto&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/variables.css">
+  <link rel="stylesheet" href="/assets/css/reset.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/responsive.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <header id="site-header"></header>
+
+  <main id="main-content" class="container" style="padding-top:24px;padding-bottom:32px;">
+    <div class="section__head" style="margin-bottom:12px;">
+      <div>
+        <h1 style="font-size:1.5rem;color:var(--navy);letter-spacing:-0.02em;">Government Jobs Directory</h1>
+        <p id="jobs-count" class="section__desc">Loading recruitment notifications...</p>
+      </div>
+      <button type="button" id="toggle-filters-btn" class="btn btn--secondary btn--sm desktop-hidden-btn">Filters</button>
+    </div>
+
+    <div id="quick-chips-bar" class="chip-bar" style="margin-bottom:10px;" role="group" aria-label="Quick Job Filters">
+      <button type="button" class="filter-chip is-active" data-quick="all">All Posts</button>
+      <button type="button" class="filter-chip" data-quick="closing_soon">Closing Soon</button>
+      <button type="button" class="filter-chip" data-quick="fresher">Fresher Eligible</button>
+      <button type="button" class="filter-chip" data-quick="no_interview">No Interview</button>
+      <button type="button" class="filter-chip" data-quick="cbt_only">CBT Only</button>
+      <button type="button" class="filter-chip" data-quick="gate_required">GATE-Based</button>
+      <button type="button" class="filter-chip" data-quick="central">Central Govt</button>
+      <button type="button" class="filter-chip" data-quick="psu">PSU</button>
+    </div>
+
+    <div id="active-filters-bar" class="chip-bar" style="margin-bottom:14px;" hidden></div>
+
+    <div class="jobs-layout">
+      <aside id="filter-panel" class="filter-panel">
+        <form id="jobs-filter-form">
+          <div class="form-group">
+            <label class="form-label" for="f-q">Keyword Search</label>
+            <input id="f-q" name="q" type="search" class="form-control" placeholder="Title, org, advt no., branch">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="filter-category">Recruitment Category</label>
+            <select id="filter-category" name="category" class="form-control"><option value="">All Categories</option></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-scope">Central / State / PSU</label>
+            <select id="f-scope" name="scope" class="form-control">
+              <option value="">All Scopes</option>
+              <option value="CENTRAL">Central Government</option>
+              <option value="STATE">State Government</option>
+              <option value="PSU">PSU</option>
+              <option value="AUTONOMOUS">Autonomous</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="filter-qualification">Qualification</label>
+            <select id="filter-qualification" name="qualification" class="form-control"><option value="">All Qualifications</option></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="filter-specialisation">Specialisation</label>
+            <select id="filter-specialisation" name="specialisation" class="form-control"><option value="">All Branches</option></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-emp">Employment Type</label>
+            <select id="f-emp" name="employment_type" class="form-control">
+              <option value="">All Types</option>
+              <option>Permanent</option>
+              <option>Contractual</option>
+              <option>Apprenticeship</option>
+              <option>Trainee</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-status">Application Status</label>
+            <select id="f-status" name="status" class="form-control">
+              <option value="">All Statuses</option>
+              <option value="OPEN">Applications Open</option>
+              <option value="CLOSING_SOON">Closing Soon (7 days)</option>
+              <option value="OPENING_SOON">Opening Soon</option>
+              <option value="CLOSED">Closed</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-sort">Sort By</label>
+            <select id="f-sort" name="sort" class="form-control">
+              <option value="latest">Latest Published</option>
+              <option value="closing_soon">Closing Soon</option>
+              <option value="highest_salary">Highest Basic Pay</option>
+              <option value="org">Organisation Name</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="checkbox-label"><input type="checkbox" name="fresher" value="true"> Fresher Eligible Only</label>
+            <label class="checkbox-label"><input type="checkbox" name="cbt_only" value="true"> CBT Only</label>
+            <label class="checkbox-label"><input type="checkbox" name="no_interview" value="true"> No Interview</label>
+            <label class="checkbox-label"><input type="checkbox" name="gate_required" value="true"> GATE-based Selection</label>
+          </div>
+          <button type="button" id="reset-filters-btn" class="btn btn--secondary btn--sm btn--block">Reset Filters</button>
+        </form>
+      </aside>
+
+      <section>
+        <div id="jobs-list" style="display:flex;flex-direction:column;gap:12px;"></div>
+        <div id="jobs-pagination" class="pagination"></div>
+      </section>
+
+      <aside id="job-preview-pane" class="job-preview-pane" aria-label="Selected Job Quick Preview">
+        <p style="color:var(--text-secondary);font-size:0.875rem;">Select a job post to inspect eligibility, important dates, and official links.</p>
+      </aside>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+  <script type="module">
+    import { initJobsListing } from '/assets/js/jobs.js';
+    initJobsListing();
+  </script>
+</body>
+</html>

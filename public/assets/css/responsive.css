@@ -1,0 +1,195 @@
+/* GovtMatch by CEERAS - Mobile-First Responsive Breakpoints */
+
+@media (max-width: 1180px) {
+  .jobs-layout {
+    grid-template-columns: 256px minmax(0, 1fr);
+  }
+
+  .job-preview-pane {
+    display: none;
+  }
+}
+
+@media (max-width: 1024px) {
+  .hero__grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+
+  .stats-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stats-strip__cell {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .jobs-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .filter-panel {
+    position: static;
+  }
+
+  .desktop-hidden-btn {
+    display: inline-flex;
+  }
+
+  .site-footer__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .site-nav,
+  .site-header__actions {
+    display: none;
+  }
+
+  .mobile-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .btn {
+    min-height: 44px;
+  }
+
+  .form-control {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .hero {
+    padding: var(--space-6) 0;
+  }
+
+  .chip-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+  }
+
+  .hero .chip-bar {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
+  .chip-bar .filter-chip {
+    flex-shrink: 0;
+  }
+
+  .app-sidebar {
+    position: fixed;
+    left: -280px;
+    top: 0;
+    height: 100vh;
+    z-index: 120;
+    transition: left 0.2s ease;
+  }
+
+  .app-sidebar.is-mobile-open {
+    left: 0;
+  }
+
+  .app-content {
+    padding: var(--space-4) var(--space-3);
+    padding-bottom: calc(var(--bottomnav-height) + var(--space-6) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .app-topbar {
+    padding: 0 var(--space-3);
+  }
+
+  .mobile-bottom-nav {
+    display: block;
+  }
+
+  .grid-2,
+  .grid-3,
+  .grid-4,
+  .stats-strip,
+  .site-footer__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .stats-strip__cell {
+    border-right: none;
+  }
+
+  .rule-builder-row {
+    grid-template-columns: 1fr;
+  }
+
+  .hero__search-bar {
+    flex-direction: column;
+  }
+
+  .calendar-grid {
+    display: none;
+  }
+
+  .job-card__top {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .job-card__top > div:last-child {
+    align-items: flex-start !important;
+  }
+}
+
+@media (max-width: 600px) {
+  .calendar-agenda-table thead {
+    display: none;
+  }
+
+  .calendar-agenda-table,
+  .calendar-agenda-table tbody,
+  .calendar-agenda-table tr,
+  .calendar-agenda-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .calendar-agenda-table tr {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .calendar-agenda-table td {
+    padding: 3px 0;
+    border-bottom: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .container {
+    padding: 0 var(--space-3);
+  }
+
+  .card {
+    padding: var(--space-4);
+  }
+
+  .btn--lg {
+    width: 100%;
+  }
+}

@@ -1,0 +1,27 @@
+# GovtMatch by CEERAS - Local Environment Variables (.dev.vars)
+# Copy this file to .dev.vars for local development. Never commit .dev.vars.
+
+APP_URL=http://localhost:8788
+GOOGLE_CLIENT_ID=your-google-oauth-client-id.apps.googleusercontent.com
+
+# Google Apps Script Web App Deployment URL & Shared HMAC Secret
+APPS_SCRIPT_URL=https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec
+APPS_SCRIPT_SHARED_SECRET=replace-with-strong-random-64-char-hex-secret
+
+# Session & Unsubscribe Signing Secret (HMAC-SHA256)
+SESSION_SIGNING_SECRET=replace-with-strong-random-64-char-hex-secret
+
+# Razorpay Configuration (Use rzp_test_... keys for testing)
+RAZORPAY_KEY_ID=rzp_test_replace_me
+RAZORPAY_KEY_SECRET=replace-with-razorpay-key-secret
+RAZORPAY_WEBHOOK_SECRET=replace-with-razorpay-webhook-secret
+PAYMENT_MODE=test
+
+# Support & Email Configuration
+SUPPORT_EMAIL=support@ceeras.in
+EMAIL_PROVIDER=mailapp
+EMAIL_PROVIDER_API_KEY=
+SENDER_EMAIL=noreply@govtmatch.ceeras.in
+
+# Explicit Local Demo Mode (MUST be false or omitted in production)
+DEMO_MODE=false

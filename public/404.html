@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Page Not Found — GovtMatch by CEERAS</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/svg/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Aboreto&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/variables.css">
+  <link rel="stylesheet" href="/assets/css/reset.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/responsive.css">
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="container" style="padding:48px 16px;max-width:560px;">
+    <div class="empty-state">
+      <h1 class="empty-state__title">Page Not Found (404)</h1>
+      <p class="empty-state__desc">The requested page or recruitment link could not be found.</p>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+        <a href="/" class="btn btn--primary btn--sm">Go to Homepage</a>
+        <a href="/jobs.html" class="btn btn--secondary btn--sm">Browse Government Jobs</a>
+      </div>
+    </div>
+  </main>
+  <footer id="site-footer"></footer>
+  <script type="module">
+    import { mountPublicShell } from '/assets/js/components.js';
+    mountPublicShell();
+  </script>
+</body>
+</html>
