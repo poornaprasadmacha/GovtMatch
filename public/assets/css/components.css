@@ -22,11 +22,60 @@
 }
 
 .brand-logo__shield {
+  position: relative;
   height: 42px;
   width: auto;
   aspect-ratio: 176 / 198;
   flex-shrink: 0;
+  display: inline-block;
+  overflow: hidden;
+}
+
+.brand-logo__shield-img {
   display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.brand-logo__shield::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  -webkit-mask-image: url("/assets/images/shield.webp");
+  -webkit-mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-image: url("/assets/images/shield.webp");
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0) 40%,
+    rgba(226, 232, 240, 0.22) 45%,
+    rgba(255, 255, 255, 0.56) 50%,
+    rgba(226, 232, 240, 0.22) 55%,
+    rgba(255, 255, 255, 0) 60%
+  );
+  background-size: 300% 300%;
+  background-position: 100% 100%;
+  background-repeat: no-repeat;
+  animation: gmShieldShine 5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes gmShieldShine {
+  0% {
+    background-position: 100% 100%;
+    opacity: 1;
+  }
+  20% {
+    background-position: 0% 0%;
+    opacity: 1;
+  }
+  21%,
+  100% {
+    background-position: 100% 100%;
+    opacity: 0;
+  }
 }
 
 .brand-logo--auth {

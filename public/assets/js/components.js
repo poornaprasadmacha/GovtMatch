@@ -11,7 +11,9 @@ export function iconSvg(id, cls = 'icon') {
 export function renderLogo({ href = '/', dark = false } = {}) {
   return `
     <a class="brand-logo" href="${esc(href)}" aria-label="GovtMatch Home">
-      <img src="/assets/images/shield.webp" alt="" width="37" height="42" class="brand-logo__shield" decoding="async">
+      <span class="brand-logo__shield" aria-hidden="true">
+        <img src="/assets/images/shield.webp" alt="" width="37" height="42" class="brand-logo__shield-img" decoding="async">
+      </span>
       <span class="brand-logo__text">
         <span class="brand-logo__name">
           <span class="brand-logo__govt">Govt</span><span class="brand-logo__match">Match</span>

@@ -24,6 +24,10 @@ html {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  .brand-logo__shield::after {
+    display: none !important;
+    animation: none !important;
+  }
 }
 
 body {
