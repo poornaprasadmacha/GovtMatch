@@ -1,0 +1,111 @@
+/**
+ * GovtMatch by CEERAS - CSP-Compliant External Module Bootstrapper
+ * Replaces all inline <script type="module"> blocks so strict script-src 'self' is preserved.
+ */
+
+import { mountPublicShell } from './components.js';
+import { getConfig, apiRequest } from './api.js';
+import { getSessionState, initGoogleSignIn } from './auth.js';
+import { showToast } from './utils.js';
+
+const bootTag = document.querySelector('script[src="/assets/js/boot.js"]');
+const page = bootTag?.dataset.page || '';
+
+async function boot() {
+  if (page === 'home') {
+    const { initHomepage } = await import('./app.js');
+    await initHomepage();
+  } else if (page === 'jobs') {
+    const { initJobsListing } = await import('./jobs.js');
+    await initJobsListing();
+  } else if (page === 'job') {
+    const { initJobDetails } = await import('./jobs.js');
+    await initJobDetails();
+  } else if (page === 'login') {
+    mountPublicShell({ activePath: '/login.html' });
+    const [, session] = await Promise.all([getConfig().catch(() => ({})), getSessionState()]);
+    mountPublicShell({ activePath: '/login.html', user: session.user });
+    if (session.authenticated) {
+      window.location.href = '/dashboard.html';
+    } else {
+      initGoogleSignIn({ buttonContainerId: 'google-signin-btn', statusContainerId: 'signin-status' });
+    }
+  } else if (page === 'admin-login') {
+    mountPublicShell();
+    const [, session] = await Promise.all([getConfig().catch(() => ({})), getSessionState()]);
+    mountPublicShell({ user: session.user });
+    if (session.authenticated && session.user?.admin_role) {
+      window.location.href = '/admin/index.html';
+    } else {
+      initGoogleSignIn({ buttonContainerId: 'admin-google-btn', statusContainerId: 'admin-signin-status', adminLogin: true });
+    }
+  } else if (page === 'onboarding') {
+    const { initOnboarding } = await import('./onboarding.js');
+    await initOnboarding();
+  } else if (page === 'dashboard') {
+    const { initDashboard } = await import('./dashboard.js');
+    await initDashboard();
+  } else if (page === 'eligible-jobs') {
+    const { initEligibleJobsPage } = await import('./dashboard.js');
+    await initEligibleJobsPage();
+  } else if (page === 'profile') {
+    const { initProfilePage } = await import('./profile.js');
+    await initProfilePage();
+  } else if (page === 'saved-jobs') {
+    const { initSavedJobsPage } = await import('./profile.js');
+    await initSavedJobsPage();
+  } else if (page === 'applications') {
+    const { initApplicationsPage } = await import('./profile.js');
+    await initApplicationsPage();
+  } else if (page === 'preferences') {
+    const { initPreferencesPage } = await import('./profile.js');
+    await initPreferencesPage();
+  } else if (page === 'calendar') {
+    const { initCalendarPage } = await import('./calendar.js');
+    await initCalendarPage();
+  } else if (page === 'updates') {
+    const { initUpdatesPage } = await import('./notifications.js');
+    await initUpdatesPage();
+  } else if (page === 'pricing') {
+    const { initPricingPage } = await import('./payments.js');
+    await initPricingPage();
+  } else if (page === 'membership') {
+    const { initMembershipPage } = await import('./payments.js');
+    await initMembershipPage();
+  } else if (page === 'payment-success') {
+    mountPublicShell();
+    const pid = new URLSearchParams(window.location.search).get('payment_id');
+    const el = document.getElementById('pay-id-line');
+    if (pid && el) el.textContent = `Razorpay Payment Reference: ${pid}`;
+  } else if (page === 'payment-failed') {
+    mountPublicShell();
+    const reason = new URLSearchParams(window.location.search).get('reason');
+    const el = document.getElementById('fail-reason');
+    if (reason && el) el.textContent = reason;
+  } else if (page === 'contact') {
+    mountPublicShell({ activePath: '/contact.html' });
+    document.getElementById('contact-report-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await apiRequest('/api/reports', {
+          method: 'POST',
+          body: JSON.stringify({
+            report_type: document.getElementById('cr-type').value,
+            description: document.getElementById('cr-desc').value,
+          }),
+        });
+        showToast('Message submitted. Our team will respond via email.', 'success');
+        e.target.reset();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+  } else if (page === 'admin') {
+    const { initAdminPage } = await import('./admin.js');
+    await initAdminPage(bootTag.dataset.adminKey, bootTag.dataset.adminTitle);
+  } else {
+    mountPublicShell();
+  }
+}
+
+boot();

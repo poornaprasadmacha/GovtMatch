@@ -74,10 +74,15 @@ test('strict design & CSP compliance: zero shadows, zero emojis, zero inline scr
         assert.equal(/feDropShadow/i.test(content), false, `Found feDropShadow in ${full}`);
         assert.equal(emojiRegex.test(content), false, `Found emoji character in ${full}`);
         if (dir.startsWith(path.join(root, 'public')) && /\.html$/i.test(ent.name)) {
-          // Every <script> tag in public HTML must load an external src (required by strict CSP)
+          // Every <script> tag in public HTML must load an external src that exists on disk (required by strict CSP)
           const scriptTags = content.match(/<script\b[^>]*>/gi) || [];
           for (const tag of scriptTags) {
             assert.equal(/\bsrc\s*=/i.test(tag), true, `Found inline <script> in ${full}: ${tag}`);
+            const srcMatch = /\bsrc\s*=\s*"([^"]+)"/i.exec(tag);
+            if (srcMatch && srcMatch[1].startsWith('/')) {
+              const targetPath = path.join(root, 'public', srcMatch[1].slice(1));
+              assert.equal(fs.existsSync(targetPath), true, `Missing referenced script ${srcMatch[1]} in ${full}`);
+            }
           }
         }
       }
