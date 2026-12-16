@@ -2,7 +2,7 @@
  * GovtMatch - Reusable UI Shell, SVG Logo, Compact Job Cards & Mobile Navigation
  */
 
-import { esc, safeJson, formatDate, daysUntil } from './utils.js';
+import { esc, safeJson, formatDate, daysUntil } from './utils.js?v=20261216c';
 
 export function iconSvg(id, cls = 'icon') {
   return `<svg class="${esc(cls)}" aria-hidden="true"><use href="/assets/svg/icons.svg#${esc(id)}"></use></svg>`;

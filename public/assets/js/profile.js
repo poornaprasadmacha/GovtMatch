@@ -2,11 +2,11 @@
  * GovtMatch - Settings-Style Profile, Saved Jobs, Applications & Preferences
  */
 
-import { apiRequest, getConfig } from './api.js';
-import { requireUserSession, logoutUser } from './auth.js';
-import { mountUserShell, renderJobCard, renderEmptyState, iconSvg } from './components.js';
-import { canOfferInstall, isStandaloneMode, triggerPwaInstall } from './pwa.js';
-import { esc, safeJson, formatDate, showToast, confirmAction } from './utils.js';
+import { apiRequest, getConfig } from './api.js?v=20261216c';
+import { requireUserSession, logoutUser } from './auth.js?v=20261216c';
+import { mountUserShell, renderJobCard, renderEmptyState, iconSvg } from './components.js?v=20261216c';
+import { canOfferInstall, isStandaloneMode, triggerPwaInstall } from './pwa.js?v=20261216c';
+import { esc, safeJson, formatDate, showToast, confirmAction } from './utils.js?v=20261216c';
 
 export async function initProfilePage() {
   const session = await requireUserSession();

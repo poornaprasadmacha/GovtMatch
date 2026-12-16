@@ -2,7 +2,7 @@
  * GovtMatch - PWA Installation Prompt, Offline Status Bar & Clickable Job Card Router
  */
 
-import { esc, showToast } from './utils.js';
+import { esc, showToast } from './utils.js?v=20261216c';
 
 const DISMISS_KEY = 'gm_pwa_dismissed_v1';
 let deferredInstallPrompt = null;
@@ -124,7 +124,10 @@ function syncOfflineBanner() {
 
 export function initPwa() {
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/service-worker.js').catch(() => {});
+    navigator.serviceWorker
+      .register('/service-worker.js', { updateViaCache: 'none' })
+      .then((reg) => reg.update().catch(() => {}))
+      .catch(() => {});
   }
 
   window.addEventListener('beforeinstallprompt', (e) => {

@@ -83,7 +83,8 @@ test('strict design, branding & CSP compliance: zero shadows, zero emojis, zero 
             assert.equal(/\bsrc\s*=/i.test(tag), true, `Found inline <script> in ${full}: ${tag}`);
             const srcMatch = /\bsrc\s*=\s*"([^"]+)"/i.exec(tag);
             if (srcMatch && srcMatch[1].startsWith('/')) {
-              const targetPath = path.join(root, 'public', srcMatch[1].slice(1));
+              const cleanSrc = srcMatch[1].split('?')[0].split('#')[0];
+              const targetPath = path.join(root, 'public', cleanSrc.slice(1));
               assert.equal(fs.existsSync(targetPath), true, `Missing referenced script ${srcMatch[1]} in ${full}`);
             }
           }

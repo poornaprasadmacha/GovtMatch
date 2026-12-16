@@ -2,10 +2,10 @@
  * GovtMatch - Pricing, Razorpay Checkout & Membership Status
  */
 
-import { apiRequest, getConfig } from './api.js';
-import { getSessionState, requireUserSession, logoutUser, getCachedUserHint } from './auth.js';
-import { mountPublicShell, mountUserShell } from './components.js';
-import { esc, formatDate, showToast } from './utils.js';
+import { apiRequest, getConfig } from './api.js?v=20261216c';
+import { getSessionState, requireUserSession, logoutUser, getCachedUserHint } from './auth.js?v=20261216c';
+import { mountPublicShell, mountUserShell } from './components.js?v=20261216c';
+import { esc, formatDate, showToast } from './utils.js?v=20261216c';
 
 function loadRazorpaySdk() {
   return new Promise((resolve, reject) => {

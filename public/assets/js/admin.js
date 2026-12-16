@@ -2,10 +2,10 @@
  * GovtMatch - Complete Administration Portal Controller
  */
 
-import { apiRequest, getConfig } from './api.js';
-import { requireAdminSession, logoutUser } from './auth.js';
-import { mountAdminShell, renderEligibilityBadge } from './components.js';
-import { esc, formatDate, showToast, confirmAction } from './utils.js';
+import { apiRequest, getConfig } from './api.js?v=20261216c';
+import { requireAdminSession, logoutUser } from './auth.js?v=20261216c';
+import { mountAdminShell, renderEligibilityBadge } from './components.js?v=20261216c';
+import { esc, formatDate, showToast, confirmAction } from './utils.js?v=20261216c';
 
 export async function initAdminPage(pageKey, pageTitle) {
   const session = await requireAdminSession();

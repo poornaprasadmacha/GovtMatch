@@ -1,11 +1,11 @@
 /**
- * GovtMatch Safe Service Worker (Cache v12)
+ * GovtMatch Safe Service Worker (Cache v13)
  * Caches public app shell, CSS, public JS, icons, and public job feeds.
  * Strictly NEVER caches auth, private profiles, payments, eligibility evaluations, or admin APIs.
  */
 
-const SHELL_CACHE = 'gm-shell-v12';
-const PUBLIC_API_CACHE = 'gm-public-api-v12';
+const SHELL_CACHE = 'gm-shell-v13';
+const PUBLIC_API_CACHE = 'gm-public-api-v13';
 
 const PRECACHE_URLS = [
   '/',
@@ -101,18 +101,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets & public HTML pages: Network-first with fast shell fallback
-  if (url.pathname.startsWith('/assets/') || url.pathname === '/manifest.webmanifest') {
+  // Static assets & public HTML pages: Network-first so Cloudflare deploys apply immediately, with offline cache fallback
+  if (url.pathname.startsWith('/assets/') || url.pathname === '/manifest.webmanifest' || url.pathname === '/favicon.ico') {
     event.respondWith(
-      caches.match(req).then((cached) => {
-        const netFetch = fetch(req).then((res) => {
+      fetch(req)
+        .then((res) => {
           if (res.ok) {
             caches.open(SHELL_CACHE).then((c) => c.put(req, res.clone())).catch(() => {});
           }
           return res;
-        });
-        return cached || netFetch;
-      })
+        })
+        .catch(() => caches.match(req, { ignoreSearch: true }))
     );
     return;
   }

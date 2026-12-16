@@ -3,25 +3,25 @@
  * Replaces all inline <script type="module"> blocks so strict script-src 'self' is preserved.
  */
 
-import { mountPublicShell } from './components.js';
-import { getConfig, apiRequest } from './api.js';
-import { getSessionState, initClerkSignIn, getCachedUserHint } from './auth.js';
-import { initPwa } from './pwa.js';
-import { showToast } from './utils.js';
+import { mountPublicShell } from './components.js?v=20261216c';
+import { getConfig, apiRequest } from './api.js?v=20261216c';
+import { getSessionState, initClerkSignIn, getCachedUserHint } from './auth.js?v=20261216c';
+import { initPwa } from './pwa.js?v=20261216c';
+import { showToast } from './utils.js?v=20261216c';
 
-const bootTag = document.querySelector('script[src="/assets/js/boot.js"]');
+const bootTag = document.querySelector('script[src^="/assets/js/boot.js"]');
 const page = bootTag?.dataset.page || '';
 
 async function boot() {
   initPwa();
   if (page === 'home') {
-    const { initHomepage } = await import('./app.js');
+    const { initHomepage } = await import('./app.js?v=20261216c');
     await initHomepage();
   } else if (page === 'jobs') {
-    const { initJobsListing } = await import('./jobs.js');
+    const { initJobsListing } = await import('./jobs.js?v=20261216c');
     await initJobsListing();
   } else if (page === 'job') {
-    const { initJobDetails } = await import('./jobs.js');
+    const { initJobDetails } = await import('./jobs.js?v=20261216c');
     await initJobDetails();
   } else if (page === 'login') {
     mountPublicShell({ activePath: '/login', user: getCachedUserHint() });
@@ -42,37 +42,37 @@ async function boot() {
       initClerkSignIn({ buttonContainerId: 'admin-clerk-signin', statusContainerId: 'admin-signin-status', adminLogin: true });
     }
   } else if (page === 'onboarding') {
-    const { initOnboarding } = await import('./onboarding.js');
+    const { initOnboarding } = await import('./onboarding.js?v=20261216c');
     await initOnboarding();
   } else if (page === 'dashboard') {
-    const { initDashboard } = await import('./dashboard.js');
+    const { initDashboard } = await import('./dashboard.js?v=20261216c');
     await initDashboard();
   } else if (page === 'eligible-jobs') {
-    const { initEligibleJobsPage } = await import('./dashboard.js');
+    const { initEligibleJobsPage } = await import('./dashboard.js?v=20261216c');
     await initEligibleJobsPage();
   } else if (page === 'profile') {
-    const { initProfilePage } = await import('./profile.js');
+    const { initProfilePage } = await import('./profile.js?v=20261216c');
     await initProfilePage();
   } else if (page === 'saved-jobs') {
-    const { initSavedJobsPage } = await import('./profile.js');
+    const { initSavedJobsPage } = await import('./profile.js?v=20261216c');
     await initSavedJobsPage();
   } else if (page === 'applications') {
-    const { initApplicationsPage } = await import('./profile.js');
+    const { initApplicationsPage } = await import('./profile.js?v=20261216c');
     await initApplicationsPage();
   } else if (page === 'preferences') {
-    const { initPreferencesPage } = await import('./profile.js');
+    const { initPreferencesPage } = await import('./profile.js?v=20261216c');
     await initPreferencesPage();
   } else if (page === 'calendar') {
-    const { initCalendarPage } = await import('./calendar.js');
+    const { initCalendarPage } = await import('./calendar.js?v=20261216c');
     await initCalendarPage();
   } else if (page === 'updates') {
-    const { initUpdatesPage } = await import('./notifications.js');
+    const { initUpdatesPage } = await import('./notifications.js?v=20261216c');
     await initUpdatesPage();
   } else if (page === 'pricing') {
-    const { initPricingPage } = await import('./payments.js');
+    const { initPricingPage } = await import('./payments.js?v=20261216c');
     await initPricingPage();
   } else if (page === 'membership') {
-    const { initMembershipPage } = await import('./payments.js');
+    const { initMembershipPage } = await import('./payments.js?v=20261216c');
     await initMembershipPage();
   } else if (page === 'payment-success') {
     mountPublicShell({ user: getCachedUserHint() });
@@ -103,7 +103,7 @@ async function boot() {
       }
     });
   } else if (page === 'admin') {
-    const { initAdminPage } = await import('./admin.js');
+    const { initAdminPage } = await import('./admin.js?v=20261216c');
     await initAdminPage(bootTag.dataset.adminKey, bootTag.dataset.adminTitle);
   } else {
     mountPublicShell({ user: getCachedUserHint() });
