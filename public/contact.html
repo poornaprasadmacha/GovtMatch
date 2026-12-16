@@ -32,27 +32,6 @@
     </form>
   </main>
   <footer id="site-footer"></footer>
-  <script type="module">
-    import { mountPublicShell } from '/assets/js/components.js';
-    import { apiRequest } from '/assets/js/api.js';
-    import { showToast } from '/assets/js/utils.js';
-    mountPublicShell();
-    document.getElementById('contact-report-form').onsubmit = async (e) => {
-      e.preventDefault();
-      try {
-        await apiRequest('/api/reports', {
-          method: 'POST',
-          body: JSON.stringify({
-            report_type: document.getElementById('cr-type').value,
-            description: document.getElementById('cr-desc').value,
-          }),
-        });
-        showToast('Message submitted. Our team will respond via email.', 'success');
-        e.target.reset();
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
-    };
-  </script>
+  <script type="module" src="/assets/js/boot.js" data-page="contact"></script>
 </body>
 </html>

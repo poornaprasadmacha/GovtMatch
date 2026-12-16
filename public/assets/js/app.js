@@ -8,8 +8,14 @@ import { mountPublicShell, renderJobCard, renderEmptyState } from './components.
 import { esc } from './utils.js';
 
 export async function initHomepage() {
-  const [config, session] = await Promise.all([getConfig(), getSessionState()]);
-  mountPublicShell({ activePath: '/', user: session.user, demoMode: config.demo_mode });
+  mountPublicShell({ activePath: '/' });
+  const [config, session] = await Promise.all([
+    getConfig().catch(() => ({ stats: null })),
+    getSessionState(),
+  ]);
+  if (session.user) {
+    mountPublicShell({ activePath: '/', user: session.user });
+  }
 
   const searchForm = document.getElementById('hero-search-form');
   if (searchForm) {

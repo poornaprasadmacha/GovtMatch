@@ -30,11 +30,6 @@
     </div>
   </main>
   <footer id="site-footer"></footer>
-  <script type="module">
-    import { mountPublicShell } from '/assets/js/components.js';
-    mountPublicShell();
-    const pid = new URLSearchParams(window.location.search).get('payment_id');
-    if (pid) document.getElementById('pay-id-line').textContent = `Razorpay Payment Reference: ${pid}`;
-  </script>
+  <script type="module" src="/assets/js/boot.js" data-page="payment-success"></script>
 </body>
 </html>

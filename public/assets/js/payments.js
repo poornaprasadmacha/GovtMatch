@@ -78,8 +78,14 @@ export async function startRazorpayCheckout(planId = 'PLAN_ANNUAL_49') {
 }
 
 export async function initPricingPage() {
-  const [config, session] = await Promise.all([getConfig(), getSessionState()]);
-  mountPublicShell({ activePath: '/pricing.html', user: session.user, demoMode: config.demo_mode });
+  mountPublicShell({ activePath: '/pricing.html' });
+  const [, session] = await Promise.all([
+    getConfig().catch(() => ({})),
+    getSessionState(),
+  ]);
+  if (session.user) {
+    mountPublicShell({ activePath: '/pricing.html', user: session.user });
+  }
 
   const buyBtn = document.getElementById('buy-premium-btn');
   buyBtn?.addEventListener('click', () => startRazorpayCheckout('PLAN_ANNUAL_49'));

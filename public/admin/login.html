@@ -27,21 +27,6 @@
     </div>
   </main>
   <footer id="site-footer"></footer>
-  <script type="module">
-    import { getConfig } from '/assets/js/api.js';
-    import { getSessionState, initGoogleSignIn } from '/assets/js/auth.js';
-    import { mountPublicShell } from '/assets/js/components.js';
-    const [, session] = await Promise.all([getConfig(), getSessionState()]);
-    mountPublicShell({ user: session.user });
-    if (session.authenticated && session.user?.admin_role) {
-      window.location.href = '/admin/index.html';
-    } else {
-      initGoogleSignIn({
-        buttonContainerId: 'admin-google-btn',
-        statusContainerId: 'admin-signin-status',
-        adminLogin: true,
-      });
-    }
-  </script>
+  <script type="module" src="/assets/js/boot.js" data-page="admin-login"></script>
 </body>
 </html>

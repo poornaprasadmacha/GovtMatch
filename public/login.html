@@ -30,20 +30,6 @@
     </div>
   </main>
   <footer id="site-footer"></footer>
-  <script type="module">
-    import { getConfig } from '/assets/js/api.js';
-    import { getSessionState, initGoogleSignIn } from '/assets/js/auth.js';
-    import { mountPublicShell } from '/assets/js/components.js';
-    const [config, session] = await Promise.all([getConfig(), getSessionState()]);
-    mountPublicShell({ activePath: '/login.html', user: session.user });
-    if (session.authenticated) {
-      window.location.href = '/dashboard.html';
-    } else {
-      initGoogleSignIn({
-        buttonContainerId: 'google-signin-btn',
-        statusContainerId: 'signin-status',
-      });
-    }
-  </script>
+  <script type="module" src="/assets/js/boot.js" data-page="login"></script>
 </body>
 </html>

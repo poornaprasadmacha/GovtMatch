@@ -8,7 +8,11 @@ import { mountPublicShell, mountUserShell, renderEmptyState } from './components
 import { esc, formatDate } from './utils.js';
 
 export async function initUpdatesPage() {
-  const [config, session] = await Promise.all([getConfig(), getSessionState()]);
+  mountPublicShell({ activePath: '/updates.html' });
+  const [config, session] = await Promise.all([
+    getConfig().catch(() => ({})),
+    getSessionState(),
+  ]);
   if (session.authenticated) {
     mountUserShell({ activePage: 'updates', user: session.user, demoMode: config.demo_mode });
   } else {

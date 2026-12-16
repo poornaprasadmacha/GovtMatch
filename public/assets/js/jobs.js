@@ -15,8 +15,14 @@ import {
 import { esc, safeJson, formatDate, debounce, showToast } from './utils.js';
 
 export async function initJobsListing() {
-  const [config, session] = await Promise.all([getConfig(), getSessionState()]);
-  mountPublicShell({ activePath: '/jobs.html', user: session.user, demoMode: config.demo_mode });
+  mountPublicShell({ activePath: '/jobs.html' });
+  const [config, session] = await Promise.all([
+    getConfig().catch(() => ({ masters: {} })),
+    getSessionState(),
+  ]);
+  if (session.user) {
+    mountPublicShell({ activePath: '/jobs.html', user: session.user });
+  }
 
   const masters = config.masters || {};
   const catSel = document.getElementById('filter-category');
@@ -297,8 +303,14 @@ export async function initJobsListing() {
 }
 
 export async function initJobDetails() {
-  const [config, session] = await Promise.all([getConfig(), getSessionState()]);
-  mountPublicShell({ activePath: '/jobs.html', user: session.user, demoMode: config.demo_mode });
+  mountPublicShell({ activePath: '/jobs.html' });
+  const [, session] = await Promise.all([
+    getConfig().catch(() => ({})),
+    getSessionState(),
+  ]);
+  if (session.user) {
+    mountPublicShell({ activePath: '/jobs.html', user: session.user });
+  }
 
   const container = document.getElementById('job-detail-root');
   const url = new URL(window.location.href);

@@ -29,11 +29,6 @@
     </div>
   </main>
   <footer id="site-footer"></footer>
-  <script type="module">
-    import { mountPublicShell } from '/assets/js/components.js';
-    mountPublicShell();
-    const reason = new URLSearchParams(window.location.search).get('reason');
-    if (reason) document.getElementById('fail-reason').textContent = reason;
-  </script>
+  <script type="module" src="/assets/js/boot.js" data-page="payment-failed"></script>
 </body>
 </html>
