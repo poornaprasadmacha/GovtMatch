@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Free Career Tools — GovtMatch</title>
+  <meta name="description" content="Free government job tools: Eligibility Checker, Cut-Off Date Age Calculator, Exam Marks Calculator, and Experience Calculator.">
+  <meta name="theme-color" content="#027F81">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="GovtMatch">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/assets/svg/apple-touch-icon.png">
+  <link rel="icon" type="image/svg+xml" href="/assets/svg/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Aboreto&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/app.min.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <header id="site-header"></header>
+
+  <main id="main-content" class="container" style="padding:18px 14px 36px;max-width:960px;">
+    <h1 style="font-size:1.375rem;color:var(--navy);margin-bottom:4px;">Free Career Tools</h1>
+    <p style="font-size:0.875rem;color:var(--text-secondary);margin-bottom:16px;">Calculate exact age, percentage marks, and non-overlapping experience with zero login required.</p>
+
+    <div class="grid-2" style="gap:14px;">
+      <section id="age" class="card">
+        <h2 class="card__title" style="margin-bottom:10px;">Age Calculator</h2>
+        <form id="tool-age-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="ta-dob">Date of Birth</label>
+              <input id="ta-dob" type="date" class="form-control" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="ta-cutoff">Official Cut-off Date</label>
+              <input id="ta-cutoff" type="date" class="form-control" required>
+            </div>
+          </div>
+          <button type="submit" class="btn btn--primary btn--sm">Calculate Age</button>
+        </form>
+        <div id="ta-out" style="margin-top:10px;"></div>
+      </section>
+
+      <section id="marks" class="card">
+        <h2 class="card__title" style="margin-bottom:10px;">Exam Marks Calculator</h2>
+        <form id="tool-marks-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="tm-obt">Marks Obtained</label>
+              <input id="tm-obt" type="number" step="0.01" min="0" class="form-control" required placeholder="425">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="tm-max">Maximum Marks</label>
+              <input id="tm-max" type="number" step="0.01" min="1" class="form-control" required placeholder="600">
+            </div>
+          </div>
+          <button type="submit" class="btn btn--primary btn--sm">Calculate Percentage</button>
+        </form>
+        <div id="tm-out" style="margin-top:10px;"></div>
+      </section>
+
+      <section id="experience" class="card">
+        <h2 class="card__title" style="margin-bottom:10px;">Experience Calculator</h2>
+        <form id="tool-exp-form">
+          <div id="tool-exp-rows">
+            <div class="form-row tool-exp-row" style="margin-bottom:6px;">
+              <div class="form-group"><label class="form-label">Start Date</label><input type="date" class="form-control te-start" required></div>
+              <div class="form-group"><label class="form-label">End Date</label><input type="date" class="form-control te-end" required></div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="tool-add-exp" class="btn btn--secondary btn--sm">+ Add Period</button>
+            <button type="submit" class="btn btn--primary btn--sm">Calculate Total</button>
+          </div>
+        </form>
+        <div id="te-out" style="margin-top:10px;"></div>
+      </section>
+
+      <section id="eligibility" class="card">
+        <h2 class="card__title" style="margin-bottom:10px;">Quick Eligibility Checker</h2>
+        <form id="tool-elig-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="tel-qual">Qualification</label>
+              <select id="tel-qual" class="form-control">
+                <option value="">Any Qualification</option>
+                <option value="10th">10th Pass</option>
+                <option value="12th">12th Pass</option>
+                <option value="ITI">ITI</option>
+                <option value="Diploma">Diploma</option>
+                <option value="B.Tech">Engineering (B.E./B.Tech)</option>
+                <option value="Bachelor">Any Degree</option>
+                <option value="Master">Postgraduate</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="tel-age">Your Age (Years)</label>
+              <input id="tel-age" type="number" min="14" max="65" class="form-control" placeholder="e.g. 24">
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="submit" class="btn btn--primary btn--sm">Find Matching Jobs</button>
+            <a href="/login?intent=start" class="btn btn--secondary btn--sm">Full Profile Check</a>
+          </div>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+  <script type="module" src="/assets/js/boot.js" data-page="tools"></script>
+</body>
+</html>

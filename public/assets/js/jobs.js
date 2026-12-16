@@ -38,7 +38,10 @@ export async function initJobsListing() {
   const fillSelect = (id, list) => {
     const sel = document.getElementById(id);
     if (sel && Array.isArray(list)) {
-      list.forEach((v) => sel.insertAdjacentHTML('beforeend', `<option value="${esc(v)}">${esc(v)}</option>`));
+      list.forEach((v) => {
+        const label = typeof v === 'string' ? v : (v.name || v.label || v.code || '');
+        if (label) sel.insertAdjacentHTML('beforeend', `<option value="${esc(label)}">${esc(label)}</option>`);
+      });
     }
   };
   fillSelect('filter-category', masters.recruitment_categories);
@@ -114,7 +117,7 @@ export async function initJobsListing() {
   });
 
   function updateFilterCount(params) {
-    const filterKeys = ['q', 'category', 'scope', 'state', 'qualification', 'specialisation', 'age', 'employment_type', 'status', 'min_salary', 'eligible_only', 'fresher', 'cbt_only', 'no_interview', 'gate_required'];
+    const filterKeys = ['q', 'category', 'scope', 'state', 'qualification', 'specialisation', 'age', 'employment_type', 'status', 'min_salary', 'eligible_only', 'fresher', 'cbt_only', 'no_interview', 'gate_required', 'without_gate'];
     const count = filterKeys.filter((k) => Boolean(params.get(k))).length;
     if (filterBtnLabel) filterBtnLabel.textContent = count > 0 ? `Filters (${count})` : 'Filters';
   }
@@ -126,7 +129,7 @@ export async function initJobsListing() {
       qualification: 'Qual', specialisation: 'Branch', age: 'Age',
       employment_type: 'Role', status: 'Status', min_salary: 'Pay',
       eligible_only: 'Eligible', fresher: 'Freshers', cbt_only: 'CBT',
-      no_interview: 'No Interview', gate_required: 'GATE',
+      no_interview: 'No Interview', gate_required: 'GATE', without_gate: 'Without GATE',
     };
     const pills = [];
     for (const [k, label] of Object.entries(labels)) {
@@ -201,7 +204,7 @@ export async function initJobsListing() {
     quickChips.forEach((chip) => {
       const q = chip.dataset.quick;
       let active = false;
-      if (q === 'all') active = !params.get('eligible_only') && !params.get('scope') && !params.get('fresher') && !params.get('cbt_only');
+      if (q === 'all') active = !params.get('eligible_only') && !params.get('scope') && !params.get('fresher') && !params.get('cbt_only') && !params.get('no_interview') && !params.get('without_gate');
       else if (q === 'eligible') active = params.get('eligible_only') === 'true';
       else if (q === 'central') active = params.get('scope') === 'CENTRAL';
       else if (q === 'state') active = params.get('scope') === 'STATE';
@@ -265,9 +268,9 @@ export async function initJobsListing() {
 
       if (items.length === 0) {
         listEl.innerHTML = renderEmptyState({
-          title: 'No matching jobs found',
-          description: 'Try clearing one or more filters.',
-          actionHtml: '<button type="button" id="clear-filters-btn" class="btn btn--secondary btn--sm">Reset</button>',
+          title: 'No jobs available yet.',
+          description: 'New recruitment notifications will appear here.',
+          actionHtml: '<button type="button" id="clear-filters-btn" class="btn btn--secondary btn--sm">Reset filters</button>',
         });
         renderQuickPreview(null);
         document.getElementById('clear-filters-btn')?.addEventListener('click', () => {
@@ -326,18 +329,16 @@ export async function initJobsListing() {
         const res = await apiRequest(`/api/jobs?${qs}`);
         renderJobsPayload(res);
       }
-    } catch (err) {
-      if (err.code === 'BACKEND_UNCONFIGURED') {
-        if (countEl) countEl.textContent = '0 jobs';
-        listEl.innerHTML = renderEmptyState({
-          title: 'No live jobs connected',
-          description: 'Connect Neon Postgres in environment variables to display live notifications.',
-        });
-        renderQuickPreview(null);
-        pagEl.innerHTML = '';
-      } else {
-        listEl.innerHTML = `<div class="alert alert--error">${esc(err.message)}</div>`;
-      }
+    } catch (_err) {
+      if (countEl) countEl.textContent = '';
+      listEl.innerHTML = renderEmptyState({
+        title: 'Unable to load jobs.',
+        description: 'Please try again.',
+        actionHtml: '<button type="button" id="retry-jobs-btn" class="btn btn--primary btn--sm">Retry</button>',
+      });
+      document.getElementById('retry-jobs-btn')?.addEventListener('click', () => loadJobs(currentPage));
+      renderQuickPreview(null);
+      pagEl.innerHTML = '';
     }
   }
 

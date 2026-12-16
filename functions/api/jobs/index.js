@@ -10,6 +10,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
   const category = (url.searchParams.get('category') || '').trim();
   const scope = (url.searchParams.get('scope') || '').trim();
   const org = (url.searchParams.get('org') || '').trim();
+  const stateFilter = (url.searchParams.get('state') || '').trim().toLowerCase();
   const qualification = (url.searchParams.get('qualification') || '').trim().toLowerCase();
   const specialisation = (url.searchParams.get('specialisation') || '').trim().toLowerCase();
   const employmentType = (url.searchParams.get('employment_type') || '').trim();
@@ -17,6 +18,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
   const cbtOnly = url.searchParams.get('cbt_only') === 'true';
   const noInterview = url.searchParams.get('no_interview') === 'true';
   const gateRequired = url.searchParams.get('gate_required') === 'true';
+  const withoutGate = url.searchParams.get('without_gate') === 'true';
   const fresherOnly = url.searchParams.get('fresher') === 'true';
   const eligibilityFilter = (url.searchParams.get('eligibility') || '').trim().toUpperCase();
   const appStatus = (url.searchParams.get('status') || '').trim().toUpperCase();
@@ -93,14 +95,17 @@ export async function onRequestGet({ request, env, waitUntil }) {
     if (category && j.recruitment_category !== category) return false;
     if (scope && j.recruitment_scope !== scope) return false;
     if (org && j.organisation_id !== org && j.organisation_name !== org) return false;
+    if (stateFilter && !String(j.locations_json || '').toLowerCase().includes(stateFilter) && !String(j.locations_json || '').toLowerCase().includes('all india')) return false;
     if (qualification && !String(j.qualification_summary || '').toLowerCase().includes(qualification)) return false;
     if (specialisation && !String(j.qualification_summary || '').toLowerCase().includes(specialisation)) return false;
     if (employmentType && j.employment_type !== employmentType) return false;
     const selStr = String(j.selection_process_json || '').toLowerCase();
+    const isGateJob = selStr.includes('gate') || String(j.qualification_summary || '').toLowerCase().includes('gate');
     if (selectionProcess && !selStr.includes(selectionProcess)) return false;
     if (cbtOnly && !selStr.includes('cbt')) return false;
     if (noInterview && !selStr.includes('no interview')) return false;
-    if (gateRequired && !selStr.includes('gate') && !String(j.qualification_summary || '').toLowerCase().includes('gate')) return false;
+    if (gateRequired && !isGateJob) return false;
+    if (withoutGate && isGateJob) return false;
     if (fresherOnly && !String(j.experience_summary || '').toLowerCase().includes('fresher')) return false;
     if (appStatus && j.computed_application_status !== appStatus) return false;
     if (eligibilityFilter && j.eligibility_status !== eligibilityFilter) return false;

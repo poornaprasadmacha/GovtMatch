@@ -43,6 +43,8 @@
       <button type="button" class="filter-chip" data-quick="psu">PSU</button>
       <button type="button" class="filter-chip" data-quick="fresher">Freshers</button>
       <button type="button" class="filter-chip" data-quick="cbt_only">CBT Only</button>
+      <button type="button" class="filter-chip" data-quick="no_interview">Without Interview</button>
+      <button type="button" class="filter-chip" data-quick="without_gate">Without GATE</button>
     </div>
 
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
@@ -126,6 +128,7 @@
             <label class="checkbox-label"><input type="checkbox" name="cbt_only" value="true"> CBT only</label>
             <label class="checkbox-label"><input type="checkbox" name="no_interview" value="true"> No interview</label>
             <label class="checkbox-label"><input type="checkbox" name="gate_required" value="true"> GATE required</label>
+            <label class="checkbox-label"><input type="checkbox" name="without_gate" value="true"> Without GATE</label>
           </div>
           <button type="button" id="reset-filters-btn" class="btn btn--secondary btn--sm btn--block">Reset</button>
         </form>
