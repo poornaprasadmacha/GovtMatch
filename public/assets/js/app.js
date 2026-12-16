@@ -21,6 +21,7 @@ export async function initHomepage() {
 
   const latestEl = document.getElementById('home-latest-jobs');
   const closingEl = document.getElementById('home-closing-jobs');
+  const closingSection = document.getElementById('home-closing-section');
   const renderHomeJobs = (payload) => {
     if (!latestEl) return;
     const items = payload?.data?.items || [];
@@ -34,9 +35,13 @@ export async function initHomepage() {
     }
     if (closingEl) {
       const closingItems = items.filter((j) => j.computed_application_status === 'CLOSING_SOON').slice(0, 4);
-      closingEl.innerHTML = closingItems.length > 0
-        ? closingItems.map((j) => renderJobCard(j, { showSave: false })).join('')
-        : '<div class="card card--compact"><p style="color:var(--text-secondary);">No published jobs are closing within the next seven days.</p></div>';
+      if (closingItems.length > 0) {
+        if (closingSection) closingSection.hidden = false;
+        closingEl.innerHTML = closingItems.map((j) => renderJobCard(j, { showSave: false })).join('');
+      } else {
+        if (closingSection) closingSection.hidden = true;
+        closingEl.innerHTML = '';
+      }
     }
   };
 
@@ -72,9 +77,10 @@ export async function initHomepage() {
     const err = jobsSettled.reason;
     if (err?.code === 'BACKEND_UNCONFIGURED') {
       latestEl.innerHTML = renderEmptyState({
-        title: 'Ready for Live Recruitment Data',
-        description: 'Configure your Google Sheets Apps Script backend in environment secrets to publish and display live government job notifications.',
+        title: 'No recruitment notifications published yet',
+        description: 'Published Central, State, and PSU notifications will appear here once added.',
       });
+      if (closingSection) closingSection.hidden = true;
       if (closingEl) closingEl.innerHTML = '';
     } else if (!latestEl.querySelector('.job-card')) {
       latestEl.innerHTML = `<div class="alert alert--warning">${esc(err?.message || 'Unable to load jobs.')}</div>`;
