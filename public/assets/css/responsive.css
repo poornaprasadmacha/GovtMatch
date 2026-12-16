@@ -22,6 +22,7 @@
 
   .hero__illustration {
     max-width: 240px;
+    margin-bottom: 0;
   }
 
   .stats-strip {

@@ -50,6 +50,7 @@
   background: linear-gradient(180deg, #FFFFFF 0%, #EAF6F5 100%);
   border-bottom: none;
   padding: 16px 0 0;
+  overflow: hidden;
 }
 
 .hero__grid {
@@ -78,6 +79,7 @@
   height: auto;
   background: transparent;
   border: none;
+  margin-bottom: -6px;
 }
 
 .hero__grid > * {
