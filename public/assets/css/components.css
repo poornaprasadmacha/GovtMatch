@@ -503,11 +503,10 @@ textarea.form-control {
 
 /* Empty & Error States */
 .empty-state {
-  grid-column: 1 / -1;
   background-color: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-5) var(--space-4);
+  border: none;
+  border-radius: var(--radius-md);
+  padding: var(--space-8) var(--space-5);
   text-align: center;
 }
 
@@ -906,21 +905,23 @@ textarea.form-control {
   padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
-/* Subtle In-Layout PWA Install Banner & Offline Bar (Never overlaps stats or bottom nav) */
+/* Subtle PWA Install Banner & Offline Bar */
 .pwa-install-banner {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--bottomnav-height) + 10px + env(safe-area-inset-bottom, 0px));
+  max-width: 440px;
+  margin: 0 auto;
+  z-index: 70;
   background: var(--gradient-soft);
-  border-bottom: 1px solid #B7DFDF;
-  padding: 8px 14px;
+  border: 1px solid #B7DFDF;
+  border-radius: var(--radius-lg);
+  padding: 9px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-}
-
-@media (min-width: 769px) {
-  .pwa-install-banner {
-    display: none;
-  }
 }
 
 .offline-banner {

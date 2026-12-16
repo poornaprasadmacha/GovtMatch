@@ -77,7 +77,6 @@ export function mountPublicShell({ activePath = window.location.pathname, user =
       { href: '/', label: 'Home' },
       { href: '/jobs', label: 'Jobs' },
       { href: '/updates', label: 'Updates' },
-      { href: '/tools', label: 'Free Tools' },
       { href: '/pricing', label: 'Premium' },
     ];
     headerEl.className = 'site-header';
@@ -88,12 +87,10 @@ export function mountPublicShell({ activePath = window.location.pathname, user =
           ${navLinks.map((l) => `<a class="site-nav__link" href="${l.href}" ${activePath === l.href ? 'aria-current="page"' : ''}>${esc(l.label)}</a>`).join('')}
         </nav>
         <div class="site-header__actions">
-          <button type="button" id="header-install-btn" class="btn btn--ghost btn--sm mobile-hidden-btn" hidden>${iconSvg('icon-download', 'icon icon--sm')} Install App</button>
           <a href="/jobs" class="icon-btn" aria-label="Search jobs">${iconSvg('icon-search')}</a>
-          <a href="/updates" class="icon-btn mobile-hidden-btn" aria-label="Recruitment updates">${iconSvg('icon-bell')}</a>
+          <a href="/updates" class="icon-btn" aria-label="Recruitment updates">${iconSvg('icon-bell')}</a>
           ${user
-            ? `<a href="/dashboard" class="btn btn--secondary btn--sm mobile-hidden-btn" style="margin-left:4px;">Account</a>
-               <a href="/profile" class="avatar-pill" aria-label="Account Profile">${esc(getUserInitials(user))}</a>`
+            ? `<a href="/profile" class="avatar-pill" aria-label="Profile">${esc(getUserInitials(user))}</a>`
             : `<a href="/login" class="icon-btn desktop-hidden-btn" aria-label="Sign in">${iconSvg('icon-user')}</a>
                <a href="/login" class="btn btn--primary btn--sm mobile-hidden-btn" style="margin-left:4px;">Sign In</a>`}
         </div>
@@ -111,36 +108,27 @@ export function mountPublicShell({ activePath = window.location.pathname, user =
     footerEl.className = 'site-footer';
     footerEl.innerHTML = `
       <div class="container">
-        <div class="site-footer__grid site-footer__grid--5">
+        <div class="site-footer__grid">
           <div>
             ${renderLogo({ href: '/', dark: true })}
-            <p style="margin-top:8px;font-size:0.8125rem;color:#CBD5E1;">Right Jobs. Right Eligibility.</p>
+            <p style="margin-top:8px;font-size:0.8125rem;color:#BCCCDC;">Right Jobs. Right Eligibility.</p>
           </div>
           <div>
             <div class="site-footer__heading">Platform</div>
             <ul class="site-footer__list">
               <li><a href="/jobs">Government Jobs</a></li>
-              <li><a href="/tools#eligibility">Eligibility Checker</a></li>
-              <li><a href="/updates">Recruitment Updates</a></li>
-              <li><a href="/pricing">Premium</a></li>
+              <li><a href="/updates">Updates</a></li>
+              <li><a href="/pricing">Premium (&#8377;49/yr)</a></li>
+              <li><a href="/help">Help</a></li>
             </ul>
           </div>
           <div>
-            <div class="site-footer__heading">Explore</div>
-            <ul class="site-footer__list">
-              <li><a href="/#qualifications">Jobs by Qualification</a></li>
-              <li><a href="/#states">Jobs by State</a></li>
-              <li><a href="/jobs?scope=CENTRAL">Central Government Jobs</a></li>
-              <li><a href="/jobs?scope=PSU">PSU Jobs</a></li>
-            </ul>
-          </div>
-          <div>
-            <div class="site-footer__heading">Support</div>
+            <div class="site-footer__heading">GovtMatch</div>
             <ul class="site-footer__list">
               <li><a href="/about">About</a></li>
               <li><a href="/contact">Contact</a></li>
-              <li><a href="/help">Help</a></li>
-              <li><a href="/#faq">FAQ</a></li>
+              <li><a href="/disclaimer">Disclaimer</a></li>
+              <li><a href="/admin/login">Admin</a></li>
             </ul>
           </div>
           <div>
@@ -149,15 +137,12 @@ export function mountPublicShell({ activePath = window.location.pathname, user =
               <li><a href="/privacy">Privacy Policy</a></li>
               <li><a href="/terms">Terms</a></li>
               <li><a href="/refund">Refund Policy</a></li>
-              <li><a href="/disclaimer">Disclaimer</a></li>
             </ul>
           </div>
         </div>
-        <p style="font-size:0.75rem;color:#94A3B8;margin:0 0 12px 0;line-height:1.5;">
-          GovtMatch is an independent recruitment information platform and is not affiliated with any government authority. Always verify eligibility and application details using official notifications.
-        </p>
         <div class="site-footer__bottom">
           <span>&copy; ${new Date().getFullYear()} GovtMatch. All rights reserved.</span>
+          <span>govtmatch.ceeras.in</span>
         </div>
       </div>
     `;

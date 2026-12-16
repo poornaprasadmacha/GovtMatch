@@ -11,153 +11,73 @@ export async function initHomepage() {
   mountPublicShell({ activePath: '/', user: getCachedUserHint() });
 
   const searchForm = document.getElementById('hero-search-form');
-  const searchInput = document.getElementById('hero-search-input');
   if (searchForm) {
     searchForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      const q = searchInput?.value?.trim() || '';
+      const q = document.getElementById('hero-search-input')?.value?.trim() || '';
       window.location.href = `/jobs${q ? '?q=' + encodeURIComponent(q) : ''}`;
     });
   }
 
-  const stateSelect = document.getElementById('home-state-select');
-  if (stateSelect) {
-    stateSelect.addEventListener('change', () => {
-      const val = stateSelect.value;
-      if (val) {
-        window.location.href = `/jobs?state=${encodeURIComponent(val)}`;
-      }
-    });
-  }
-
   const latestEl = document.getElementById('home-latest-jobs');
-  const closingSection = document.getElementById('home-closing-section');
   const closingEl = document.getElementById('home-closing-jobs');
-  const statsSection = document.getElementById('home-stats-section');
-  const statsContainer = document.getElementById('home-stats-grid');
-  const suggestionsList = document.getElementById('hero-search-suggestions');
-
-  const updateSuggestions = (masters, items) => {
-    if (!suggestionsList) return;
-    const seen = new Set();
-    const values = [];
-    const pushVal = (v) => {
-      const clean = String(v || '').trim();
-      if (!clean || seen.has(clean.toLowerCase())) return;
-      seen.add(clean.toLowerCase());
-      values.push(clean);
-    };
-
-    if (Array.isArray(items)) {
-      items.forEach((j) => {
-        pushVal(j.organisation_name);
-        pushVal(j.job_title);
-      });
-    }
-    if (masters) {
-      (masters.degree_names || []).forEach((d) => pushVal(d.label || d.code));
-      (masters.qualification_types || []).forEach((q) => pushVal(q.label || q.code));
-    }
-    if (values.length > 0) {
-      suggestionsList.innerHTML = values.slice(0, 24).map((v) => `<option value="${esc(v)}"></option>`).join('');
-    }
-  };
-
   const renderHomeJobs = (payload) => {
     if (!latestEl) return;
     const items = payload?.data?.items || [];
     if (items.length === 0) {
       latestEl.innerHTML = renderEmptyState({
-        title: 'No jobs available yet.',
-        description: 'New recruitment notifications will appear here.',
+        title: 'No recruitment notifications published yet',
+        description: 'Published government recruitment notifications will appear here once added by administrators.',
       });
     } else {
-      latestEl.innerHTML = items.slice(0, 6).map((j) => renderJobCard(j, { showSave: false })).join('');
+      latestEl.innerHTML = items.slice(0, 4).map((j) => renderJobCard(j, { showSave: false })).join('');
     }
-
-    if (closingSection && closingEl) {
-      const closingItems = items.filter((j) => j.computed_application_status === 'CLOSING_SOON').slice(0, 6);
-      if (closingItems.length > 0) {
-        closingEl.innerHTML = closingItems.map((j) => renderJobCard(j, { showSave: false })).join('');
-        closingSection.hidden = false;
-      } else {
-        closingEl.innerHTML = '';
-        closingSection.hidden = true;
-      }
+    if (closingEl) {
+      const closingItems = items.filter((j) => j.computed_application_status === 'CLOSING_SOON').slice(0, 4);
+      closingEl.innerHTML = closingItems.length > 0
+        ? closingItems.map((j) => renderJobCard(j, { showSave: false })).join('')
+        : '<div class="card card--compact"><p style="color:var(--text-secondary);">No published jobs are closing within the next seven days.</p></div>';
     }
   };
 
-  const renderHomeUnavailable = () => {
-    if (!latestEl) return;
-    latestEl.innerHTML = `
-      <div class="empty-state">
-        <div class="empty-state__title">Unable to load jobs.</div>
-        <div class="empty-state__desc">Please try again.</div>
-        <div style="margin-top:12px;">
-          <button type="button" class="btn btn--primary btn--sm" id="retry-home-jobs-btn">Retry</button>
-        </div>
-      </div>
-    `;
-    const retryBtn = document.getElementById('retry-home-jobs-btn');
-    if (retryBtn) {
-      retryBtn.addEventListener('click', () => loadHomepageData(true));
-    }
-    if (closingSection) closingSection.hidden = true;
-  };
+  // Fire all initial network calls in parallel (with 0ms SWR localStorage replay on repeat visits)
+  const [cfgSettled, sessSettled, jobsSettled] = await Promise.allSettled([
+    getConfig(),
+    getSessionState(),
+    fetchSwrJson('/api/jobs?limit=12&sort=latest', {
+      cacheKey: 'gm_home_jobs_v1',
+      maxAgeMs: 10 * 60 * 1000,
+      onData: renderHomeJobs,
+    }),
+  ]);
 
-  const populateStateOptions = (locations) => {
-    if (!stateSelect || !Array.isArray(locations) || locations.length === 0) return;
-    const names = locations.map((loc) => (typeof loc === 'string' ? loc : (loc.name || loc.label || loc.code))).filter(Boolean);
-    const sorted = [...names].sort((a, b) => a.localeCompare(b));
-    stateSelect.innerHTML = '<option value="">Select state or union territory</option>'
-      + sorted.map((name) => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
-  };
+  const config = cfgSettled.status === 'fulfilled' ? cfgSettled.value : { stats: null };
+  const session = sessSettled.status === 'fulfilled' ? sessSettled.value : { user: null };
+  mountPublicShell({ activePath: '/', user: session.user });
 
-  const renderStats = (stats) => {
-    if (!statsSection || !statsContainer) return;
-    if (!stats || Number(stats.published_jobs || 0) <= 0) {
-      statsSection.hidden = true;
-      return;
-    }
-    statsSection.hidden = false;
+  // Populate real database-derived stats
+  const statsContainer = document.getElementById('home-stats-grid');
+  if (statsContainer) {
+    const s = config.stats || { published_jobs: 0, closing_soon: 0, central_jobs: 0, psu_jobs: 0, state_jobs: 0, updates_count: 0 };
     statsContainer.className = 'stats-strip';
     statsContainer.innerHTML = `
-      <a href="/jobs" class="stats-strip__cell"><div class="stats-strip__label">Active Jobs</div><div class="stats-strip__value">${esc(stats.published_jobs)}</div></a>
-      <a href="/jobs?status=CLOSING_SOON" class="stats-strip__cell"><div class="stats-strip__label">Closing Soon</div><div class="stats-strip__value">${esc(stats.closing_soon || 0)}</div></a>
-      <a href="/jobs?scope=CENTRAL" class="stats-strip__cell"><div class="stats-strip__label">Central &amp; PSU</div><div class="stats-strip__value">${esc((stats.central_jobs || 0) + (stats.psu_jobs || 0))}</div></a>
-      <a href="/jobs?scope=STATE" class="stats-strip__cell"><div class="stats-strip__label">State Jobs</div><div class="stats-strip__value">${esc(stats.state_jobs || 0)}</div></a>
+      <div class="stats-strip__cell"><div class="stats-strip__label">Published Jobs</div><div class="stats-strip__value">${esc(s.published_jobs)}</div><div class="stats-strip__sub">Active official notifications</div></div>
+      <div class="stats-strip__cell"><div class="stats-strip__label">Closing Within 7 Days</div><div class="stats-strip__value">${esc(s.closing_soon)}</div><div class="stats-strip__sub">Verify deadlines in official PDFs</div></div>
+      <div class="stats-strip__cell"><div class="stats-strip__label">Central &amp; PSU Posts</div><div class="stats-strip__value">${esc((s.central_jobs || 0) + (s.psu_jobs || 0))}</div><div class="stats-strip__sub">All-India opportunities</div></div>
+      <div class="stats-strip__cell"><div class="stats-strip__label">State &amp; Updates</div><div class="stats-strip__value">${esc(s.state_jobs || 0)}</div><div class="stats-strip__sub">${esc(s.updates_count || 0)} recruitment updates</div></div>
     `;
-  };
+  }
 
-  const loadHomepageData = async (isRetry = false) => {
-    if (isRetry && latestEl) {
-      latestEl.innerHTML = '<div class="skeleton" style="height:108px"></div><div class="skeleton" style="height:108px"></div>';
+  if (latestEl && jobsSettled.status === 'rejected') {
+    const err = jobsSettled.reason;
+    if (err?.code === 'BACKEND_UNCONFIGURED') {
+      latestEl.innerHTML = renderEmptyState({
+        title: 'Ready for Live Recruitment Data',
+        description: 'Configure your Google Sheets Apps Script backend in environment secrets to publish and display live government job notifications.',
+      });
+      if (closingEl) closingEl.innerHTML = '';
+    } else if (!latestEl.querySelector('.job-card')) {
+      latestEl.innerHTML = `<div class="alert alert--warning">${esc(err?.message || 'Unable to load jobs.')}</div>`;
     }
-
-    const [cfgSettled, sessSettled, jobsSettled] = await Promise.allSettled([
-      getConfig(),
-      getSessionState(),
-      fetchSwrJson('/api/jobs?limit=12&sort=latest', {
-        cacheKey: 'gm_home_jobs_v1',
-        maxAgeMs: isRetry ? 0 : 10 * 60 * 1000,
-        onData: renderHomeJobs,
-      }),
-    ]);
-
-    const config = cfgSettled.status === 'fulfilled' ? cfgSettled.value : { stats: null, masters: null };
-    const session = sessSettled.status === 'fulfilled' ? sessSettled.value : { user: null };
-    mountPublicShell({ activePath: '/', user: session.user });
-
-    renderStats(config.stats);
-    populateStateOptions(config.masters?.locations);
-
-    const jobItems = jobsSettled.status === 'fulfilled' ? (jobsSettled.value?.data?.items || []) : [];
-    updateSuggestions(config.masters, jobItems);
-
-    if (jobsSettled.status === 'rejected' && !latestEl?.querySelector('.job-card')) {
-      renderHomeUnavailable();
-    }
-  };
-
-  await loadHomepageData(false);
+  }
 }

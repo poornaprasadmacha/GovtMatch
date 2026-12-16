@@ -68,9 +68,6 @@ async function boot() {
   } else if (page === 'updates') {
     const { initUpdatesPage } = await import('./notifications.js');
     await initUpdatesPage();
-  } else if (page === 'tools') {
-    const { initToolsPage } = await import('./tools.js');
-    await initToolsPage();
   } else if (page === 'pricing') {
     const { initPricingPage } = await import('./payments.js');
     await initPricingPage();

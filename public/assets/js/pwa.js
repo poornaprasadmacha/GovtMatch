@@ -69,16 +69,7 @@ export async function triggerPwaInstall() {
 }
 
 function maybeShowInstallBanner() {
-  if (isStandaloneMode()) return;
-  const headerInstallBtn = document.getElementById('header-install-btn');
-  if (headerInstallBtn && canOfferInstall()) {
-    headerInstallBtn.hidden = false;
-    if (!headerInstallBtn.dataset.bound) {
-      headerInstallBtn.dataset.bound = '1';
-      headerInstallBtn.addEventListener('click', () => triggerPwaInstall());
-    }
-  }
-  if (!hasInteracted) return;
+  if (!hasInteracted || isStandaloneMode()) return;
   if (localStorage.getItem(DISMISS_KEY) === '1') return;
   if (document.getElementById('pwa-install-banner')) return;
   if (!deferredInstallPrompt && !isIosSafari()) return;
@@ -97,9 +88,7 @@ function maybeShowInstallBanner() {
       <button type="button" id="pwa-dismiss-cta" class="icon-btn" style="min-width:34px;min-height:34px;" aria-label="Dismiss">&times;</button>
     </div>
   `;
-  const headerEl = document.getElementById('site-header');
-  if (headerEl) headerEl.insertAdjacentElement('afterend', banner);
-  else document.body.prepend(banner);
+  document.body.appendChild(banner);
   document.getElementById('pwa-install-cta')?.addEventListener('click', () => triggerPwaInstall());
   document.getElementById('pwa-dismiss-cta')?.addEventListener('click', () => {
     try { localStorage.setItem(DISMISS_KEY, '1'); } catch {}
