@@ -30,7 +30,16 @@ export function buildBrandedEmailHtml({ preheader = '', heading, bodyHtml, ctaTe
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background-color:#FFFFFF;border:1px solid #E2E8F0;border-radius:8px;overflow:hidden;">
           <tr>
             <td style="background-color:#102A43;padding:14px 18px;border-bottom:3px solid #027F81;">
-              <span style="font-size:18px;font-weight:700;color:#FFFFFF;letter-spacing:-0.02em;">Govt<span style="color:#4FD1C5;">Match</span></span>
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td valign="middle" style="padding-right:8px;">
+                    <img src="${safeApp}/assets/images/shield-email.png" width="28" height="31" alt="GovtMatch" style="display:block;border:0;width:28px;height:31px;">
+                  </td>
+                  <td valign="middle">
+                    <span style="font-size:18px;font-weight:700;color:#FFFFFF;letter-spacing:-0.02em;">Govt<span style="color:#4FD1C5;">Match</span></span>
+                  </td>
+                </tr>
+              </table>
             </td>
           </tr>
           <tr>

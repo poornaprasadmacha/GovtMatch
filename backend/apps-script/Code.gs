@@ -2247,7 +2247,10 @@ function buildEmailContent_(emailType, user, jobs) {
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="email-wrap" style="background:#F5F8FA;padding:16px 10px;"><tr><td align="center">' +
     '<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:8px;overflow:hidden;">' +
     '<tr><td style="padding:14px 18px;background-color:#102A43;border-bottom:3px solid #027F81;color:#FFFFFF;">' +
-    '<strong style="font-size:18px;letter-spacing:-0.3px;">Govt<span style="color:#4FD1C5;">Match</span></strong></td></tr>' +
+    '<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>' +
+    '<td valign="middle" style="padding-right:8px;"><img src="' + appUrl + '/assets/images/shield-email.png" width="28" height="31" alt="GovtMatch" style="display:block;border:0;width:28px;height:31px;"></td>' +
+    '<td valign="middle"><strong style="font-size:18px;letter-spacing:-0.3px;color:#FFFFFF;">Govt<span style="color:#4FD1C5;">Match</span></strong></td>' +
+    '</tr></table></td></tr>' +
     '<tr><td class="email-body" style="padding:18px;font-size:14px;line-height:1.5;">' + bodyRows + '</td></tr>' +
     '<tr><td style="padding:12px 18px;border-top:1px solid #E2E8F0;font-size:12px;line-height:1.5;color:#64748B;background:#F5F8FA;">' +
     '<p style="margin:0 0 6px;">GovtMatch &middot; Verify details on official notifications.</p>' +

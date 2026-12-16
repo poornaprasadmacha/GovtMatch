@@ -80,7 +80,7 @@ function maybeShowInstallBanner() {
   banner.setAttribute('aria-label', 'Install GovtMatch App');
   banner.innerHTML = `
     <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-      <img src="/assets/svg/favicon.svg" alt="" width="24" height="24" style="flex-shrink:0;">
+      <img src="/assets/images/shield.webp" alt="GovtMatch" width="32" height="36" style="width:32px;height:36px;flex-shrink:0;" decoding="async">
       <strong style="font-size:0.8125rem;color:var(--navy);">Install GovtMatch</strong>
     </div>
     <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">

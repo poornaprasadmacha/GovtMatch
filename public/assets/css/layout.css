@@ -727,6 +727,10 @@
   color: #D7F5F2;
 }
 
+.site-footer .brand-logo__shield {
+  height: 44px;
+}
+
 .site-footer .brand-logo__govt,
 .site-footer .brand-logo__ceeras {
   color: #FFFFFF;

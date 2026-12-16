@@ -22,9 +22,36 @@
 }
 
 .brand-logo__shield {
-  width: 28px;
-  height: 31px;
+  height: 42px;
+  width: auto;
+  aspect-ratio: 176 / 198;
   flex-shrink: 0;
+  display: block;
+}
+
+.brand-logo--auth {
+  margin-bottom: 10px;
+}
+
+.brand-logo--auth .brand-logo__shield {
+  height: 48px;
+}
+
+.brand-logo--auth .brand-logo__name {
+  font-size: 1.25rem;
+}
+
+.brand-logo--dark .brand-logo__govt,
+.brand-logo--dark .brand-logo__ceeras {
+  color: #FFFFFF;
+}
+
+.brand-logo--dark .brand-logo__match {
+  color: #7CECE2;
+}
+
+.brand-logo--dark .brand-logo__sub {
+  color: #CBD5E1;
 }
 
 .brand-logo__text {

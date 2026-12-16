@@ -80,6 +80,15 @@
 }
 
 @media (max-width: 767.98px) {
+  .brand-logo__shield,
+  .site-footer .brand-logo__shield {
+    height: 36px;
+  }
+
+  .brand-logo--auth .brand-logo__shield {
+    height: 44px;
+  }
+
   .site-nav,
   .mobile-hidden-btn {
     display: none;

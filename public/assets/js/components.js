@@ -11,11 +11,7 @@ export function iconSvg(id, cls = 'icon') {
 export function renderLogo({ href = '/', dark = false } = {}) {
   return `
     <a class="brand-logo" href="${esc(href)}" aria-label="GovtMatch Home">
-      <svg class="brand-logo__shield" viewBox="0 0 36 40" fill="none" aria-hidden="true">
-        <path d="M18 2L4 7.5V18.5C4 27.6 10 34.8 18 38C26 34.8 32 27.6 32 18.5V7.5L18 2Z" fill="#E8F5F4" stroke="${dark ? '#FFFFFF' : '#102A43'}" stroke-width="2.2" stroke-linejoin="round"/>
-        <path d="M18 5.4L7.2 9.7V18.4C7.2 25.5 11.8 31.3 18 34.1C24.2 31.3 28.8 25.5 28.8 18.4V9.7L18 5.4Z" fill="#FFFFFF" stroke="#027F81" stroke-width="1.5" stroke-linejoin="round"/>
-        <path d="M12.5 19.5L16.2 23.2L24 15.2" stroke="#027F81" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
+      <img src="/assets/images/shield.webp" alt="" width="37" height="42" class="brand-logo__shield" decoding="async">
       <span class="brand-logo__text">
         <span class="brand-logo__name">
           <span class="brand-logo__govt">Govt</span><span class="brand-logo__match">Match</span>
