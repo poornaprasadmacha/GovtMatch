@@ -1,12 +1,12 @@
 /**
- * GovtMatch by CEERAS - Authentication & Google Identity Services Helper
+ * GovtMatch by CEERAS - Authentication & Clerk JS Helper (1-Year Persistent Edge Sessions)
  */
 
 import { apiRequest, getConfig, readSwrCache, writeSwrCache, removeSwrCache } from './api.js';
-import { showToast } from './utils.js';
 
 const USER_HINT_KEY = 'gm_user_hint_v1';
 const USER_HINT_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
+let clerkInstancePromise = null;
 
 export function getCachedUserHint() {
   return readSwrCache(USER_HINT_KEY, USER_HINT_MAX_AGE_MS);
@@ -42,10 +42,76 @@ export async function getSessionState() {
   }
 }
 
+function parseClerkFrontendApiHost(publishableKey) {
+  const stripped = String(publishableKey || '').trim().replace(/^(pk_test_|pk_live_)/, '');
+  if (!stripped) return '';
+  try {
+    let b64 = stripped.replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    return atob(b64).replace(/\$$/, '').trim();
+  } catch {
+    return '';
+  }
+}
+
+function loadScriptTag(src) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = src;
+    script.async = true;
+    script.crossOrigin = 'anonymous';
+    script.onload = resolve;
+    script.onerror = reject;
+    document.head.appendChild(script);
+  });
+}
+
+async function getLoadedClerk(publishableKey, fapiHost) {
+  if (clerkInstancePromise) return clerkInstancePromise;
+  clerkInstancePromise = (async () => {
+    if (!window.Clerk) {
+      const host = fapiHost || parseClerkFrontendApiHost(publishableKey);
+      const primaryUrl = host
+        ? `https://${host}/npm/@clerk/clerk-js@5/dist/clerk.browser.js`
+        : 'https://cdnjs.cloudflare.com/ajax/libs/clerk-js/5.57.3/clerk.min.js';
+      try {
+        await loadScriptTag(primaryUrl);
+      } catch {
+        await loadScriptTag('https://cdnjs.cloudflare.com/ajax/libs/clerk-js/5.57.3/clerk.min.js');
+      }
+    }
+    if (!window.Clerk) throw new Error('Unable to initialize authentication SDK.');
+    const clerk = typeof window.Clerk === 'function' ? new window.Clerk(publishableKey) : window.Clerk;
+    if (typeof clerk.load === 'function') {
+      await clerk.load({ publishableKey });
+    }
+    return clerk;
+  })().catch((err) => {
+    clerkInstancePromise = null;
+    throw err;
+  });
+  return clerkInstancePromise;
+}
+
 export async function logoutUser(redirectTo = '/login') {
   removeSwrCache(USER_HINT_KEY);
   try {
     await apiRequest('/api/auth/logout', { method: 'POST' });
+  } catch {}
+  try {
+    const cfg = await getConfig().catch(() => ({}));
+    if (cfg.clerk_publishable_key) {
+      const clerk = await Promise.race([
+        getLoadedClerk(cfg.clerk_publishable_key, cfg.clerk_frontend_api),
+        new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 2500)),
+      ]);
+      if (clerk && clerk.user) {
+        await Promise.race([
+          clerk.signOut(),
+          new Promise((r) => setTimeout(r, 2000)),
+        ]);
+      }
+    }
   } catch {}
   window.location.href = redirectTo;
 }
@@ -68,54 +134,105 @@ export async function requireAdminSession() {
   return session;
 }
 
-export async function initGoogleSignIn({ buttonContainerId, statusContainerId, adminLogin = false }) {
-  const btnContainer = document.getElementById(buttonContainerId);
-  const statusEl = document.getElementById(statusContainerId);
-  const config = await getConfig();
+let exchangeInFlight = false;
+async function exchangeClerkSession(clerk, statusEl, adminLogin) {
+  if (exchangeInFlight) return;
+  exchangeInFlight = true;
+  try {
+    if (statusEl) statusEl.innerHTML = '<div class="alert alert--info">Finalising your 1-year secure session...</div>';
+    const token = await clerk.session.getToken();
+    if (!token) throw new Error('Could not obtain Clerk session token.');
+    const res = await apiRequest('/api/auth/clerk', {
+      method: 'POST',
+      body: JSON.stringify({ token, admin_login: adminLogin }),
+    });
+    if (res.data && res.data.user) setCachedUserHint(res.data.user);
+    const next = new URLSearchParams(window.location.search).get('next');
+    window.location.href = next || res.data.redirect_to || '/dashboard';
+  } catch (err) {
+    exchangeInFlight = false;
+    if (statusEl) statusEl.innerHTML = `<div class="alert alert--error">${err.message}</div>`;
+  }
+}
 
-  if (!config.google_client_id) {
-    if (statusEl) {
-      statusEl.innerHTML = '<div class="alert alert--info"><span>Configure <code>GOOGLE_CLIENT_ID</code> in environment variables to enable Google Sign-In.</span></div>';
+export async function initClerkSignIn({ buttonContainerId, statusContainerId, adminLogin = false }) {
+  const container = document.getElementById(buttonContainerId);
+  const statusEl = document.getElementById(statusContainerId);
+  const config = await getConfig().catch(() => ({}));
+
+  if (config.clerk_publishable_key) {
+    if (statusEl) statusEl.innerHTML = '<div class="alert alert--info">Loading secure sign-in...</div>';
+    try {
+      const clerk = await getLoadedClerk(config.clerk_publishable_key, config.clerk_frontend_api);
+      if (statusEl) statusEl.innerHTML = '';
+
+      if (clerk.user && clerk.session) {
+        await exchangeClerkSession(clerk, statusEl, adminLogin);
+        return;
+      }
+
+      clerk.addListener(({ user, session }) => {
+        if (user && session) {
+          exchangeClerkSession(clerk, statusEl, adminLogin);
+        }
+      });
+
+      if (container && typeof clerk.mountSignIn === 'function') {
+        clerk.mountSignIn(container, {
+          routing: 'hash',
+          appearance: {
+            variables: {
+              colorPrimary: '#027F81',
+              colorText: '#172B3A',
+              colorTextSecondary: '#64748B',
+              borderRadius: '8px',
+              fontFamily: 'Inter, sans-serif',
+            },
+          },
+        });
+      }
+      return;
+    } catch (err) {
+      if (statusEl) statusEl.innerHTML = `<div class="alert alert--error">${err.message}</div>`;
+      return;
+    }
+  }
+
+  // Fallback to legacy Google Identity Services only if CLERK_PUBLISHABLE_KEY is unset and GOOGLE_CLIENT_ID is configured
+  if (config.google_client_id) {
+    const renderGsi = () => {
+      if (!window.google?.accounts?.id) return false;
+      window.google.accounts.id.initialize({
+        client_id: config.google_client_id,
+        callback: async (response) => {
+          try {
+            if (statusEl) statusEl.innerHTML = '<div class="alert alert--info">Verifying Google credential securely...</div>';
+            const res = await apiRequest('/api/auth/google', {
+              method: 'POST',
+              body: JSON.stringify({ credential: response.credential, admin_login: adminLogin }),
+            });
+            if (res.data && res.data.user) setCachedUserHint(res.data.user);
+            const next = new URLSearchParams(window.location.search).get('next');
+            window.location.href = next || res.data.redirect_to || '/dashboard';
+          } catch (err) {
+            if (statusEl) statusEl.innerHTML = `<div class="alert alert--error">${err.message}</div>`;
+          }
+        },
+      });
+      window.google.accounts.id.renderButton(container, { theme: 'outline', size: 'large', width: 320, text: 'continue_with' });
+      return true;
+    };
+    if (!renderGsi()) {
+      loadScriptTag('https://accounts.google.com/gsi/client').then(renderGsi).catch(() => {
+        if (statusEl) statusEl.innerHTML = '<div class="alert alert--error">Unable to load sign-in SDK.</div>';
+      });
     }
     return;
   }
 
-  const renderGsi = () => {
-    if (!window.google || !window.google.accounts || !window.google.accounts.id) return false;
-    window.google.accounts.id.initialize({
-      client_id: config.google_client_id,
-      callback: async (response) => {
-        try {
-          if (statusEl) statusEl.innerHTML = '<div class="alert alert--info">Verifying Google credential securely...</div>';
-          const res = await apiRequest('/api/auth/google', {
-            method: 'POST',
-            body: JSON.stringify({ credential: response.credential, admin_login: adminLogin }),
-          });
-          if (res.data && res.data.user) setCachedUserHint(res.data.user);
-          const next = new URLSearchParams(window.location.search).get('next');
-          window.location.href = next || res.data.redirect_to || '/dashboard';
-        } catch (err) {
-          if (statusEl) statusEl.innerHTML = `<div class="alert alert--error">${err.message}</div>`;
-        }
-      },
-    });
-    window.google.accounts.id.renderButton(btnContainer, {
-      theme: 'outline',
-      size: 'large',
-      width: 320,
-      text: 'continue_with',
-    });
-    return true;
-  };
-
-  if (!renderGsi()) {
-    const script = document.createElement('script');
-    script.src = 'https://accounts.google.com/gsi/client';
-    script.async = true;
-    script.onload = renderGsi;
-    script.onerror = () => {
-      if (statusEl) statusEl.innerHTML = '<div class="alert alert--error">Unable to load Google Identity Services. Check network connectivity.</div>';
-    };
-    document.head.appendChild(script);
+  if (statusEl) {
+    statusEl.innerHTML = '<div class="alert alert--info"><span>Configure <code>CLERK_PUBLISHABLE_KEY</code> and <code>CLERK_SECRET_KEY</code> in Cloudflare Pages environment variables to enable Sign-In.</span></div>';
   }
 }
+
+export const initGoogleSignIn = initClerkSignIn;

@@ -5,7 +5,7 @@
 
 import { mountPublicShell } from './components.js';
 import { getConfig, apiRequest } from './api.js';
-import { getSessionState, initGoogleSignIn, getCachedUserHint } from './auth.js';
+import { getSessionState, initClerkSignIn, getCachedUserHint } from './auth.js';
 import { showToast } from './utils.js';
 
 const bootTag = document.querySelector('script[src="/assets/js/boot.js"]');
@@ -28,7 +28,7 @@ async function boot() {
     if (session.authenticated) {
       window.location.href = '/dashboard';
     } else {
-      initGoogleSignIn({ buttonContainerId: 'google-signin-btn', statusContainerId: 'signin-status' });
+      initClerkSignIn({ buttonContainerId: 'clerk-signin-container', statusContainerId: 'signin-status' });
     }
   } else if (page === 'admin-login') {
     mountPublicShell({ user: getCachedUserHint() });
@@ -37,7 +37,7 @@ async function boot() {
     if (session.authenticated && session.user?.admin_role) {
       window.location.href = '/admin';
     } else {
-      initGoogleSignIn({ buttonContainerId: 'admin-google-btn', statusContainerId: 'admin-signin-status', adminLogin: true });
+      initClerkSignIn({ buttonContainerId: 'admin-clerk-signin', statusContainerId: 'admin-signin-status', adminLogin: true });
     }
   } else if (page === 'onboarding') {
     const { initOnboarding } = await import('./onboarding.js');

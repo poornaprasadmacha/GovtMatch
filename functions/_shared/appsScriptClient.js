@@ -1,19 +1,33 @@
 /**
- * GovtMatch by CEERAS - Signed Server-to-Server Google Apps Script Client
+ * GovtMatch by CEERAS - Unified Backend Adapter
+ * Uses Neon Serverless Postgres when DATABASE_URL is configured (~20-100ms HTTP SQL),
+ * with automatic fallback to signed Google Apps Script if only APPS_SCRIPT_URL is set.
  */
 
 import { hmacSha256Hex } from './security.js';
+import { isNeonConfigured } from './neonClient.js';
+import { executeNeonAction } from './neonDataStore.js';
 
-/**
- * Call a privileged Google Apps Script action using HMAC-SHA256 signed envelope.
- * Never exposes APPS_SCRIPT_URL or APPS_SCRIPT_SHARED_SECRET to the browser.
- */
+export function isBackendConfigured(env) {
+  if (isNeonConfigured(env)) return true;
+  const appsScriptUrl = String(env?.APPS_SCRIPT_URL || '').trim();
+  const secret = String(env?.APPS_SCRIPT_SHARED_SECRET || '').trim();
+  return Boolean(appsScriptUrl && secret && !appsScriptUrl.includes('YOUR_DEPLOYMENT_ID'));
+}
+
 export async function callAppsScript(env, action, payload = {}, actor = {}) {
+  // Primary fast path: Neon Serverless Postgres
+  if (isNeonConfigured(env)) {
+    const data = await executeNeonAction(env, action, payload, actor);
+    return { data, is_demo: false, backend: 'neon' };
+  }
+
+  // Legacy path: signed Google Apps Script
   const appsScriptUrl = String(env.APPS_SCRIPT_URL || '').trim();
   const secret = String(env.APPS_SCRIPT_SHARED_SECRET || '').trim();
 
   if (!appsScriptUrl || !secret || appsScriptUrl.includes('YOUR_DEPLOYMENT_ID')) {
-    const err = new Error('Backend service is not configured. Set APPS_SCRIPT_URL and APPS_SCRIPT_SHARED_SECRET.');
+    const err = new Error('Database is not configured. Set DATABASE_URL (Neon Postgres) in Cloudflare environment secrets.');
     err.status = 503;
     err.code = 'BACKEND_UNCONFIGURED';
     throw err;
@@ -25,19 +39,10 @@ export async function callAppsScript(env, action, payload = {}, actor = {}) {
   const canonical = `${timestamp}.${nonce}.${action}.${payloadJson}`;
   const signature = await hmacSha256Hex(secret, canonical);
 
-  const envelope = {
-    action,
-    timestamp,
-    nonce,
-    actor,
-    payload,
-    signature,
-  };
-
   const resp = await fetch(appsScriptUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(envelope),
+    body: JSON.stringify({ action, timestamp, nonce, actor, payload, signature }),
     redirect: 'follow',
   });
 
@@ -66,5 +71,5 @@ export async function callAppsScript(env, action, payload = {}, actor = {}) {
     throw err;
   }
 
-  return { data: parsed.data, is_demo: false };
+  return { data: parsed.data, is_demo: false, backend: 'apps-script' };
 }

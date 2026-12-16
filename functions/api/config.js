@@ -1,5 +1,6 @@
 import { jsonResponse } from '../_shared/security.js';
-import { callAppsScript } from '../_shared/appsScriptClient.js';
+import { callAppsScript, isBackendConfigured } from '../_shared/appsScriptClient.js';
+import { parseClerkFrontendApi } from '../_shared/clerkAuth.js';
 import { getEdgeCachedResponse, putEdgeCachedResponse } from '../_shared/edgeCache.js';
 import { ALL_LOCATIONS, QUALIFICATION_TYPES, DEGREE_NAMES, SPECIALISATIONS, RECRUITMENT_CATEGORIES, SELECTION_PROCESS_OPTIONS, EMPLOYMENT_TYPES, APPLICATION_STATUSES, RESERVATION_CATEGORIES, UPDATE_TYPES } from '../_shared/masters.js';
 
@@ -9,9 +10,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
   if (cached) return cached;
 
   let stats = null;
-  const appsScriptUrl = String(env.APPS_SCRIPT_URL || '').trim();
-  const appsScriptSecret = String(env.APPS_SCRIPT_SHARED_SECRET || '').trim();
-  const backendConfigured = Boolean(appsScriptUrl && appsScriptSecret && !appsScriptUrl.includes('YOUR_DEPLOYMENT_ID'));
+  const backendConfigured = isBackendConfigured(env);
 
   if (backendConfigured) {
     try {
@@ -26,12 +25,18 @@ export async function onRequestGet({ request, env, waitUntil }) {
     }
   }
 
+  const clerkPk = String(env.CLERK_PUBLISHABLE_KEY || '').trim();
+  const validClerkPk = clerkPk && !clerkPk.includes('YOUR_') && (clerkPk.startsWith('pk_test_') || clerkPk.startsWith('pk_live_')) ? clerkPk : '';
+  const clerkFapi = String(env.CLERK_FRONTEND_API || parseClerkFrontendApi(validClerkPk) || '').trim();
   const googleClientId = String(env.GOOGLE_CLIENT_ID || '').trim();
   const razorpayKeyId = String(env.RAZORPAY_KEY_ID || '').trim();
 
   const resp = jsonResponse({
     data: {
       app_url: String(env.APP_URL || 'https://govtmatch.ceeras.in').trim(),
+      auth_provider: validClerkPk ? 'clerk' : 'google',
+      clerk_publishable_key: validClerkPk,
+      clerk_frontend_api: clerkFapi,
       google_client_id: googleClientId && !googleClientId.includes('your-google-oauth') ? googleClientId : '',
       razorpay_key_id: razorpayKeyId && !razorpayKeyId.includes('replace_me') ? razorpayKeyId : '',
       payment_mode: env.PAYMENT_MODE || 'test',
