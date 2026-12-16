@@ -19,6 +19,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Aboreto&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/css/app.min.css">
+  <link rel="preload" as="image" type="image/webp" href="/assets/images/eligibility-illustration.webp">
   <link rel="modulepreload" href="/assets/js/boot.js">
   <link rel="modulepreload" href="/assets/js/app.js">
   <link rel="modulepreload" href="/assets/js/components.js">
@@ -51,39 +52,19 @@
           </div>
         </div>
 
-        <div class="hero-preview" aria-label="Eligibility Simulator">
-          <div class="hero-preview__bar">
-            <strong style="font-size:0.8125rem;color:var(--navy);">Eligibility Preview</strong>
-            <span id="sim-overall-badge" class="badge badge--success">ELIGIBLE</span>
-          </div>
-          <div class="chip-bar" style="margin-bottom:10px;" role="group" aria-label="Rule Evaluation Scenarios">
-            <button type="button" class="filter-chip is-active sim-tab" data-sim="btech">B.Tech (24y)</button>
-            <button type="button" class="filter-chip sim-tab" data-sim="diploma">Diploma (27y)</button>
-            <button type="button" class="filter-chip sim-tab" data-sim="cgpa">CGPA</button>
-          </div>
-          <div id="sim-rows">
-            <div class="hero-preview__row">
-              <div>
-                <strong style="font-size:0.8125rem;color:var(--navy);">Age on Cut-off</strong>
-                <div style="font-size:0.75rem;color:var(--text-secondary);">24y 3m within 21–30y limit</div>
-              </div>
-              <span class="badge badge--success">Passed</span>
-            </div>
-            <div class="hero-preview__row">
-              <div>
-                <strong style="font-size:0.8125rem;color:var(--navy);">Qualification</strong>
-                <div style="font-size:0.75rem;color:var(--text-secondary);">B.Tech CSE · 60%+ verified</div>
-              </div>
-              <span class="badge badge--success">Passed</span>
-            </div>
-            <div class="hero-preview__row">
-              <div>
-                <strong style="font-size:0.8125rem;color:var(--navy);">Experience</strong>
-                <div style="font-size:0.75rem;color:var(--text-secondary);">Fresher eligible</div>
-              </div>
-              <span class="badge badge--teal">OK</span>
-            </div>
-          </div>
+        <div class="hero__media">
+          <picture>
+            <source srcset="/assets/images/eligibility-illustration.webp" type="image/webp">
+            <img
+              src="/assets/images/eligibility-illustration.png"
+              alt="Government job aspirant with verified eligibility checklist"
+              width="420"
+              height="525"
+              fetchpriority="high"
+              decoding="async"
+              class="hero__illustration"
+            >
+          </picture>
         </div>
       </div>
     </section>

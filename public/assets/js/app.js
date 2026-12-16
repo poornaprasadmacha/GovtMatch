@@ -19,64 +19,6 @@ export async function initHomepage() {
     });
   }
 
-  // Interactive Hero Rule Engine Simulator (runs synchronously, zero network wait)
-  const simScenarios = {
-    btech: {
-      badgeClass: 'badge badge--success',
-      badgeText: 'ELIGIBLE',
-      rows: [
-        ['Age on Cut-off Date', '24y 3m 11d within permitted 21–30y range', 'badge--success', 'Passed'],
-        ['Educational Pathway & Branch', 'B.Tech CSE matched rule pathway (60%+ verified)', 'badge--success', 'Passed'],
-        ['Experience Requirement', 'Fresher eligible (overlapping intervals merged)', 'badge--teal', 'Fresher OK'],
-        ['Domicile & Category Rules', 'Central vs State reservation evaluated separately', 'badge--success', 'Passed'],
-      ],
-    },
-    diploma: {
-      badgeClass: 'badge badge--success',
-      badgeText: 'ELIGIBLE',
-      rows: [
-        ['Age on Cut-off Date', '27y 0m 0d within base 18–27y inclusive limit', 'badge--success', 'Passed'],
-        ['Educational Pathway & Branch', 'Polytechnic Diploma evaluated independently of degree', 'badge--success', 'Passed'],
-        ['Experience Requirement', '14 months post-qualification experience verified', 'badge--success', 'Passed'],
-        ['Higher Degree Rule', 'Lower qualification retained without substitution errors', 'badge--teal', 'Exact Match'],
-      ],
-    },
-    cgpa: {
-      badgeClass: 'badge badge--warning',
-      badgeText: 'NEEDS VERIFICATION',
-      rows: [
-        ['Age on Cut-off Date', '25y 8m 4d within permitted limit', 'badge--success', 'Passed'],
-        ['Marks / CGPA Check', 'CGPA 7.6/10 provided without official % conversion', 'badge--warning', 'Verify'],
-        ['Experience Requirement', 'Fresher eligible (no prior experience required)', 'badge--teal', 'Fresher OK'],
-        ['Audit Guarantee', 'Never guesses conversion; prompts university rule check', 'badge--info', 'Transparent'],
-      ],
-    },
-  };
-
-  const simTabs = document.querySelectorAll('.sim-tab');
-  const simRowsEl = document.getElementById('sim-rows');
-  const simBadgeEl = document.getElementById('sim-overall-badge');
-  simTabs.forEach((tab) => {
-    tab.addEventListener('click', () => {
-      const data = simScenarios[tab.dataset.sim];
-      if (!data || !simRowsEl) return;
-      simTabs.forEach((t) => t.classList.toggle('is-active', t === tab));
-      if (simBadgeEl) {
-        simBadgeEl.className = data.badgeClass;
-        simBadgeEl.textContent = data.badgeText;
-      }
-      simRowsEl.innerHTML = data.rows.map(([title, sub, bCls, bTxt]) => `
-        <div class="hero-preview__row">
-          <div>
-            <strong style="font-size:0.875rem;color:var(--navy);">${esc(title)}</strong>
-            <div style="font-size:0.75rem;color:var(--text-secondary);">${esc(sub)}</div>
-          </div>
-          <span class="badge ${esc(bCls)}">${esc(bTxt)}</span>
-        </div>
-      `).join('');
-    });
-  });
-
   const latestEl = document.getElementById('home-latest-jobs');
   const closingEl = document.getElementById('home-closing-jobs');
   const renderHomeJobs = (payload) => {

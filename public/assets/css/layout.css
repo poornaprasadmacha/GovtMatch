@@ -45,11 +45,26 @@
   gap: 4px;
 }
 
-/* Hero Section (Subtle Light Teal-to-White Page Gradient) */
+/* Hero Section (Subtle White-to-Light-Teal Gradient) */
 .hero {
-  background: var(--gradient-page);
+  background: linear-gradient(180deg, #FFFFFF 0%, #EAF6F5 100%);
   border-bottom: 1px solid var(--border);
-  padding: 20px 0 22px;
+  padding: 16px 0 18px;
+}
+
+.hero__media {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hero__illustration {
+  display: block;
+  width: 100%;
+  max-width: 390px;
+  height: auto;
+  background: transparent;
+  border: none;
 }
 
 .hero__grid {
