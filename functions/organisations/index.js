@@ -1,5 +1,5 @@
 import { executeDbAction, isDatabaseConfigured } from '../_shared/database.js';
-import { PRIORITY_ORGANISATIONS, buildOrgSlug } from '../_shared/seoCatalog.js';
+import { PRIORITY_ORGANISATIONS, buildOrgSlug, getOrganisationLogoPath } from '../_shared/seoCatalog.js';
 import { renderOrganisationsDirectorySsrPage } from '../_shared/ssr.js';
 import {
   cachedHtmlResponse,
@@ -31,13 +31,18 @@ export async function onRequestGet({ request, env, waitUntil }) {
     }
     for (const o of dbOrgs) {
       const s = buildOrgSlug(o);
+      const existing = map.get(s);
+      const cat = o.recruitment_category || existing?.category || 'Government';
+      const sectors = existing?.sectors || [String(cat).toLowerCase()];
       map.set(s, {
         slug: s,
-        abbr: o.abbreviation,
-        name: o.organisation_name,
-        category: o.recruitment_category,
-        website: o.official_website,
-        activeCount: map.get(s)?.activeCount || 0,
+        abbr: o.abbreviation || existing?.abbr || '',
+        name: o.organisation_name || existing?.name || s,
+        category: cat,
+        sectors,
+        website: o.official_website || existing?.website || '',
+        logo: existing?.logo || getOrganisationLogoPath(s) || getOrganisationLogoPath(o.abbreviation),
+        activeCount: existing?.activeCount || 0,
       });
     }
     for (const j of activeJobs) {

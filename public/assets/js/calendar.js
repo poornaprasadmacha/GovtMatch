@@ -2,10 +2,10 @@
  * GovtMatch - Personal Recruitment Calendar (.ics export, IST)
  */
 
-import { apiRequest, getConfig } from './api.js?v=20261217g';
-import { requireUserSession, logoutUser } from './auth.js?v=20261217g';
-import { mountUserShell, renderEmptyState } from './components.js?v=20261217g';
-import { esc, formatDate, downloadIcsEvent } from './utils.js?v=20261217g';
+import { apiRequest, getConfig } from './api.js?v=20261217h';
+import { requireUserSession, logoutUser } from './auth.js?v=20261217h';
+import { mountUserShell, renderEmptyState } from './components.js?v=20261217h';
+import { esc, formatDate, downloadIcsEvent } from './utils.js?v=20261217h';
 
 export async function initCalendarPage() {
   const session = await requireUserSession();

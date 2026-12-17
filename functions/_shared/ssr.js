@@ -15,6 +15,7 @@ import {
   STATE_LANDINGS,
   TOOLS_CATALOG,
   getCanonicalBase,
+  getOrganisationLogoPath,
   slugify,
 } from './seoCatalog.js';
 import {
@@ -50,6 +51,18 @@ export function getOrgMonogram(name, abbr) {
   const words = src.split(/\s+/).filter(Boolean);
   if (words.length >= 2) return (words[0][0] + words[1][0] + (words[2]?.[0] || '')).toUpperCase();
   return src.slice(0, 3).toUpperCase();
+}
+
+export function renderOrgLogoHtml(name, abbr, slug, size = 'md', explicitLogo = null) {
+  const logoPath = explicitLogo || getOrganisationLogoPath(slug || abbr);
+  const label = abbr || name || 'Organisation';
+  if (logoPath) {
+    const sizeCls = size === 'sm' ? ' org-logo-box--sm' : size === 'lg' ? ' org-logo-box--lg' : '';
+    return `<div class="org-logo-box${sizeCls}"><img src="${escapeHtml(logoPath)}" alt="${escapeHtml(label)} logo" loading="lazy" decoding="async"></div>`;
+  }
+  const monogram = getOrgMonogram(name, abbr);
+  const monoCls = size === 'lg' ? ' org-monogram--lg' : '';
+  return `<div class="org-monogram${monoCls}" aria-hidden="true">${escapeHtml(monogram)}</div>`;
 }
 
 export function securityHeadersForHtml(extraHeaders = {}) {
@@ -98,7 +111,6 @@ export function renderStatusBadgeHtml(job) {
 }
 
 export function renderJobCardHtml(job) {
-  const monogram = getOrgMonogram(job.organisation_name, job.organisation_abbr);
   const salaryText = job.salary_min ? `&#8377;${Number(job.salary_min).toLocaleString('en-IN')}+` : escapeHtml(job.pay_level || '');
   const expText = job.experience_summary || 'Fresher eligible';
   const deadline = formatDisplayDate(job.application_end_date);
@@ -108,7 +120,7 @@ export function renderJobCardHtml(job) {
   return `<article class="job-card" data-job-id="${escapeHtml(job.job_id)}" data-href="${escapeHtml(href)}">
     <div class="job-card__top">
       <div class="job-card__identity">
-        <div class="org-monogram" aria-hidden="true">${escapeHtml(monogram)}</div>
+        ${renderOrgLogoHtml(job.organisation_name, job.organisation_abbr, job.organisation_slug, 'sm')}
         <span class="job-card__org">${escapeHtml(job.organisation_name || job.organisation_abbr || 'Government Organisation')}</span>
       </div>
       <div class="job-card__actions">
@@ -192,11 +204,11 @@ function renderDocument({
   <meta name="theme-color" content="#027F81">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="${SITE_NAME}">
-  <link rel="manifest" href="/manifest.webmanifest?v=20261216c">
-  <link rel="icon" href="/favicon.ico?v=20261216c" sizes="any">
-  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32x32.png?v=20261216c">
-  <link rel="icon" type="image/png" sizes="16x16" href="/assets/icons/favicon-16x16.png?v=20261216c">
-  <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261216c">
+  <link rel="manifest" href="/manifest.webmanifest?v=${ASSET_VERSION}">
+  <link rel="icon" href="/favicon.ico?v=${ASSET_VERSION}" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32x32.png?v=${ASSET_VERSION}">
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/icons/favicon-16x16.png?v=${ASSET_VERSION}">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=${ASSET_VERSION}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Aboreto&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -370,27 +382,28 @@ export function renderHomeSsrPage({ jobs = [], stats = null, env = {} }) {
     <section class="section section--alt">
       <div class="container">
         <div class="section__head">
-          <h2 class="section__title">Browse by Qualification, Tools &amp; Guides</h2>
+          <h2 class="section__title">Explore</h2>
           <a href="/tools" class="btn btn--ghost btn--sm">All Tools</a>
         </div>
-        <div class="chip-bar" style="flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-          <a href="/jobs/qualification/10th-pass" class="filter-chip">10th Pass Jobs</a>
-          <a href="/jobs/qualification/12th-pass" class="filter-chip">12th Pass Jobs</a>
-          <a href="/jobs/qualification/iti" class="filter-chip">ITI Jobs</a>
-          <a href="/jobs/qualification/diploma" class="filter-chip">Diploma Jobs</a>
-          <a href="/jobs/qualification/btech" class="filter-chip">B.Tech Jobs</a>
-          <a href="/jobs/qualification/any-degree" class="filter-chip">Any Degree Jobs</a>
-          <a href="/jobs/branch/computer-science" class="filter-chip">CSE &amp; IT Jobs</a>
-          <a href="/jobs/without-interview" class="filter-chip">Without Interview</a>
-          <a href="/jobs/without-gate" class="filter-chip">Without GATE</a>
-          <a href="/organisations" class="filter-chip">Recruiting Organisations</a>
+        <div class="chip-bar" style="flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <a href="/jobs/qualification/10th-pass" class="filter-chip">10th Pass</a>
+          <a href="/jobs/qualification/12th-pass" class="filter-chip">12th Pass</a>
+          <a href="/jobs/qualification/iti" class="filter-chip">ITI</a>
+          <a href="/jobs/qualification/diploma" class="filter-chip">Diploma</a>
+          <a href="/jobs/qualification/btech" class="filter-chip">B.Tech</a>
+          <a href="/jobs/qualification/any-degree" class="filter-chip">Any Degree</a>
+          <a href="/jobs/branch/computer-science" class="filter-chip">CSE &amp; IT</a>
+          <a href="/jobs/without-interview" class="filter-chip">No Interview</a>
+          <a href="/jobs/without-gate" class="filter-chip">No GATE</a>
+          <a href="/organisations" class="filter-chip">Organisations</a>
         </div>
         <div class="chip-bar" style="flex-wrap:wrap;gap:8px;">
           <a href="/tools/eligibility-checker" class="filter-chip">Eligibility Checker</a>
           <a href="/tools/age-calculator" class="filter-chip">Age Calculator</a>
-          <a href="/tools/cutoff-age-calculator" class="filter-chip">Cut-off Age Calculator</a>
-          <a href="/tools/negative-marking-calculator" class="filter-chip">Negative Marking Calculator</a>
-          <a href="/guides" class="filter-chip">Recruitment Guides</a>
+          <a href="/tools/cutoff-age-calculator" class="filter-chip">Cut-off Age</a>
+          <a href="/tools/salary-calculator" class="filter-chip">Salary Calculator</a>
+          <a href="/tools/negative-marking-calculator" class="filter-chip">Negative Marking</a>
+          <a href="/guides" class="filter-chip">Guides</a>
         </div>
       </div>
     </section>
@@ -443,7 +456,7 @@ export function renderHomeSsrPage({ jobs = [], stats = null, env = {} }) {
 
   return renderDocument({
     env,
-    title: 'GovtMatch — Government Jobs Matching Your Eligibility',
+    title: 'GovtMatch | Government Jobs Matching Your Eligibility',
     description: 'GovtMatch matches Indian government jobs across Central, State, and PSU notifications to your exact age, education, category, and experience.',
     canonicalPath: '/',
     schemas: [buildOrganizationSchema(env), buildWebSiteSchema(env)],
@@ -474,13 +487,10 @@ export function renderJobsDirectorySsrPage({
       ? `<div class="jobs-cards-stack">${jobs.map(renderJobCardHtml).join('')}</div>`
       : renderEmptyStateHtml(emptyTitle, emptyDesc, '/jobs', 'View All Jobs');
 
-  const bodyHtml = `<main id="main-content" class="container" style="padding-top:16px;padding-bottom:32px;">
+  const bodyHtml = `<main id="main-content" class="container" style="padding-top:14px;padding-bottom:28px;">
     ${renderBreadcrumbs(breadcrumbs)}
-    <div style="margin-bottom:14px;">
-      <h1 style="font-size:1.35rem;font-weight:700;color:var(--navy);margin-bottom:4px;">${escapeHtml(h1)}</h1>
-      <p style="font-size:0.875rem;color:var(--text-secondary);max-width:740px;">${escapeHtml(description)}</p>
-      ${introHtml}
-    </div>
+    <h1 style="font-size:1.25rem;font-weight:700;color:var(--navy);margin-bottom:10px;">${escapeHtml(h1)}</h1>
+    ${introHtml}
 
     <div class="chip-bar" style="margin-bottom:14px;">
       <a href="/jobs" class="filter-chip${canonicalPath === '/jobs' ? ' is-active' : ''}">All</a>
@@ -693,7 +703,7 @@ export function renderJobDetailSsrPage({ job, relatedJobs = [], relatedUpdates =
   const yearMatch = /\b(202[4-9]|203[0-5])\b/.exec(`${job.job_title} ${job.application_start_date || ''}`);
   const yr = yearMatch ? ` ${yearMatch[1]}` : '';
 
-  const pageTitle = job.seo_title || `${orgName} ${job.job_title}${yr ? '' : ' Recruitment'} – Eligibility, Age Limit & Apply Online | GovtMatch`;
+  const pageTitle = job.seo_title || `${orgName} ${job.job_title}${yr ? '' : ' Recruitment'} | Eligibility & Apply Online | GovtMatch`;
   const pageDesc =
     job.meta_description ||
     `Check ${orgName} ${job.job_title} eligibility, qualification (${job.qualification_summary || 'check official PDF'}), age limit, vacancies, selection process, and last date to apply.`;
@@ -732,14 +742,17 @@ export function renderJobDetailSsrPage({ job, relatedJobs = [], relatedUpdates =
     ${renderBreadcrumbs(breadcrumbs)}
     <article class="card" style="padding:16px;margin-bottom:16px;">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
-        <div>
-          <div style="font-size:0.8125rem;color:var(--primary-dark);font-weight:600;">
-            <a href="/organisations/${escapeHtml(job.organisation_slug)}" style="color:inherit;">${escapeHtml(orgName)}</a>
-            ${job.advertisement_number ? ` &middot; Advt No: ${escapeHtml(job.advertisement_number)}` : ''}
-          </div>
-          <h1 style="font-size:1.35rem;font-weight:700;color:var(--navy);margin:4px 0;">${escapeHtml(job.job_title)}</h1>
-          <div style="font-size:0.8125rem;color:var(--text-secondary);">
-            ${escapeHtml(job.recruitment_category || job.recruitment_scope)} &middot; ${escapeHtml(job.employment_type)} &middot; ${escapeHtml(locations.join(', '))}
+        <div class="org-header-identity">
+          ${renderOrgLogoHtml(orgName, job.organisation_abbr, job.organisation_slug, 'md')}
+          <div>
+            <div style="font-size:0.8125rem;color:var(--primary-dark);font-weight:600;">
+              <a href="/organisations/${escapeHtml(job.organisation_slug)}" style="color:inherit;">${escapeHtml(orgName)}</a>
+              ${job.advertisement_number ? ` &middot; Advt: ${escapeHtml(job.advertisement_number)}` : ''}
+            </div>
+            <h1 style="font-size:1.3rem;font-weight:700;color:var(--navy);margin:4px 0;">${escapeHtml(job.job_title)}</h1>
+            <div style="font-size:0.8125rem;color:var(--text-secondary);">
+              ${escapeHtml(job.recruitment_category || job.recruitment_scope)} &middot; ${escapeHtml(job.employment_type)} &middot; ${escapeHtml(locations.join(', '))}
+            </div>
           </div>
         </div>
         <div>${renderStatusBadgeHtml(job)}</div>
@@ -758,11 +771,11 @@ export function renderJobDetailSsrPage({ job, relatedJobs = [], relatedUpdates =
 
       <div id="ssr-job-eligibility-box" data-job-id="${escapeHtml(job.job_id)}" style="margin-bottom:14px;">
         <div class="card" style="padding:12px;background:var(--gradient-soft);border-color:var(--border-teal);">
-          <strong style="color:var(--navy);font-size:0.875rem;">Personalised Eligibility Verification</strong>
-          <p style="font-size:0.8125rem;color:var(--text-secondary);margin:4px 0 8px;">Sign in or use the Eligibility Checker to verify your exact age, category relaxation, branch, and qualification cut-off date against this recruitment.</p>
+          <strong style="color:var(--navy);font-size:0.875rem;">Check Eligibility</strong>
+          <p style="font-size:0.8125rem;color:var(--text-secondary);margin:4px 0 8px;">Compare your age, category, qualification, and branch against this notice.</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <a href="/login?redirect=${encodeURIComponent(canonicalPath)}" class="btn btn--primary btn--sm">Check My Eligibility</a>
-            <a href="/tools/cutoff-age-calculator${job.age_cutoff_date ? '?cutoff=' + encodeURIComponent(job.age_cutoff_date) : ''}" class="btn btn--secondary btn--sm">Calculate Cut-off Age</a>
+            <a href="/tools/cutoff-age-calculator${job.age_cutoff_date ? '?cutoff=' + encodeURIComponent(job.age_cutoff_date) : ''}" class="btn btn--secondary btn--sm">Cut-off Age</a>
           </div>
         </div>
       </div>
@@ -872,10 +885,10 @@ export function renderOrganisationSsrPage({ org, activeJobs = [], closedJobs = [
   const name = org.organisation_name || org.name || org.abbr;
   const abbr = org.abbreviation || org.abbr || '';
   const slug = org.slug || slugify(abbr || name);
-  const title = org.seo_title || `${abbr ? abbr + ' Recruitment' : name} 2027 — Latest Notifications & Eligibility | GovtMatch`;
+  const title = org.seo_title || `${abbr ? abbr + ' Recruitment 2027' : name + ' Recruitment'} | GovtMatch`;
   const description =
     org.meta_description ||
-    `View current verified ${name}${abbr ? ` (${abbr})` : ''} recruitment notifications, eligibility criteria, application deadlines, and official careers website links.`;
+    `View verified ${name}${abbr ? ` (${abbr})` : ''} recruitment notifications, eligibility criteria, application deadlines, and official careers portal.`;
   const canonicalPath = `/organisations/${slug}`;
   const breadcrumbs = [
     { name: 'Home', url: '/' },
@@ -885,29 +898,33 @@ export function renderOrganisationSsrPage({ org, activeJobs = [], closedJobs = [
 
   const hasContent = activeJobs.length > 0 || closedJobs.length > 0 || PRIORITY_ORGANISATIONS.some((p) => p.slug === slug);
 
-  const bodyHtml = `<main id="main-content" class="container" style="padding-top:16px;padding-bottom:32px;">
+  const bodyHtml = `<main id="main-content" class="container" style="padding-top:14px;padding-bottom:32px;">
     ${renderBreadcrumbs(breadcrumbs)}
-    <section class="card" style="padding:16px;margin-bottom:16px;">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
-        <div>
-          <span class="badge badge--teal" style="margin-bottom:6px;">${escapeHtml(org.recruitment_category || org.category || 'Government Recruitment')}</span>
-          <h1 style="font-size:1.35rem;font-weight:700;color:var(--navy);margin-bottom:6px;">${escapeHtml(name)}${abbr && abbr !== name ? ` (${escapeHtml(abbr)})` : ''}</h1>
-          <p style="font-size:0.875rem;color:var(--text-secondary);max-width:760px;">${escapeHtml(org.overview || description)}</p>
+    <section class="card" style="padding:14px;margin-bottom:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+        <div class="org-header-identity">
+          ${renderOrgLogoHtml(name, abbr, slug, 'lg', org.logo)}
+          <div>
+            <h1 style="font-size:1.25rem;font-weight:700;color:var(--navy);line-height:1.25;">${escapeHtml(abbr || name)}</h1>
+            ${abbr && abbr !== name ? `<div style="font-size:0.8125rem;color:var(--text-secondary);margin-top:2px;">${escapeHtml(name)}</div>` : ''}
+            <div style="font-size:0.75rem;font-weight:600;color:var(--primary-dark);margin-top:2px;">${escapeHtml(org.recruitment_category || org.category || 'Government Recruitment')}</div>
+          </div>
         </div>
         ${org.official_website || org.website ? `<a href="${escapeHtml(org.official_website || org.website)}" target="_blank" rel="noopener noreferrer" class="btn btn--secondary btn--sm">Official Website</a>` : ''}
       </div>
+      ${org.overview ? `<p style="font-size:0.8125rem;color:var(--text-secondary);margin-top:10px;">${escapeHtml(org.overview)}</p>` : ''}
     </section>
 
     <section style="margin-bottom:18px;">
-      <h2 style="font-size:1.05rem;font-weight:700;color:var(--navy);margin-bottom:10px;">Current Verified Notifications (${activeJobs.length})</h2>
+      <h2 style="font-size:1.05rem;font-weight:700;color:var(--navy);margin-bottom:10px;">Active Notifications${activeJobs.length > 0 ? ` (${activeJobs.length})` : ''}</h2>
       ${
         activeJobs.length > 0
           ? `<div class="grid-2">${activeJobs.map(renderJobCardHtml).join('')}</div>`
           : renderEmptyStateHtml(
-              `No active ${abbr || name} notifications currently open`,
-              `GovtMatch only lists verified notifications from official ${abbr || name} recruitment portals. Check back soon or verify past notices below.`,
+              `No active ${abbr || name} notifications right now`,
+              '',
               '/jobs',
-              'Explore Active Recruitments'
+              'Explore Active Jobs'
             )
       }
     </section>
@@ -945,33 +962,68 @@ export function renderOrganisationsDirectorySsrPage({ orgs = [], env = {} }) {
     { name: 'Home', url: '/' },
     { name: 'Recruiting Organisations', url: '/organisations' },
   ];
-  const bodyHtml = `<main id="main-content" class="container" style="padding-top:16px;padding-bottom:32px;">
+  const bodyHtml = `<main id="main-content" class="container" style="padding-top:14px;padding-bottom:32px;">
     ${renderBreadcrumbs(breadcrumbs)}
-    <h1 style="font-size:1.35rem;font-weight:700;color:var(--navy);margin-bottom:6px;">Indian Government &amp; PSU Recruiting Organisations</h1>
-    <p style="font-size:0.875rem;color:var(--text-secondary);margin-bottom:16px;">Browse official recruitment portals, active vacancies, and historical notifications across Central agencies, PSUs, Railways, and Banks.</p>
-    <div class="grid-3">
+    <h1 style="font-size:1.25rem;font-weight:700;color:var(--navy);margin-bottom:12px;">Recruiting Organisations</h1>
+
+    <form id="org-search-form" class="org-search-bar" role="search">
+      <label for="org-search-input" class="sr-only">Search recruiting organisations</label>
+      <input id="org-search-input" type="search" class="form-control" placeholder="Search organisations (BEL, ISRO, UPSC...)" autocomplete="off">
+    </form>
+
+    <div id="org-sector-chips" class="chip-bar" style="margin-bottom:10px;" role="group" aria-label="Filter by sector">
+      <button type="button" class="filter-chip is-active" data-sector="all">All</button>
+      <button type="button" class="filter-chip" data-sector="central">Central</button>
+      <button type="button" class="filter-chip" data-sector="state">State</button>
+      <button type="button" class="filter-chip" data-sector="psu">PSU</button>
+      <button type="button" class="filter-chip" data-sector="banking">Banking</button>
+      <button type="button" class="filter-chip" data-sector="railways">Railways</button>
+      <button type="button" class="filter-chip" data-sector="research">Research</button>
+      <button type="button" class="filter-chip" data-sector="defence">Defence</button>
+    </div>
+
+    <div id="org-count" style="font-size:0.75rem;color:var(--text-secondary);margin-bottom:10px;">${orgs.length} ${orgs.length === 1 ? 'organisation' : 'organisations'}</div>
+
+    <div id="org-cards-grid" class="org-grid">
       ${orgs
-        .map(
-          (o) => `<a href="/organisations/${escapeHtml(o.slug)}" class="sector-row">
-            <div class="sector-row__left">
-              <span class="org-monogram" style="font-size:0.65rem;padding:0 3px;">${escapeHtml((o.abbr || o.name).split(/\s+/)[0].slice(0, 5).toUpperCase())}</span>
-              <div><div class="sector-row__title">${escapeHtml(o.abbr ? `${o.abbr} — ${o.name}` : o.name)}</div><div class="sector-row__desc">${escapeHtml(o.category || 'Government')} &middot; ${o.activeCount || 0} open</div></div>
+        .map((o) => {
+          const shortTitle = o.abbr || o.name;
+          const fullName = o.abbr && o.abbr !== o.name ? o.name : '';
+          const sectorsList = Array.isArray(o.sectors) && o.sectors.length
+            ? o.sectors.map((s) => String(s).toLowerCase())
+            : [String(o.category || 'central').toLowerCase()];
+          const sectorLabel = o.category || 'Government';
+          const countLabel = o.activeCount > 0
+            ? ` &middot; ${o.activeCount} active ${o.activeCount === 1 ? 'job' : 'jobs'}`
+            : '';
+          const searchHaystack = `${shortTitle} ${o.name || ''} ${sectorLabel} ${sectorsList.join(' ')}`.toLowerCase();
+
+          return `<a href="/organisations/${escapeHtml(o.slug)}" class="org-card" data-sectors="${escapeHtml(sectorsList.join(','))}" data-search="${escapeHtml(searchHaystack)}">
+            ${renderOrgLogoHtml(o.name, o.abbr, o.slug, 'md', o.logo)}
+            <div class="org-card__body">
+              <div class="org-card__abbr">${escapeHtml(shortTitle)}</div>
+              ${fullName ? `<div class="org-card__name">${escapeHtml(fullName)}</div>` : ''}
+              <div class="org-card__meta">${escapeHtml(sectorLabel)}${countLabel}</div>
             </div>
-            <svg class="icon icon--sm" style="color:var(--text-secondary);" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-chevron-right"></use></svg>
-          </a>`
-        )
+            <svg class="icon icon--sm org-card__chev" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-chevron-right"></use></svg>
+          </a>`;
+        })
         .join('')}
+    </div>
+
+    <div id="org-empty-filter" hidden>
+      ${renderEmptyStateHtml('No matching organisations', 'Try another organisation name or sector filter.', '', '')}
     </div>
   </main>`;
 
   return renderDocument({
     env,
-    title: 'Recruiting Organisations — SSC, UPSC, RRB, ISRO, DRDO, PSUs & Banks | GovtMatch',
-    description: 'Explore Central, PSU, Railway, Research, Healthcare, and Banking recruiting organisations tracked by GovtMatch.',
+    title: 'Recruiting Organisations | GovtMatch',
+    description: 'Explore Central, State, PSU, Banking, Railways, Research, and Defence recruiting organisations on GovtMatch.',
     canonicalPath: '/organisations',
     schemas: [buildBreadcrumbSchema(breadcrumbs, env)],
     bodyHtml,
-    bootPage: 'ssr',
+    bootPage: 'organisations',
   });
 }
 
@@ -984,19 +1036,18 @@ export function renderStateSsrPage({ stateCfg, stateJobs = [], centralPostedHere
     { name: stateCfg.name, url: canonicalPath },
   ];
   const totalCount = stateJobs.length + centralPostedHere.length;
-  const bodyHtml = `<main id="main-content" class="container" style="padding-top:16px;padding-bottom:32px;">
+  const bodyHtml = `<main id="main-content" class="container" style="padding-top:14px;padding-bottom:32px;">
     ${renderBreadcrumbs(breadcrumbs)}
-    <h1 style="font-size:1.35rem;font-weight:700;color:var(--navy);margin-bottom:4px;">${escapeHtml(stateCfg.h1)}</h1>
-    <p style="font-size:0.875rem;color:var(--text-secondary);margin-bottom:16px;">${escapeHtml(stateCfg.description)} Domicile rules and state PSC recruitment authority are clearly separated from Central postings located in ${escapeHtml(stateCfg.name)}.</p>
+    <h1 style="font-size:1.25rem;font-weight:700;color:var(--navy);margin-bottom:14px;">${escapeHtml(stateCfg.h1)}</h1>
 
     <section style="margin-bottom:20px;">
       <h2 style="font-size:1.05rem;font-weight:700;color:var(--navy);margin-bottom:10px;">${escapeHtml(stateCfg.name)} State Government Recruitment (${stateJobs.length})</h2>
-      ${stateJobs.length ? `<div class="grid-2">${stateJobs.map(renderJobCardHtml).join('')}</div>` : renderEmptyStateHtml(`No active ${stateCfg.name} State Govt notifications published yet`, 'Only verified state-authority notifications appear here.', '/jobs/state-government', 'All State Jobs')}
+      ${stateJobs.length ? `<div class="grid-2">${stateJobs.map(renderJobCardHtml).join('')}</div>` : renderEmptyStateHtml(`No active ${stateCfg.name} State Govt notifications published yet`, '', '/jobs/state-government', 'All State Jobs')}
     </section>
 
     <section style="margin-bottom:20px;">
       <h2 style="font-size:1.05rem;font-weight:700;color:var(--navy);margin-bottom:10px;">Central &amp; PSU Jobs with Postings in ${escapeHtml(stateCfg.name)} (${centralPostedHere.length})</h2>
-      ${centralPostedHere.length ? `<div class="grid-2">${centralPostedHere.map(renderJobCardHtml).join('')}</div>` : renderEmptyStateHtml(`No Central or PSU location-specific postings in ${stateCfg.name} right now`, 'Check All-India Central and PSU openings across India.', '/jobs/central-government', 'Central Govt Jobs')}
+      ${centralPostedHere.length ? `<div class="grid-2">${centralPostedHere.map(renderJobCardHtml).join('')}</div>` : renderEmptyStateHtml(`No Central or PSU location-specific postings in ${stateCfg.name} right now`, '', '/jobs/central-government', 'Central Govt Jobs')}
     </section>
   </main>`;
 
@@ -1069,10 +1120,45 @@ export function renderToolSsrPage({ tool, upcomingJobs = [], env = {} }) {
       </div>
       <div id="t-calc-result" class="card" style="margin-top:12px;padding:12px;background:var(--bg-subtle);" aria-live="polite">Overlapping intervals are automatically merged so duration is never double-counted.</div>
     </div>`;
+  } else if (tool.slug === 'salary-calculator') {
+    toolInteractiveHtml = `<div class="card" style="padding:16px;" data-tool-widget="salary-calculator">
+      <div class="grid-2" style="gap:12px;">
+        <div class="form-group"><label class="form-label" for="t-pay-level">7th CPC Pay Level</label>
+          <select id="t-pay-level" class="form-control">
+            <option value="1">Level 1 (Basic &#8377;18,000)</option>
+            <option value="2">Level 2 (Basic &#8377;19,900)</option>
+            <option value="3">Level 3 (Basic &#8377;21,700)</option>
+            <option value="4">Level 4 (Basic &#8377;25,500)</option>
+            <option value="5">Level 5 (Basic &#8377;29,200)</option>
+            <option value="6">Level 6 (Basic &#8377;35,400)</option>
+            <option value="7" selected>Level 7 (Basic &#8377;44,900)</option>
+            <option value="8">Level 8 (Basic &#8377;47,600)</option>
+            <option value="9">Level 9 (Basic &#8377;53,100)</option>
+            <option value="10">Level 10 (Basic &#8377;56,100)</option>
+            <option value="11">Level 11 (Basic &#8377;67,700)</option>
+            <option value="12">Level 12 (Basic &#8377;78,800)</option>
+            <option value="13">Level 13 (Basic &#8377;1,23,100)</option>
+          </select>
+        </div>
+        <div class="form-group"><label class="form-label" for="t-basic-pay">Basic Pay (&#8377;)</label><input id="t-basic-pay" type="number" min="0" step="100" class="form-control" value="44900"></div>
+        <div class="form-group"><label class="form-label" for="t-da-pct">Dearness Allowance (%)</label><input id="t-da-pct" type="number" min="0" max="200" step="1" class="form-control" value="53"></div>
+        <div class="form-group"><label class="form-label" for="t-hra-pct">HRA City Class</label>
+          <select id="t-hra-pct" class="form-control">
+            <option value="30" selected>Class X City (30%)</option>
+            <option value="20">Class Y City (20%)</option>
+            <option value="10">Class Z City (10%)</option>
+            <option value="0">Quarters Provided (0%)</option>
+          </select>
+        </div>
+        <div class="form-group"><label class="form-label" for="t-ta-amt">Transport Allowance (&#8377;)</label><input id="t-ta-amt" type="number" min="0" step="100" class="form-control" value="3600"></div>
+      </div>
+      <button type="button" id="t-salary-btn" class="btn btn--primary" style="margin-top:8px;">Calculate Salary</button>
+      <div id="t-calc-result" class="card" style="margin-top:12px;padding:12px;background:var(--bg-subtle);" aria-live="polite">Calculating pay estimate...</div>
+    </div>`;
   } else if (tool.slug === 'exam-calendar') {
     toolInteractiveHtml = `<section>
-      <h2 style="font-size:1.05rem;font-weight:700;color:var(--navy);margin-bottom:10px;">Upcoming Application Deadlines &amp; Notifications (${upcomingJobs.length})</h2>
-      ${upcomingJobs.length ? `<div class="grid-2">${upcomingJobs.slice(0, 12).map(renderJobCardHtml).join('')}</div>` : renderEmptyStateHtml('No upcoming deadlines published yet', 'Active closing dates appear here as soon as notifications are published.', '/jobs', 'Browse Jobs')}
+      <h2 style="font-size:1.05rem;font-weight:700;color:var(--navy);margin-bottom:10px;">Upcoming Deadlines (${upcomingJobs.length})</h2>
+      ${upcomingJobs.length ? `<div class="grid-2">${upcomingJobs.slice(0, 12).map(renderJobCardHtml).join('')}</div>` : renderEmptyStateHtml('No upcoming deadlines published yet', '', '/jobs', 'Browse Jobs')}
     </section>`;
   } else {
     toolInteractiveHtml = `<div class="card" style="padding:16px;" data-tool-widget="${escapeHtml(tool.slug)}">
@@ -1094,18 +1180,25 @@ export function renderToolSsrPage({ tool, upcomingJobs = [], env = {} }) {
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
         <button type="button" id="t-finder-btn" class="btn btn--primary">Open Matching Jobs</button>
-        <a href="/login?intent=start" class="btn btn--secondary">Create Full Eligibility Profile</a>
+        <a href="/login?intent=start" class="btn btn--secondary">Create Eligibility Profile</a>
       </div>
     </div>`;
   }
 
-  const bodyHtml = `<main id="main-content" class="container" style="padding-top:16px;padding-bottom:32px;">
+  const bodyHtml = `<main id="main-content" class="container" style="padding-top:14px;padding-bottom:32px;">
     ${renderBreadcrumbs(breadcrumbs)}
-    <h1 style="font-size:1.35rem;font-weight:700;color:var(--navy);margin-bottom:4px;">${escapeHtml(tool.h1)}</h1>
-    <p style="font-size:0.875rem;color:var(--text-secondary);margin-bottom:16px;max-width:740px;">${escapeHtml(tool.description)}</p>
+    <h1 style="font-size:1.25rem;font-weight:700;color:var(--navy);margin-bottom:12px;">${escapeHtml(tool.h1)}</h1>
     ${toolInteractiveHtml}
-    <section class="card" style="padding:14px;margin-top:18px;">
-      <h2 style="font-size:0.95rem;font-weight:700;color:var(--navy);margin-bottom:8px;">More GovtMatch Recruitment Tools &amp; Categories</h2>
+    ${
+      tool.formula
+        ? `<details class="accordion" style="margin-top:14px;">
+            <summary>How it works <svg class="icon icon--sm" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-chevron-right"></use></svg></summary>
+            <div class="accordion__body">${escapeHtml(tool.formula)}</div>
+          </details>`
+        : ''
+    }
+    <section class="card" style="padding:14px;margin-top:14px;">
+      <h2 style="font-size:0.9rem;font-weight:700;color:var(--navy);margin-bottom:8px;">Tools</h2>
       <div class="chip-bar" style="flex-wrap:wrap;gap:8px;">
         ${Object.values(TOOLS_CATALOG).map((t) => `<a href="/tools/${escapeHtml(t.slug)}" class="filter-chip${t.slug === tool.slug ? ' is-active' : ''}">${escapeHtml(t.h1)}</a>`).join('')}
       </div>
@@ -1125,19 +1218,16 @@ export function renderToolSsrPage({ tool, upcomingJobs = [], env = {} }) {
 
 export function renderToolsDirectorySsrPage({ env = {} }) {
   const breadcrumbs = [{ name: 'Home', url: '/' }, { name: 'Tools', url: '/tools' }];
-  const bodyHtml = `<main id="main-content" class="container" style="padding-top:16px;padding-bottom:32px;">
+  const bodyHtml = `<main id="main-content" class="container" style="padding-top:14px;padding-bottom:32px;">
     ${renderBreadcrumbs(breadcrumbs)}
-    <h1 style="font-size:1.35rem;font-weight:700;color:var(--navy);margin-bottom:6px;">Free Government Exam &amp; Eligibility Tools</h1>
-    <p style="font-size:0.875rem;color:var(--text-secondary);margin-bottom:16px;">Accurate, rule-based calculators for Indian government job aspirants.</p>
-    <div class="grid-3">
+    <h1 style="font-size:1.25rem;font-weight:700;color:var(--navy);margin-bottom:14px;">Tools</h1>
+    <div class="tools-grid">
       ${Object.values(TOOLS_CATALOG)
         .map(
-          (t) => `<a href="/tools/${escapeHtml(t.slug)}" class="sector-row">
-            <div class="sector-row__left">
-              <span class="sector-row__icon"><svg class="icon icon--sm" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-sliders"></use></svg></span>
-              <div><div class="sector-row__title">${escapeHtml(t.h1)}</div><div class="sector-row__desc">${escapeHtml(t.description)}</div></div>
-            </div>
-            <svg class="icon icon--sm" style="color:var(--text-secondary);" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-chevron-right"></use></svg>
+          (t) => `<a href="/tools/${escapeHtml(t.slug)}" class="tool-card">
+            <span class="sector-row__icon"><svg class="icon icon--sm" aria-hidden="true"><use href="/assets/svg/icons.svg#${escapeHtml(t.icon || 'icon-sliders')}"></use></svg></span>
+            <div class="tool-card__body"><div class="tool-card__title">${escapeHtml(t.h1)}</div>${t.short ? `<div class="tool-card__desc">${escapeHtml(t.short)}</div>` : ''}</div>
+            <svg class="icon icon--sm" style="color:var(--text-secondary);flex-shrink:0;" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-chevron-right"></use></svg>
           </a>`
         )
         .join('')}
@@ -1146,8 +1236,8 @@ export function renderToolsDirectorySsrPage({ env = {} }) {
 
   return renderDocument({
     env,
-    title: 'Government Job Eligibility Checker, Age & Score Calculators | GovtMatch',
-    description: 'Free government recruitment tools: eligibility checker, cut-off age calculator, negative marking calculator, and overlap-safe work experience calculator.',
+    title: 'Tools | GovtMatch',
+    description: 'Government recruitment calculators: age cut-off, eligibility checker, 7th CPC salary, exam score, and experience calculators.',
     canonicalPath: '/tools',
     schemas: [buildBreadcrumbSchema(breadcrumbs, env)],
     bodyHtml,
@@ -1204,10 +1294,9 @@ export function renderGuideSsrPage({ guide, env = {} }) {
 
 export function renderGuidesDirectorySsrPage({ guides = [], env = {} }) {
   const breadcrumbs = [{ name: 'Home', url: '/' }, { name: 'Guides', url: '/guides' }];
-  const bodyHtml = `<main id="main-content" class="container" style="padding-top:16px;padding-bottom:32px;">
+  const bodyHtml = `<main id="main-content" class="container" style="padding-top:14px;padding-bottom:32px;">
     ${renderBreadcrumbs(breadcrumbs)}
-    <h1 style="font-size:1.35rem;font-weight:700;color:var(--navy);margin-bottom:6px;">Government Recruitment &amp; Eligibility Guides</h1>
-    <p style="font-size:0.875rem;color:var(--text-secondary);margin-bottom:16px;">Accurate editorial guides backed by official recruitment frameworks.</p>
+    <h1 style="font-size:1.25rem;font-weight:700;color:var(--navy);margin-bottom:14px;">Guides</h1>
     <div class="grid-2">
       ${guides
         .map(
@@ -1235,10 +1324,9 @@ export function renderGuidesDirectorySsrPage({ guides = [], env = {} }) {
 
 export function renderUpdatesDirectorySsrPage({ updates = [], env = {} }) {
   const breadcrumbs = [{ name: 'Home', url: '/' }, { name: 'Updates', url: '/updates' }];
-  const bodyHtml = `<main id="main-content" class="container" style="padding-top:16px;padding-bottom:32px;">
+  const bodyHtml = `<main id="main-content" class="container" style="padding-top:14px;padding-bottom:32px;">
     ${renderBreadcrumbs(breadcrumbs)}
-    <h1 style="font-size:1.35rem;font-weight:700;color:var(--navy);margin-bottom:6px;">Official Recruitment Updates, Admit Cards &amp; Results</h1>
-    <p style="font-size:0.875rem;color:var(--text-secondary);margin-bottom:16px;">Verified corrigendums, deadline extensions, exam schedules, admit cards, answer keys, and final results.</p>
+    <h1 style="font-size:1.25rem;font-weight:700;color:var(--navy);margin-bottom:14px;">Updates</h1>
     ${
       updates.length > 0
         ? `<div class="grid-2">${updates
@@ -1288,7 +1376,7 @@ export function renderUpdateDetailSsrPage({ update, relatedJob = null, env = {} 
   return renderDocument({
     env,
     title: `${update.seo_title || update.update_title} | GovtMatch`,
-    description: update.meta_description || update.description || `${update.update_title} — official government recruitment update on GovtMatch.`,
+    description: update.meta_description || update.description || `${update.update_title} | Official update on GovtMatch.`,
     canonicalPath,
     schemas: [buildBreadcrumbSchema(breadcrumbs, env)],
     bodyHtml,

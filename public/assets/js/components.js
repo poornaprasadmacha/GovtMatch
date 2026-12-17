@@ -2,7 +2,7 @@
  * GovtMatch - Reusable UI Shell, SVG Logo, Compact Job Cards & Mobile Navigation
  */
 
-import { esc, safeJson, formatDate, daysUntil } from './utils.js?v=20261217g';
+import { esc, safeJson, formatDate, daysUntil } from './utils.js?v=20261217h';
 
 export function iconSvg(id, cls = 'icon') {
   return `<svg class="${esc(cls)}" aria-hidden="true"><use href="/assets/svg/icons.svg#${esc(id)}"></use></svg>`;
@@ -349,9 +349,42 @@ export function getOrgMonogram(name, abbr) {
   return src.slice(0, 3).toUpperCase();
 }
 
+const ORG_LOGO_MAP = {
+  bel: '/assets/images/organisations/bel.webp',
+  hal: '/assets/images/organisations/hal.webp',
+  csir: '/assets/images/organisations/csir.webp',
+  ibps: '/assets/images/organisations/ibps.webp',
+  'exim-bank': '/assets/images/organisations/exim-bank.webp',
+  eximbank: '/assets/images/organisations/exim-bank.webp',
+  aiims: '/assets/images/organisations/aiims.webp',
+  bhel: '/assets/images/organisations/bhel.svg',
+  ecil: '/assets/images/organisations/ecil.svg',
+  gail: '/assets/images/organisations/gail.svg',
+  icar: '/assets/images/organisations/icar.svg',
+  iocl: '/assets/images/organisations/iocl.svg',
+  isro: '/assets/images/organisations/isro.svg',
+  ntpc: '/assets/images/organisations/ntpc.svg',
+  ongc: '/assets/images/organisations/ongc.svg',
+  rbi: '/assets/images/organisations/rbi.svg',
+  rrb: '/assets/images/organisations/rrb.svg',
+  sail: '/assets/images/organisations/sail.svg',
+  sbi: '/assets/images/organisations/sbi.svg',
+};
+
+export function getOrgLogoPath(slug, abbr) {
+  const keys = [slug, abbr]
+    .filter(Boolean)
+    .map((v) => String(v).toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, ''));
+  for (const k of keys) {
+    if (ORG_LOGO_MAP[k]) return ORG_LOGO_MAP[k];
+  }
+  return null;
+}
+
 export function renderJobCard(job, { showSave = true, isSaved = false, selected = false } = {}) {
   const eligStatus = job.eligibility_status || job.eligibility?.overall_status || null;
   const monogram = getOrgMonogram(job.organisation_name, job.organisation_abbr);
+  const logoPath = getOrgLogoPath(job.organisation_slug, job.organisation_abbr);
   const salaryText = job.salary_min
     ? `₹${Number(job.salary_min).toLocaleString('en-IN')}+`
     : (job.pay_level || '');
@@ -364,7 +397,7 @@ export function renderJobCard(job, { showSave = true, isSaved = false, selected 
     <article class="job-card ${selected ? 'is-selected' : ''}" data-job-id="${esc(job.job_id)}" data-href="${esc(jobUrl)}">
       <div class="job-card__top">
         <div class="job-card__identity">
-          <div class="org-monogram" aria-hidden="true">${esc(monogram)}</div>
+          ${logoPath ? `<div class="org-logo-box org-logo-box--sm"><img src="${esc(logoPath)}" alt="${esc(job.organisation_abbr || job.organisation_name || 'Organisation')} logo" loading="lazy" decoding="async"></div>` : `<div class="org-monogram" aria-hidden="true">${esc(monogram)}</div>`}
           <span class="job-card__org">${esc(job.organisation_name || job.organisation_abbr || 'Government Organisation')}</span>
         </div>
         <div class="job-card__actions">

@@ -1,5 +1,5 @@
 import { executeDbAction, isDatabaseConfigured } from '../_shared/database.js';
-import { PRIORITY_ORGANISATIONS, buildOrgSlug } from '../_shared/seoCatalog.js';
+import { PRIORITY_ORGANISATIONS, buildOrgSlug, getOrganisationLogoPath } from '../_shared/seoCatalog.js';
 import { filterJobsByOrganisation, todayIstDateStr } from '../_shared/jobMatcher.js';
 import { renderOrganisationSsrPage } from '../_shared/ssr.js';
 import {
@@ -39,11 +39,13 @@ export async function onRequestGet({ request, env, params, waitUntil }) {
     const seedOrg = PRIORITY_ORGANISATIONS.find((o) => o.slug === slug);
     if (!dbOrg && !seedOrg) return notFoundResponse(env, 'Recruiting Organisation Not Found');
 
+    const resolvedLogo = seedOrg?.logo || getOrganisationLogoPath(slug) || getOrganisationLogoPath(dbOrg?.abbreviation);
     const org = dbOrg
       ? {
           ...seedOrg,
           ...dbOrg,
           slug: buildOrgSlug(dbOrg),
+          logo: resolvedLogo,
         }
       : {
           slug: seedOrg.slug,
@@ -51,6 +53,7 @@ export async function onRequestGet({ request, env, params, waitUntil }) {
           abbreviation: seedOrg.abbr,
           recruitment_category: seedOrg.category,
           official_website: seedOrg.website,
+          logo: resolvedLogo,
         };
 
     const orgJobs = filterJobsByOrganisation(jobs, slug, dbOrg || null, todayIstDateStr());

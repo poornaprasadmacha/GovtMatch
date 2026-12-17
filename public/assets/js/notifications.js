@@ -2,10 +2,10 @@
  * GovtMatch - Public & User Recruitment Updates Feed
  */
 
-import { apiRequest, getConfig, fetchSwrJson } from './api.js?v=20261217g';
-import { getSessionState, getCachedUserHint } from './auth.js?v=20261217g';
-import { mountPublicShell, mountUserShell, renderEmptyState } from './components.js?v=20261217g';
-import { esc, formatDate } from './utils.js?v=20261217g';
+import { apiRequest, getConfig, fetchSwrJson } from './api.js?v=20261217h';
+import { getSessionState, getCachedUserHint } from './auth.js?v=20261217h';
+import { mountPublicShell, mountUserShell, renderEmptyState } from './components.js?v=20261217h';
+import { esc, formatDate } from './utils.js?v=20261217h';
 
 export async function initUpdatesPage() {
   const appShell = document.querySelector('.app-shell');

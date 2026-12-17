@@ -2,10 +2,10 @@
  * GovtMatch - User Dashboard & Eligible Jobs Controller (Mobile-First Compact)
  */
 
-import { apiRequest, getConfig } from './api.js?v=20261217g';
-import { requireUserSession, logoutUser } from './auth.js?v=20261217g';
-import { mountUserShell, renderJobCard, renderEmptyState, renderEligibilityBadge } from './components.js?v=20261217g';
-import { esc, formatDate } from './utils.js?v=20261217g';
+import { apiRequest, getConfig } from './api.js?v=20261217h';
+import { requireUserSession, logoutUser } from './auth.js?v=20261217h';
+import { mountUserShell, renderJobCard, renderEmptyState, renderEligibilityBadge } from './components.js?v=20261217h';
+import { esc, formatDate } from './utils.js?v=20261217h';
 
 function bindDashboardBookmarks(container, savedSet) {
   container.querySelectorAll('.save-job-btn').forEach((btn) => {

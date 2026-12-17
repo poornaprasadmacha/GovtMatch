@@ -2,7 +2,7 @@
  * GovtMatch - Fetch API Client with Automatic CSRF & Error Handling
  */
 
-import { getCookie } from './utils.js?v=20261217g';
+import { getCookie } from './utils.js?v=20261217h';
 
 let cachedConfig = null;
 let configPromise = null;

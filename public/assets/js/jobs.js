@@ -2,8 +2,8 @@
  * GovtMatch - Mobile-First Jobs Listing (Bottom Filter Sheet) & Job Details Controller
  */
 
-import { apiRequest, getConfig, fetchSwrJson } from './api.js?v=20261217g';
-import { getSessionState, getCachedUserHint } from './auth.js?v=20261217g';
+import { apiRequest, getConfig, fetchSwrJson } from './api.js?v=20261217h';
+import { getSessionState, getCachedUserHint } from './auth.js?v=20261217h';
 import {
   mountPublicShell,
   renderJobCard,
@@ -11,8 +11,8 @@ import {
   renderEligibilityBadge,
   renderAppStatusBadge,
   iconSvg,
-} from './components.js?v=20261217g';
-import { esc, safeJson, formatDate, debounce, showToast } from './utils.js?v=20261217g';
+} from './components.js?v=20261217h';
+import { esc, safeJson, formatDate, debounce, showToast } from './utils.js?v=20261217h';
 
 export async function initJobsListing() {
   mountPublicShell({ activePath: '/jobs', user: getCachedUserHint() });
@@ -410,7 +410,7 @@ export async function initJobDetails() {
   try {
     const res = await apiRequest(`/api/jobs/${encodeURIComponent(jobId)}`);
     const { job, eligibility } = res.data;
-    document.title = `${job.job_title} — GovtMatch`;
+    document.title = `${job.job_title} | GovtMatch`;
     document.body.classList.add('has-sticky-job-bar');
 
     const locations = safeJson(job.locations_json, ['All India']);

@@ -2,7 +2,7 @@
  * GovtMatch - Authentication & Clerk JS Helper (1-Year Persistent Edge Sessions)
  */
 
-import { apiRequest, getConfig, readSwrCache, writeSwrCache, removeSwrCache } from './api.js?v=20261217g';
+import { apiRequest, getConfig, readSwrCache, writeSwrCache, removeSwrCache } from './api.js?v=20261217h';
 
 const USER_HINT_KEY = 'gm_user_hint_v1';
 const USER_HINT_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;

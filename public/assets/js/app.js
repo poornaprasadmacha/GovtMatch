@@ -2,10 +2,10 @@
  * GovtMatch - Public Homepage Controller
  */
 
-import { getConfig, fetchSwrJson } from './api.js?v=20261217g';
-import { getSessionState, getCachedUserHint } from './auth.js?v=20261217g';
-import { mountPublicShell, renderJobCard, renderEmptyState } from './components.js?v=20261217g';
-import { esc } from './utils.js?v=20261217g';
+import { getConfig, fetchSwrJson } from './api.js?v=20261217h';
+import { getSessionState, getCachedUserHint } from './auth.js?v=20261217h';
+import { mountPublicShell, renderJobCard, renderEmptyState } from './components.js?v=20261217h';
+import { esc } from './utils.js?v=20261217h';
 
 export async function initHomepage() {
   mountPublicShell({ activePath: '/', user: getCachedUserHint() });

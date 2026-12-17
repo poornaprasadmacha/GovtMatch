@@ -3,7 +3,7 @@
  * Pure client-side calculators (zero PII stored, instant execution).
  */
 
-import { esc } from './utils.js?v=20261217g';
+import { esc } from './utils.js?v=20261217h';
 
 function parseIsoDate(s) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(s || ''))) return null;
@@ -147,6 +147,37 @@ export function initPublicTools() {
         <div style="font-size:0.8125rem;color:var(--text-secondary);">Merged <strong>${intervals.length}</strong> entries into <strong>${merged.length}</strong> non-overlapping period(s).</div>`;
     };
     document.getElementById('t-exp-btn')?.addEventListener('click', calc);
+    calc();
+  } else if (slug === 'salary-calculator') {
+    const PAY_LEVEL_BASIC = {
+      '1': 18000, '2': 19900, '3': 21700, '4': 25500, '5': 29200,
+      '6': 35400, '7': 44900, '8': 47600, '9': 53100, '10': 56100,
+      '11': 67700, '12': 78800, '13': 123100,
+    };
+    const levelSel = document.getElementById('t-pay-level');
+    const basicInput = document.getElementById('t-basic-pay');
+    levelSel?.addEventListener('change', () => {
+      const preset = PAY_LEVEL_BASIC[levelSel.value];
+      if (preset && basicInput) basicInput.value = String(preset);
+      calc();
+    });
+    const calc = () => {
+      const basic = Math.max(0, Number(basicInput?.value || 0));
+      const daPct = Math.max(0, Number(document.getElementById('t-da-pct')?.value || 0));
+      const hraPct = Math.max(0, Number(document.getElementById('t-hra-pct')?.value || 0));
+      const ta = Math.max(0, Number(document.getElementById('t-ta-amt')?.value || 0));
+      const daAmt = Math.round((basic * daPct) / 100);
+      const hraAmt = Math.round((basic * hraPct) / 100);
+      const gross = basic + daAmt + hraAmt + ta;
+      const nps = Math.round(((basic + daAmt) * 10) / 100);
+      const netEst = Math.max(0, gross - nps);
+      out.innerHTML = `
+        <div style="font-size:1rem;font-weight:700;color:var(--navy);margin-bottom:4px;">Estimated Gross Pay: &#8377;${gross.toLocaleString('en-IN')}/month</div>
+        <div style="font-size:0.8125rem;color:var(--text-secondary);">
+          Basic: <strong>&#8377;${basic.toLocaleString('en-IN')}</strong> &middot; DA (${daPct}%): <strong>&#8377;${daAmt.toLocaleString('en-IN')}</strong> &middot; HRA (${hraPct}%): <strong>&#8377;${hraAmt.toLocaleString('en-IN')}</strong> &middot; TA: <strong>&#8377;${ta.toLocaleString('en-IN')}</strong> &middot; Est. After 10% NPS: <strong>&#8377;${netEst.toLocaleString('en-IN')}</strong>
+        </div>`;
+    };
+    document.getElementById('t-salary-btn')?.addEventListener('click', calc);
     calc();
   } else if (slug === 'eligibility-checker' || slug === 'qualification-job-finder') {
     document.getElementById('t-finder-btn')?.addEventListener('click', () => {
