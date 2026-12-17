@@ -84,7 +84,8 @@
 }
 
 .hero__copy-mobile,
-.stats-label--mobile {
+.stats-label--mobile,
+.hero__search-icon {
   display: none;
 }
 
