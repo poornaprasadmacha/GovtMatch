@@ -2,10 +2,10 @@
  * GovtMatch - Simplified 5-Step Mobile-First Eligibility Setup
  */
 
-import { apiRequest, getConfig } from './api.js?v=20261216c';
-import { requireUserSession, logoutUser } from './auth.js?v=20261216c';
-import { mountUserShell } from './components.js?v=20261216c';
-import { esc, safeJson, showToast } from './utils.js?v=20261216c';
+import { apiRequest, getConfig } from './api.js?v=20261217g';
+import { requireUserSession, logoutUser } from './auth.js?v=20261217g';
+import { mountUserShell } from './components.js?v=20261217g';
+import { esc, safeJson, showToast } from './utils.js?v=20261217g';
 
 const STEPS = [
   '1. Personal',

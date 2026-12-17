@@ -6,7 +6,7 @@ import {
   buildSessionCookie,
   checkRateLimit,
 } from '../../_shared/security.js';
-import { callAppsScript } from '../../_shared/appsScriptClient.js';
+import { executeDbAction } from '../../_shared/database.js';
 import { SESSION_COOKIE_NAME, CSRF_COOKIE_NAME } from '../../_shared/authMiddleware.js';
 
 export async function onRequestPost({ request, env }) {
@@ -44,7 +44,7 @@ export async function onRequestPost({ request, env }) {
 
   let userRes;
   try {
-    userRes = await callAppsScript(env, 'upsertGoogleUser', googleUser);
+    userRes = await executeDbAction(env, 'upsertGoogleUser', googleUser);
   } catch (err) {
     return jsonResponse({ error: err.code || 'BACKEND_ERROR', message: err.message }, err.status || 502);
   }
@@ -63,7 +63,7 @@ export async function onRequestPost({ request, env }) {
   const ttlSeconds = isAdminLogin ? 30 * 24 * 3600 : 365 * 24 * 3600;
   const expiresAt = Date.now() + ttlSeconds * 1000;
 
-  await callAppsScript(env, 'createSession', {
+  await executeDbAction(env, 'createSession', {
     session_id_hash: sidHash,
     user_id: user.user_id,
     expires_at: new Date(expiresAt).toISOString(),

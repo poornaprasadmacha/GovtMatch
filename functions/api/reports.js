@@ -1,6 +1,6 @@
 import { jsonResponse, verifyCsrf } from '../_shared/security.js';
 import { getAuthenticatedActor } from '../_shared/authMiddleware.js';
-import { callAppsScript } from '../_shared/appsScriptClient.js';
+import { executeDbAction } from '../_shared/database.js';
 
 export async function onRequestPost({ request, env }) {
   const csrf = verifyCsrf(request, env);
@@ -10,6 +10,6 @@ export async function onRequestPost({ request, env }) {
   if (!body.description) {
     return jsonResponse({ error: 'BAD_REQUEST', message: 'Please describe the issue.' }, 400);
   }
-  const res = await callAppsScript(env, 'submitReport', body, actor);
+  const res = await executeDbAction(env, 'submitReport', body, actor);
   return jsonResponse({ data: res.data, message: 'Report submitted for verification.' }, 201);
 }

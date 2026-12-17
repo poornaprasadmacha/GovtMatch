@@ -1,6 +1,6 @@
 import { jsonResponse } from '../../_shared/security.js';
 import { requireAuth } from '../../_shared/authMiddleware.js';
-import { callAppsScript } from '../../_shared/appsScriptClient.js';
+import { executeDbAction } from '../../_shared/database.js';
 import { invalidatePublicJobsEdgeCache } from '../../_shared/dataCache.js';
 
 export async function onRequestPost({ request, env }) {
@@ -8,7 +8,7 @@ export async function onRequestPost({ request, env }) {
   if (auth.errorResponse) return auth.errorResponse;
   const body = await request.json();
   if (!body.update_title) return jsonResponse({ error: 'BAD_REQUEST', message: 'update_title is required.' }, 400);
-  const res = await callAppsScript(env, 'createJobUpdate', body, auth.actor);
+  const res = await executeDbAction(env, 'createJobUpdate', body, auth.actor);
   await invalidatePublicJobsEdgeCache(request.url);
   return jsonResponse({ data: res.data, message: 'Recruitment update published.' }, 201);
 }

@@ -23,7 +23,8 @@ function getNeonHttpEndpoint(databaseUrl) {
   } catch {
     throw new Error('Invalid DATABASE_URL format.');
   }
-  return `https://${parsed.hostname}/sql`;
+  const isLocalHost = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+  return isLocalHost ? `http://${parsed.host}/sql` : `https://${parsed.hostname}/sql`;
 }
 
 async function rawNeonSql(databaseUrl, query, params = []) {

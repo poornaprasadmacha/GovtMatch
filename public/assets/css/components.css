@@ -1078,4 +1078,55 @@ textarea.form-control {
   line-height: 1;
 }
 
+.seo-breadcrumbs {
+  margin-bottom: 10px;
+}
+
+.seo-breadcrumbs ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78125rem;
+  color: var(--text-secondary);
+}
+
+.seo-breadcrumbs li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.seo-breadcrumbs a {
+  color: var(--primary-dark);
+  text-decoration: none;
+}
+
+.seo-breadcrumbs a:hover {
+  text-decoration: underline;
+}
+
+.sticky-bottom-actions {
+  position: sticky;
+  bottom: calc(var(--bottomnav-height) + env(safe-area-inset-bottom, 0px));
+  background: #FFFFFF;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 10px 12px;
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 16px;
+  z-index: 20;
+}
+
+@media (min-width: 768px) {
+  .sticky-bottom-actions {
+    bottom: 12px;
+  }
+}
+
 

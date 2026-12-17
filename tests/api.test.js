@@ -1,84 +1,79 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import http from 'node:http';
 import { createAppServer } from '../scripts/dev-server.mjs';
-import { signSessionToken, sha256Hex, hmacSha256Hex } from '../functions/_shared/security.js';
+import { signSessionToken, sha256Hex } from '../functions/_shared/security.js';
+import { createMockNeonServer } from './helpers/mockNeonServer.js';
 
-test('Production API integration with signed Apps Script backend', async (t) => {
-  const sharedSecret = 'test-apps-script-secret';
+const SAMPLE_ORGS = [
+  {
+    organisation_id: 'ORG_BEL',
+    organisation_name: 'Bharat Electronics Limited',
+    abbreviation: 'BEL',
+    slug: 'bel',
+    recruitment_category: 'PSU',
+    official_website: 'https://bel-india.in',
+    organisation_status: 'ACTIVE',
+  },
+  {
+    organisation_id: 'ORG_UPSC',
+    organisation_name: 'Union Public Service Commission',
+    abbreviation: 'UPSC',
+    slug: 'upsc',
+    recruitment_category: 'Central Government',
+    official_website: 'https://upsc.gov.in',
+    organisation_status: 'ACTIVE',
+  },
+];
+
+const SAMPLE_JOBS = [
+  {
+    job_id: 'JOB_101',
+    notification_id: 'NTF_101',
+    organisation_id: 'ORG_UPSC',
+    organisation_name: 'Union Public Service Commission',
+    organisation_abbr: 'UPSC',
+    organisation_slug: 'upsc',
+    organisation_website: 'https://upsc.gov.in',
+    advertisement_number: 'UPSC-TECH-2027',
+    job_title: 'Technical Officer',
+    slug: 'upsc-technical-officer-2027-job101',
+    department: 'Ministry of Electronics',
+    recruitment_category: 'Central Government',
+    recruitment_scope: 'CENTRAL',
+    employment_type: 'Permanent',
+    locations_json: '["All India"]',
+    total_vacancies: 25,
+    minimum_age: 21,
+    maximum_age: 30,
+    age_cutoff_date: '2026-08-01',
+    qualification_summary: 'B.E./B.Tech in Computer Science and Engineering',
+    experience_summary: 'Fresher eligible',
+    selection_process_json: '["CBT"]',
+    application_start_date: '2026-12-01',
+    application_end_date: '2027-12-31',
+    official_source_url: 'https://upsc.gov.in/notice-101',
+    application_url: 'https://upsconline.nic.in',
+    publication_status: 'PUBLISHED',
+    indexable: true,
+    eligibility_rules: [{ mandatory: true, rule_group_json: { education: { type: 'QUALIFICATION', degrees: ['B.Tech'], specialisations: ['Computer Science and Engineering'] } } }],
+    age_relaxations: [],
+  },
+];
+
+test('Production API integration with Neon PostgreSQL HTTP SQL backend', async (t) => {
   const sessionSecret = 'test-session-secret';
-  const savedSet = new Set();
-
-  // Mock Google Apps Script endpoint verifying HMAC signature & timestamp
-  const mockGas = http.createServer(async (req, res) => {
-    const chunks = [];
-    for await (const c of req) chunks.push(c);
-    const envelope = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    const canonical = `${envelope.timestamp}.${envelope.nonce}.${envelope.action}.${JSON.stringify(envelope.payload || {})}`;
-    const expectedSig = await hmacSha256Hex(sharedSecret, canonical);
-    if (envelope.signature !== expectedSig) {
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ success: false, error: 'UNAUTHORIZED', message: 'Invalid HMAC' }));
-      return;
-    }
-
-    let data = null;
-    if (envelope.action === 'getPublicStats') {
-      data = { published_jobs: 1, closing_soon: 0, central_jobs: 1, state_jobs: 0, psu_jobs: 0 };
-    } else if (envelope.action === 'listPublicJobs') {
-      data = [{
-        job_id: 'JOB_101',
-        organisation_name: 'Union Public Service Commission',
-        organisation_abbr: 'UPSC',
-        job_title: 'Technical Officer',
-        recruitment_category: 'Central Government',
-        recruitment_scope: 'CENTRAL',
-        employment_type: 'Permanent',
-        locations_json: '["All India"]',
-        total_vacancies: 25,
-        minimum_age: 21,
-        maximum_age: 30,
-        age_cutoff_date: '2026-08-01',
-        qualification_summary: 'B.E./B.Tech in Computer Science',
-        experience_summary: 'Fresher eligible',
-        publication_status: 'PUBLISHED',
-        eligibility_rules: [{ mandatory: true, rule_group_json: { education: { type: 'QUALIFICATION', degrees: ['B.Tech'], specialisations: ['Computer Science and Engineering'] } } }],
-        age_relaxations: [],
-      }];
-    } else if (envelope.action === 'validateSession') {
-      data = { valid: true, user: { user_id: 'USR_1', email: 'aspirant@example.in', full_name: 'Test User', role: 'PREMIUM', onboarding_completed: true }, is_premium: true, admin_role: null };
-    } else if (envelope.action === 'getDashboardSummary') {
-      data = {
-        profileBundle: { user: { user_id: 'USR_1', full_name: 'Test User' }, profile: { date_of_birth: '2000-01-01', central_category: 'UR', nationality: 'Indian' }, qualifications: [{ degree_name: 'B.Tech', specialisation: 'Computer Science and Engineering', completion_status: 'Completed' }], experience: [], certifications: [], subscription: { status: 'ACTIVE', is_active: true } },
-        jobs: [{ job_id: 'JOB_101', minimum_age: 21, maximum_age: 30, age_cutoff_date: '2026-08-01', recruitment_scope: 'CENTRAL', eligibility_rules: [{ mandatory: true, rule_group_json: { education: { type: 'QUALIFICATION', degrees: ['B.Tech'], specialisations: ['Computer Science and Engineering'] } } }], age_relaxations: [] }],
-        savedJobs: [],
-        applications: [],
-        updates: [],
-      };
-    } else if (envelope.action === 'saveJob') {
-      savedSet.add(envelope.payload.job_id);
-      data = { saved_id: 'SAV_1', job_id: envelope.payload.job_id };
-    } else if (envelope.action === 'unsaveJob') {
-      savedSet.delete(envelope.payload.job_id);
-      data = { removed: true };
-    }
-
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ success: true, data }));
-  });
-
-  await new Promise((r) => mockGas.listen(0, r));
-  const gasUrl = `http://127.0.0.1:${mockGas.address().port}/exec`;
+  const { server: mockNeon, state } = createMockNeonServer({ jobs: SAMPLE_JOBS, organisations: SAMPLE_ORGS });
+  await new Promise((r) => mockNeon.listen(0, r));
+  const dbUrl = `postgres://test:pass@127.0.0.1:${mockNeon.address().port}/govtmatch`;
 
   const server = createAppServer({
     DEMO_MODE: 'false',
-    APPS_SCRIPT_URL: gasUrl,
-    APPS_SCRIPT_SHARED_SECRET: sharedSecret,
+    DATABASE_URL: dbUrl,
     SESSION_SIGNING_SECRET: sessionSecret,
   });
   await new Promise((r) => server.listen(0, r));
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
-  t.after(() => { server.close(); mockGas.close(); });
+  t.after(() => { server.close(); mockNeon.close(); });
 
   // 1. Config & Public Jobs
   const cfgRes = await fetch(`${baseUrl}/api/config`);
@@ -86,11 +81,13 @@ test('Production API integration with signed Apps Script backend', async (t) => 
   const cfg = await cfgRes.json();
   assert.equal(cfg.data.masters.locations.length, 36);
   assert.equal(cfg.data.demo_mode, false);
+  assert.equal(cfg.data.backend_configured, true);
 
   const jobsRes = await fetch(`${baseUrl}/api/jobs?scope=CENTRAL`);
   assert.equal(jobsRes.status, 200);
   const jobsJson = await jobsRes.json();
   assert.equal(jobsJson.data.items.length, 1);
+  assert.equal(jobsJson.data.items[0].slug, 'upsc-technical-officer-2027-job101');
 
   // 2. Signed session -> literal /api/jobs/eligible + save/unsave
   const sidHash = await sha256Hex('sid-test-1');
@@ -109,27 +106,32 @@ test('Production API integration with signed Apps Script backend', async (t) => 
     body: JSON.stringify({ job_id: 'JOB_101' }),
   });
   assert.equal(saveRes.status, 201);
-  assert.equal(savedSet.has('JOB_101'), true);
+  assert.equal(state.savedSet.has('JOB_101'), true);
 
   const unsaveRes = await fetch(`${baseUrl}/api/saved/JOB_101`, {
     method: 'DELETE',
     headers: { Cookie: cookieHeader, 'X-CSRF-Token': csrf },
   });
   assert.equal(unsaveRes.status, 200);
-  assert.equal(savedSet.has('JOB_101'), false);
+  assert.equal(state.savedSet.has('JOB_101'), false);
 
-  // 3. Sitemap XML
+  // 3. Sitemap Index & Jobs Sub-Sitemap XML
   const smRes = await fetch(`${baseUrl}/sitemap.xml`);
   assert.equal(smRes.status, 200);
   const smText = await smRes.text();
-  assert.ok(smText.includes('<urlset'));
+  assert.ok(smText.includes('<sitemapindex'));
+  assert.ok(smText.includes('/sitemap-jobs.xml'));
+
+  const smJobsRes = await fetch(`${baseUrl}/sitemap-jobs.xml`);
+  assert.equal(smJobsRes.status, 200);
+  const smJobsText = await smJobsRes.text();
+  assert.ok(smJobsText.includes('/jobs/upsc-technical-officer-2027-job101'));
 });
 
-test('Production mode with unconfigured backend returns 503 cleanly and blocks demo login', async (t) => {
-  const server = createAppServer({ DEMO_MODE: 'false', APPS_SCRIPT_URL: '', APPS_SCRIPT_SHARED_SECRET: '' });
+test('Production mode with unconfigured database returns 503 cleanly and blocks demo login', async (t) => {
+  const server = createAppServer({ DEMO_MODE: 'false', DATABASE_URL: '' });
   await new Promise((resolve) => server.listen(0, resolve));
-  const port = server.address().port;
-  const baseUrl = `http://127.0.0.1:${port}`;
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
   t.after(() => server.close());
 
   const demoAttempt = await fetch(`${baseUrl}/api/auth/demo`, { method: 'POST' });
@@ -137,4 +139,11 @@ test('Production mode with unconfigured backend returns 503 cleanly and blocks d
 
   const jobsAttempt = await fetch(`${baseUrl}/api/jobs`);
   assert.equal(jobsAttempt.status, 503);
+
+  // Public homepage renders cleanly without leaking database config errors
+  const homeRes = await fetch(`${baseUrl}/`);
+  assert.equal(homeRes.status, 200);
+  const homeHtml = await homeRes.text();
+  assert.ok(!homeHtml.includes('DATABASE_URL'));
+  assert.ok(homeHtml.includes('GovtMatch'));
 });

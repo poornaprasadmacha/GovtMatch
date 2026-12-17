@@ -4,6 +4,7 @@ node_modules/
 .env
 .env.*
 !.dev.vars.example
+!.env.example
 dist/
 coverage/
 *.log

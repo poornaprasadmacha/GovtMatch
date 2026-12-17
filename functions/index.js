@@ -1,0 +1,21 @@
+import { renderHomeSsrPage } from './_shared/ssr.js';
+import {
+  cachedHtmlResponse,
+  checkCanonicalUrlRedirect,
+  loadAllPublicJobsSafe,
+  serveCachedSsr,
+  temporaryDbUnavailableResponse,
+} from './_shared/ssrRouteHelper.js';
+
+export async function onRequestGet({ request, env, waitUntil }) {
+  const redir = checkCanonicalUrlRedirect(request, env, { preserveQuery: true });
+  if (redir) return redir;
+
+  return serveCachedSsr(request, 'home', 120, waitUntil, async () => {
+    const { jobs, stats, dbError } = await loadAllPublicJobsSafe(env, request.url, waitUntil);
+    if (dbError) return temporaryDbUnavailableResponse(env);
+    const activeJobs = jobs.filter((j) => !['CLOSED', 'CANCELLED', 'ARCHIVED'].includes(j.computed_application_status));
+    const html = renderHomeSsrPage({ jobs: activeJobs, stats, env });
+    return cachedHtmlResponse(html, 120, true);
+  });
+}

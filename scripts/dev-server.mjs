@@ -48,23 +48,42 @@ const MIME_TYPES = {
  * Match request pathname against ./functions routes, prioritizing literal segments over [param].
  */
 function resolveFunctionRoute(pathname) {
-  if (pathname === '/sitemap.xml') {
+  const lowerPath = pathname.toLowerCase();
+  if (lowerPath === '/') {
+    const idx = path.join(FUNCTIONS_DIR, 'index.js');
+    if (fs.existsSync(idx)) return { file: idx, params: {} };
+  }
+  if (lowerPath === '/sitemap.xml') {
     const sm = path.join(FUNCTIONS_DIR, 'sitemap.xml.js');
     if (fs.existsSync(sm)) return { file: sm, params: {} };
   }
-  if (!pathname.startsWith('/api')) return null;
+  const subSm = /^\/sitemap-([a-z0-9-]+)\.xml$/i.exec(lowerPath);
+  if (subSm) {
+    const ssm = path.join(FUNCTIONS_DIR, 'sitemap-[name].xml.js');
+    if (fs.existsSync(ssm)) return { file: ssm, params: { name: subSm[1] } };
+  }
+  if (lowerPath === '/indexnow.txt') {
+    const inow = path.join(FUNCTIONS_DIR, 'indexnow.txt.js');
+    if (fs.existsSync(inow)) return { file: inow, params: {} };
+  }
 
-  const segments = pathname.replace(/^\/+|\/+$/g, '').split('/');
+  const ssrPrefixes = ['/api', '/job', '/jobs', '/organisations', '/tools', '/updates', '/guides'];
+  const matchesPrefix = ssrPrefixes.some((p) => lowerPath === p || lowerPath.startsWith(`${p}/`));
+  if (!matchesPrefix) return null;
+
+  const cleanSegments = pathname.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean);
+  const segsForWalk = cleanSegments.map((s, i) => (i === 0 || (i === 1 && cleanSegments[0].toLowerCase() === 'jobs' && ['qualification', 'branch', 'state'].includes(s.toLowerCase())) ? s.toLowerCase() : s));
+
   function walk(dir, idx, params) {
     if (!fs.existsSync(dir)) return null;
-    if (idx === segments.length) {
+    if (idx === segsForWalk.length) {
       const idxFile = path.join(dir, 'index.js');
       if (fs.existsSync(idxFile)) return { file: idxFile, params };
       return null;
     }
-    const seg = segments[idx];
+    const seg = segsForWalk[idx];
     // 1. Exact file at final segment
-    if (idx === segments.length - 1) {
+    if (idx === segsForWalk.length - 1) {
       const exactFile = path.join(dir, `${seg}.js`);
       if (fs.existsSync(exactFile)) return { file: exactFile, params };
     }
@@ -80,7 +99,7 @@ function resolveFunctionRoute(pathname) {
       const m = /^\[(.+)\]$/.exec(ent.name.replace(/\.js$/, ''));
       if (!m) continue;
       const paramName = m[1];
-      if (ent.isFile() && ent.name.endsWith('.js') && idx === segments.length - 1) {
+      if (ent.isFile() && ent.name.endsWith('.js') && idx === segsForWalk.length - 1) {
         return { file: path.join(dir, ent.name), params: { ...params, [paramName]: decodeURIComponent(seg) } };
       }
       if (ent.isDirectory()) {

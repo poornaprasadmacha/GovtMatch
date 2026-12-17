@@ -3,6 +3,7 @@ import { getAuthenticatedActor } from '../../_shared/authMiddleware.js';
 import { evaluateCandidateForJob } from '../../_shared/eligibility.js';
 import { getEdgeCachedResponse, putEdgeCachedResponse } from '../../_shared/edgeCache.js';
 import { getCachedPublicJobs, getCachedUserProfileBundle } from '../../_shared/dataCache.js';
+import { enrichJobForSeo, matchesSearchTerms } from '../../_shared/jobMatcher.js';
 
 export async function onRequestGet({ request, env, waitUntil }) {
   const url = new URL(request.url);
@@ -48,18 +49,8 @@ export async function onRequestGet({ request, env, waitUntil }) {
     } catch {}
   }
 
-  jobs = jobs.map((j) => {
-    const end = j.application_end_date || '';
-    const start = j.application_start_date || '';
-    let computedAppStatus = 'OPEN';
-    if (j.publication_status === 'CANCELLED') computedAppStatus = 'CANCELLED';
-    else if (end && end < todayStr) computedAppStatus = 'CLOSED';
-    else if (start && start > todayStr) computedAppStatus = 'OPENING_SOON';
-    else if (end && end >= todayStr) {
-      const diffDays = Math.ceil((new Date(end) - new Date(todayStr)) / 86400000);
-      if (diffDays <= 7) computedAppStatus = 'CLOSING_SOON';
-    }
-
+  jobs = jobs.map((rawJob) => {
+    const j = enrichJobForSeo(rawJob, env, todayStr);
     let eligibility = null;
     if (profileBundle && profileBundle.profile) {
       eligibility = evaluateCandidateForJob({
@@ -76,32 +67,25 @@ export async function onRequestGet({ request, env, waitUntil }) {
 
     return {
       ...j,
-      computed_application_status: computedAppStatus,
       eligibility_status: eligibility ? eligibility.overall_status : null,
     };
   });
 
   // Filtering
   jobs = jobs.filter((j) => {
-    if (q) {
-      const hay = [
-        j.job_title, j.organisation_name, j.advertisement_number,
-        j.qualification_summary, j.department, j.recruitment_category, j.locations_json,
-      ].join(' ').toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
+    if (q && !matchesSearchTerms(j, q)) return false;
     if (category && j.recruitment_category !== category) return false;
     if (scope && j.recruitment_scope !== scope) return false;
     if (org && j.organisation_id !== org && j.organisation_name !== org) return false;
-    if (qualification && !String(j.qualification_summary || '').toLowerCase().includes(qualification)) return false;
-    if (specialisation && !String(j.qualification_summary || '').toLowerCase().includes(specialisation)) return false;
+    if (qualification && !String(j.qualification_summary || '').toLowerCase().includes(qualification) && !JSON.stringify(j.accepted_qualifications_json || '').toLowerCase().includes(qualification)) return false;
+    if (specialisation && !String(j.qualification_summary || '').toLowerCase().includes(specialisation) && !JSON.stringify(j.accepted_branches_json || '').toLowerCase().includes(specialisation)) return false;
     if (employmentType && j.employment_type !== employmentType) return false;
     const selStr = String(j.selection_process_json || '').toLowerCase();
     if (selectionProcess && !selStr.includes(selectionProcess)) return false;
-    if (cbtOnly && !selStr.includes('cbt')) return false;
-    if (noInterview && !selStr.includes('no interview')) return false;
-    if (gateRequired && !selStr.includes('gate') && !String(j.qualification_summary || '').toLowerCase().includes('gate')) return false;
-    if (fresherOnly && !String(j.experience_summary || '').toLowerCase().includes('fresher')) return false;
+    if (cbtOnly && !j.is_cbt_only && !selStr.includes('cbt')) return false;
+    if (noInterview && !j.is_without_interview) return false;
+    if (gateRequired && !j.is_gate_required) return false;
+    if (fresherOnly && !j.is_fresher_eligible) return false;
     if (appStatus && j.computed_application_status !== appStatus) return false;
     if (eligibilityFilter && j.eligibility_status !== eligibilityFilter) return false;
     return true;

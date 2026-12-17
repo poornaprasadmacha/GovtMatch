@@ -1,6 +1,6 @@
 import { jsonResponse } from '../../../_shared/security.js';
 import { requireAuth } from '../../../_shared/authMiddleware.js';
-import { callAppsScript } from '../../../_shared/appsScriptClient.js';
+import { executeDbAction } from '../../../_shared/database.js';
 import { evaluateCandidateForJob } from '../../../_shared/eligibility.js';
 
 export async function onRequestGet({ request, env, params }) {
@@ -8,8 +8,8 @@ export async function onRequestGet({ request, env, params }) {
   if (auth.errorResponse) return auth.errorResponse;
 
   const [jobRes, profRes] = await Promise.all([
-    callAppsScript(env, 'getJobDetails', { job_id: params.id }),
-    callAppsScript(env, 'getUserFullProfile', {}, auth.actor),
+    executeDbAction(env, 'getJobDetails', { job_id: params.id }),
+    executeDbAction(env, 'getUserFullProfile', {}, auth.actor),
   ]);
 
   const job = jobRes.data;

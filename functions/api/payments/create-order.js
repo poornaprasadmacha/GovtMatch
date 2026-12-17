@@ -1,6 +1,6 @@
 import { jsonResponse } from '../../_shared/security.js';
 import { requireAuth } from '../../_shared/authMiddleware.js';
-import { callAppsScript } from '../../_shared/appsScriptClient.js';
+import { executeDbAction } from '../../_shared/database.js';
 import { createRazorpayOrder } from '../../_shared/razorpay.js';
 
 export async function onRequestPost({ request, env }) {
@@ -11,7 +11,7 @@ export async function onRequestPost({ request, env }) {
   const planId = body.plan_id || 'PLAN_ANNUAL_49';
 
   // Fetch authoritative plan from database (never trust frontend price!)
-  const plansRes = await callAppsScript(env, 'listPlans', {});
+  const plansRes = await executeDbAction(env, 'listPlans', {});
   const plan = (plansRes.data || []).find((p) => p.plan_id === planId && String(p.active) !== 'false');
   if (!plan) {
     return jsonResponse({ error: 'PLAN_NOT_FOUND', message: 'Selected membership plan is unavailable.' }, 404);
@@ -39,7 +39,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   // Record pending payment order in Google Sheets
-  await callAppsScript(env, 'createPendingPayment', {
+  await executeDbAction(env, 'createPendingPayment', {
     plan_id: plan.plan_id,
     razorpay_order_id: order.id,
     amount_paise: amountPaise,

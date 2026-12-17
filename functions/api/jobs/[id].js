@@ -1,8 +1,10 @@
 import { jsonResponse } from '../../_shared/security.js';
-import { callAppsScript } from '../../_shared/appsScriptClient.js';
+import { executeDbAction } from '../../_shared/database.js';
 import { getAuthenticatedActor } from '../../_shared/authMiddleware.js';
 import { evaluateCandidateForJob } from '../../_shared/eligibility.js';
 import { getEdgeCachedResponse, putEdgeCachedResponse } from '../../_shared/edgeCache.js';
+
+import { enrichJobForSeo } from '../../_shared/jobMatcher.js';
 
 export async function onRequestGet({ request, env, params, waitUntil }) {
   const jobId = params.id;
@@ -19,17 +21,17 @@ export async function onRequestGet({ request, env, params, waitUntil }) {
 
   let jobRes;
   try {
-    jobRes = await callAppsScript(env, 'getJobDetails', { job_id: jobId });
+    jobRes = await executeDbAction(env, 'getJobBySlugOrId', { job_id: jobId, slug: jobId });
   } catch (err) {
     return jsonResponse({ error: 'NOT_FOUND', message: err.message }, 404);
   }
 
-  const job = jobRes.data;
+  const job = enrichJobForSeo(jobRes.data, env);
   let eligibility = null;
 
   if (actor) {
     try {
-      const pRes = await callAppsScript(env, 'getUserFullProfile', {}, actor);
+      const pRes = await executeDbAction(env, 'getUserFullProfile', {}, actor);
       const bundle = pRes.data;
       const isPremium = Boolean(actor.is_premium || bundle?.subscription?.is_active);
       const fullEval = evaluateCandidateForJob({

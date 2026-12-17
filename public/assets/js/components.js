@@ -2,7 +2,7 @@
  * GovtMatch - Reusable UI Shell, SVG Logo, Compact Job Cards & Mobile Navigation
  */
 
-import { esc, safeJson, formatDate, daysUntil } from './utils.js?v=20261216c';
+import { esc, safeJson, formatDate, daysUntil } from './utils.js?v=20261217g';
 
 export function iconSvg(id, cls = 'icon') {
   return `<svg class="${esc(cls)}" aria-hidden="true"><use href="/assets/svg/icons.svg#${esc(id)}"></use></svg>`;
@@ -250,6 +250,7 @@ export function mountAdminShell({ activePage = 'overview', user = null, pageTitl
     { key: 'subscriptions', href: '/admin/subscriptions', label: 'Members', icon: 'icon-shield' },
     { key: 'payments', href: '/admin/payments', label: 'Payments', icon: 'icon-credit-card' },
     { key: 'emails', href: '/admin/emails', label: 'Emails', icon: 'icon-mail' },
+    { key: 'seo', href: '/admin/seo', label: 'SEO', icon: 'icon-search' },
     { key: 'reports', href: '/admin/reports', label: 'Reports', icon: 'icon-alert-circle' },
     { key: 'audit-logs', href: '/admin/audit-logs', label: 'Audit', icon: 'icon-clock' },
     { key: 'administrators', href: '/admin/administrators', label: 'Admins', icon: 'icon-shield' },
@@ -357,9 +358,10 @@ export function renderJobCard(job, { showSave = true, isSaved = false, selected 
   const expText = job.experience_summary || 'Fresher';
   const deadline = formatDate(job.application_end_date);
   const vacText = job.total_vacancies ? `${job.total_vacancies} posts` : '';
+  const jobUrl = job.slug ? `/jobs/${encodeURIComponent(job.slug)}` : `/job?id=${encodeURIComponent(job.job_id)}`;
 
   return `
-    <article class="job-card ${selected ? 'is-selected' : ''}" data-job-id="${esc(job.job_id)}" data-href="/job?id=${encodeURIComponent(job.job_id)}">
+    <article class="job-card ${selected ? 'is-selected' : ''}" data-job-id="${esc(job.job_id)}" data-href="${esc(jobUrl)}">
       <div class="job-card__top">
         <div class="job-card__identity">
           <div class="org-monogram" aria-hidden="true">${esc(monogram)}</div>
@@ -377,7 +379,7 @@ export function renderJobCard(job, { showSave = true, isSaved = false, selected 
 
       <div class="job-card__title-row">
         <h3 class="job-card__title">
-          <a href="/job?id=${encodeURIComponent(job.job_id)}" class="job-card-link">${esc(job.job_title)}</a>
+          <a href="${esc(jobUrl)}" class="job-card-link">${esc(job.job_title)}</a>
         </h3>
         <span style="color:var(--text-secondary);flex-shrink:0;" aria-hidden="true">${iconSvg('icon-chevron-right', 'icon icon--sm')}</span>
       </div>

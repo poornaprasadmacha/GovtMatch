@@ -6,6 +6,8 @@
 
 import { neonQuery, neonOne } from './neonClient.js';
 import { isResendConfigured, renderEmailTemplate, sendResendEmail } from './resendEmail.js';
+import { buildJobSlug, buildOrgSlug, buildUpdateSlug, getCanonicalBase, slugify } from './seoCatalog.js';
+import { enqueueIndexingEvent, processIndexingQueueNeon } from './indexingApi.js';
 
 function genId(prefix) {
   return `${prefix}_${crypto.randomUUID().replace(/-/g, '').slice(0, 14)}`;
@@ -231,11 +233,13 @@ async function listPublishedJobsEnriched(env) {
       `SELECT j.*,
               COALESCE(o.organisation_name, '') AS organisation_name,
               COALESCE(o.abbreviation, '') AS organisation_abbr,
+              COALESCE(o.slug, '') AS organisation_slug,
+              COALESCE(o.official_website, '') AS organisation_website,
               COALESCE(n.advertisement_number, '') AS advertisement_number,
               COALESCE(n.notification_pdf_url, '') AS notification_pdf_url,
-              COALESCE(n.official_source_url, '') AS official_source_url,
+              COALESCE(NULLIF(j.official_source_url, ''), n.official_source_url, '') AS official_source_url,
               COALESCE(n.application_url, '') AS application_url,
-              COALESCE(n.source_verified_at, '') AS source_verified_at
+              COALESCE(NULLIF(j.source_verified_at, ''), n.source_verified_at, '') AS source_verified_at
        FROM job_posts j
        LEFT JOIN organisations o ON j.organisation_id = o.organisation_id
        LEFT JOIN notifications n ON j.notification_id = n.notification_id
@@ -281,7 +285,7 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
       return {
         status: 'ok',
         database: 'neon-postgresql',
-        schema_version: '2.0.0-neon',
+        schema_version: '3.0.0-neon-seo',
         timezone: 'Asia/Kolkata',
         email_provider: isResendConfigured(env) ? 'resend' : 'unconfigured',
         timestamp: nowIso(),
@@ -723,37 +727,132 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
     case 'listPublicJobs':
       return listPublishedJobsEnriched(env);
 
-    case 'getJobDetails': {
-      const jobId = String(payload.job_id || '');
-      const [job, rulesRes, relaxRes, updRes] = await Promise.all([
-        neonOne(
-          env,
-          `SELECT j.*,
-                  COALESCE(o.organisation_name, '') AS organisation_name,
-                  COALESCE(o.abbreviation, '') AS organisation_abbr,
-                  COALESCE(o.official_website, '') AS organisation_website,
-                  COALESCE(n.advertisement_number, '') AS advertisement_number,
-                  COALESCE(n.notification_pdf_url, '') AS notification_pdf_url,
-                  COALESCE(n.official_source_url, '') AS official_source_url,
-                  COALESCE(n.application_url, '') AS application_url,
-                  COALESCE(n.source_verified_at, '') AS source_verified_at
-           FROM job_posts j
-           LEFT JOIN organisations o ON j.organisation_id = o.organisation_id
-           LEFT JOIN notifications n ON j.notification_id = n.notification_id
-           WHERE j.job_id = $1 LIMIT 1`,
-          [jobId]
-        ),
-        neonQuery(env, 'SELECT * FROM eligibility_rules WHERE job_id = $1', [jobId]),
-        neonQuery(env, 'SELECT * FROM age_relaxations WHERE job_id = $1', [jobId]),
-        neonQuery(env, 'SELECT * FROM job_updates WHERE job_id = $1 ORDER BY published_at DESC', [jobId]),
-      ]);
+    case 'searchPublicJobsFts': {
+      const q = String(payload.q || '').trim();
+      if (!q) return listPublishedJobsEnriched(env);
+      const res = await neonQuery(
+        env,
+        `SELECT j.*,
+                COALESCE(o.organisation_name, '') AS organisation_name,
+                COALESCE(o.abbreviation, '') AS organisation_abbr,
+                COALESCE(o.slug, '') AS organisation_slug,
+                COALESCE(o.official_website, '') AS organisation_website,
+                COALESCE(n.advertisement_number, '') AS advertisement_number,
+                COALESCE(n.notification_pdf_url, '') AS notification_pdf_url,
+                COALESCE(NULLIF(j.official_source_url, ''), n.official_source_url, '') AS official_source_url,
+                COALESCE(n.application_url, '') AS application_url,
+                COALESCE(NULLIF(j.source_verified_at, ''), n.source_verified_at, '') AS source_verified_at,
+                ts_rank(
+                  to_tsvector('english', COALESCE(j.job_title,'') || ' ' || COALESCE(j.department,'') || ' ' || COALESCE(j.qualification_summary,'') || ' ' || COALESCE(j.recruitment_category,'') || ' ' || COALESCE(j.locations_json,'')),
+                  websearch_to_tsquery('english', $1)
+                ) AS rank
+         FROM job_posts j
+         LEFT JOIN organisations o ON j.organisation_id = o.organisation_id
+         LEFT JOIN notifications n ON j.notification_id = n.notification_id
+         WHERE j.publication_status = 'PUBLISHED'
+           AND (
+             to_tsvector('english', COALESCE(j.job_title,'') || ' ' || COALESCE(j.department,'') || ' ' || COALESCE(j.qualification_summary,'') || ' ' || COALESCE(j.recruitment_category,'') || ' ' || COALESCE(j.locations_json,'')) @@ websearch_to_tsquery('english', $1)
+             OR j.job_title ILIKE '%' || $1 || '%'
+             OR o.organisation_name ILIKE '%' || $1 || '%'
+             OR o.abbreviation ILIKE '%' || $1 || '%'
+             OR n.advertisement_number ILIKE '%' || $1 || '%'
+           )
+         ORDER BY rank DESC, j.updated_at DESC
+         LIMIT 100`,
+        [q]
+      );
+      return res.rows || [];
+    }
+
+    case 'getJobDetails':
+    case 'getJobBySlugOrId': {
+      const lookup = String(payload.slug || payload.job_id || '').trim();
+      if (!lookup) throw new Error('Job identifier is required.');
+      const job = await neonOne(
+        env,
+        `SELECT j.*,
+                COALESCE(o.organisation_name, '') AS organisation_name,
+                COALESCE(o.abbreviation, '') AS organisation_abbr,
+                COALESCE(o.slug, '') AS organisation_slug,
+                COALESCE(o.official_website, '') AS organisation_website,
+                COALESCE(n.advertisement_number, '') AS advertisement_number,
+                COALESCE(n.notification_pdf_url, '') AS notification_pdf_url,
+                COALESCE(NULLIF(j.official_source_url, ''), n.official_source_url, '') AS official_source_url,
+                COALESCE(n.application_url, '') AS application_url,
+                COALESCE(NULLIF(j.source_verified_at, ''), n.source_verified_at, '') AS source_verified_at
+         FROM job_posts j
+         LEFT JOIN organisations o ON j.organisation_id = o.organisation_id
+         LEFT JOIN notifications n ON j.notification_id = n.notification_id
+         WHERE j.job_id = $1 OR j.slug = $1
+         LIMIT 1`,
+        [lookup]
+      );
       if (!job) throw new Error('Job post not found.');
+      const [rulesRes, relaxRes, updRes, srcRes] = await Promise.all([
+        neonQuery(env, 'SELECT * FROM eligibility_rules WHERE job_id = $1', [job.job_id]),
+        neonQuery(env, 'SELECT * FROM age_relaxations WHERE job_id = $1', [job.job_id]),
+        neonQuery(env, 'SELECT * FROM job_updates WHERE job_id = $1 ORDER BY published_at DESC', [job.job_id]),
+        neonQuery(env, `SELECT * FROM official_sources WHERE entity_type = 'JOB' AND entity_id = $1 ORDER BY created_at DESC`, [job.job_id]),
+      ]);
       return {
         ...job,
         eligibility_rules: rulesRes.rows || [],
         age_relaxations: relaxRes.rows || [],
         updates: updRes.rows || [],
+        official_sources: srcRes.rows || [],
       };
+    }
+
+    case 'getRedirectForPath': {
+      const sourcePath = String(payload.source_path || '').trim();
+      if (!sourcePath) return null;
+      return neonOne(env, 'SELECT * FROM url_redirects WHERE source_path = $1 LIMIT 1', [sourcePath]);
+    }
+
+    case 'listPublicOrganisations': {
+      const res = await neonQuery(env, `SELECT * FROM organisations WHERE organisation_status = 'ACTIVE' ORDER BY organisation_name ASC`);
+      return res.rows || [];
+    }
+
+    case 'listPublicGuides': {
+      const res = await neonQuery(env, `SELECT * FROM seo_guides WHERE indexable = TRUE ORDER BY updated_at DESC`);
+      return res.rows || [];
+    }
+
+    case 'listSeoLandingPages': {
+      const res = await neonQuery(env, `SELECT * FROM seo_landing_pages WHERE indexable = TRUE ORDER BY updated_at DESC`);
+      return res.rows || [];
+    }
+
+    case 'recordAnalyticsEvent': {
+      const allowedTypes = new Set([
+        'LANDING_VIEW', 'JOB_VIEW', 'QUAL_VIEW', 'SEARCH_FILTER',
+        'ELIGIBILITY_CHECK', 'REGISTRATION', 'APPLY_CLICK', 'PREMIUM_CONVERSION',
+      ]);
+      const evType = String(payload.event_type || '').toUpperCase().trim();
+      if (!allowedTypes.has(evType)) return { recorded: false };
+      // Never persist PII (DOB, email, category, phone, payments)
+      const safeMeta = {};
+      if (payload.metadata && typeof payload.metadata === 'object') {
+        for (const k of ['slug', 'scope', 'sector', 'tool', 'filter_count', 'device']) {
+          if (payload.metadata[k] !== undefined) safeMeta[k] = String(payload.metadata[k]).slice(0, 80);
+        }
+      }
+      await neonQuery(
+        env,
+        `INSERT INTO analytics_events (event_id, event_type, path, entity_type, entity_id, metadata_json, created_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        [
+          genId('ANL'),
+          evType,
+          String(payload.path || '').slice(0, 200),
+          String(payload.entity_type || '').slice(0, 40),
+          String(payload.entity_id || '').slice(0, 80),
+          JSON.stringify(safeMeta),
+          nowIso(),
+        ]
+      );
+      return { recorded: true };
     }
 
     case 'listUpdates': {
@@ -1051,10 +1150,11 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
       const admin = await requireAdminActor(env, actor, false);
       const now = nowIso();
       const id = payload.organisation_id || genId('ORG');
+      const orgSlug = buildOrgSlug({ slug: payload.slug, abbreviation: payload.abbreviation, organisation_name: payload.organisation_name, organisation_id: id });
       const rec = await neonOne(
         env,
-        `INSERT INTO organisations (organisation_id, organisation_name, abbreviation, recruitment_category, state, official_website, recruitment_page_url, organisation_status, created_at, updated_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)
+        `INSERT INTO organisations (organisation_id, organisation_name, abbreviation, recruitment_category, state, official_website, recruitment_page_url, organisation_status, slug, seo_title, meta_description, overview, indexable, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$14)
          ON CONFLICT (organisation_id) DO UPDATE SET
            organisation_name=EXCLUDED.organisation_name,
            abbreviation=EXCLUDED.abbreviation,
@@ -1063,6 +1163,11 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
            official_website=EXCLUDED.official_website,
            recruitment_page_url=EXCLUDED.recruitment_page_url,
            organisation_status=EXCLUDED.organisation_status,
+           slug=CASE WHEN organisations.slug <> '' THEN organisations.slug ELSE EXCLUDED.slug END,
+           seo_title=EXCLUDED.seo_title,
+           meta_description=EXCLUDED.meta_description,
+           overview=EXCLUDED.overview,
+           indexable=EXCLUDED.indexable,
            updated_at=EXCLUDED.updated_at
          RETURNING *`,
         [
@@ -1074,6 +1179,11 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
           String(payload.official_website || ''),
           String(payload.recruitment_page_url || ''),
           String(payload.organisation_status || 'ACTIVE'),
+          orgSlug,
+          String(payload.seo_title || ''),
+          String(payload.meta_description || ''),
+          String(payload.overview || ''),
+          payload.indexable !== false,
           now,
         ]
       );
@@ -1147,18 +1257,36 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
       const now = nowIso();
       await neonQuery(
         env,
-        `UPDATE notifications SET publication_status = 'PUBLISHED', source_verified_at = $1, updated_at = $1 WHERE notification_id = $2`,
+        `UPDATE notifications SET publication_status = 'PUBLISHED', source_verified_at = $1, published_at = CASE WHEN published_at = '' THEN $1 ELSE published_at END, updated_at = $1 WHERE notification_id = $2`,
         [now, notifId]
       );
       const jobsUpdated = await neonQuery(
         env,
-        `UPDATE job_posts SET publication_status = 'PUBLISHED', updated_at = $1
-         WHERE notification_id = $2 AND publication_status <> 'CANCELLED' RETURNING job_id`,
-        [now, notifId]
+        `UPDATE job_posts
+         SET publication_status = 'PUBLISHED',
+             source_verified_at = CASE WHEN source_verified_at = '' THEN $1 ELSE source_verified_at END,
+             official_source_url = CASE WHEN official_source_url = '' THEN $2 ELSE official_source_url END,
+             published_at = CASE WHEN published_at = '' THEN $1 ELSE published_at END,
+             updated_at = $1
+         WHERE notification_id = $3 AND publication_status <> 'CANCELLED' RETURNING job_id, slug, job_title`,
+        [now, found.official_source_url || '', notifId]
       );
-      const publishedJobIds = (jobsUpdated.rows || []).map((r) => r.job_id);
+      const publishedRows = jobsUpdated.rows || [];
+      const publishedJobIds = publishedRows.map((r) => r.job_id);
+      const base = getCanonicalBase(env);
+      for (const jr of publishedRows) {
+        const finalSlug = jr.slug || buildJobSlug({ job_id: jr.job_id, job_title: jr.job_title });
+        if (!jr.slug) {
+          await neonQuery(env, 'UPDATE job_posts SET slug = $1 WHERE job_id = $2', [finalSlug, jr.job_id]);
+        }
+        await enqueueIndexingEvent(env, {
+          url: `${base}/jobs/${finalSlug}`,
+          entityType: 'JOB',
+          entityId: jr.job_id,
+          actionType: 'URL_UPDATED',
+        }).catch(() => {});
+      }
       if (publishedJobIds.length > 0) {
-        // Queue daily alerts for opted-in active users
         const optedIn = await neonQuery(
           env,
           `SELECT u.user_id FROM users u
@@ -1179,7 +1307,18 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
       const now = nowIso();
       const notifId = String(payload.notification_id || '');
       await neonQuery(env, 'UPDATE notifications SET publication_status = $1, updated_at = $2 WHERE notification_id = $3', [status, now, notifId]);
-      await neonQuery(env, 'UPDATE job_posts SET publication_status = $1, updated_at = $2 WHERE notification_id = $3', [status, now, notifId]);
+      const affected = await neonQuery(env, 'UPDATE job_posts SET publication_status = $1, updated_at = $2 WHERE notification_id = $3 RETURNING job_id, slug', [status, now, notifId]);
+      const base = getCanonicalBase(env);
+      for (const jr of affected.rows || []) {
+        if (jr.slug) {
+          await enqueueIndexingEvent(env, {
+            url: `${base}/jobs/${jr.slug}`,
+            entityType: 'JOB',
+            entityId: jr.job_id,
+            actionType: 'URL_DELETED',
+          }).catch(() => {});
+        }
+      }
       await logAudit(env, admin.email, admin.admin_role, 'ARCHIVE_NOTIFICATION', 'NOTIFICATION', notifId, { status });
       return { updated: true, status };
     }
@@ -1193,10 +1332,27 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
       const admin = await requireAdminActor(env, actor, false);
       const now = nowIso();
       const id = payload.job_id || genId('JOB');
+      const existing = payload.job_id ? await neonOne(env, 'SELECT job_id, slug, publication_status FROM job_posts WHERE job_id = $1 LIMIT 1', [id]) : null;
+      const orgMeta = payload.organisation_id
+        ? await neonOne(env, 'SELECT organisation_name, abbreviation FROM organisations WHERE organisation_id = $1 LIMIT 1', [String(payload.organisation_id)])
+        : null;
+      const computedSlug = existing?.slug && !payload.slug
+        ? existing.slug
+        : buildJobSlug({
+            slug: payload.slug,
+            job_id: id,
+            job_title: payload.job_title,
+            organisation_abbr: orgMeta?.abbreviation || payload.organisation_abbr || '',
+            organisation_name: orgMeta?.organisation_name || payload.organisation_name || '',
+            application_start_date: payload.application_start_date,
+          });
       const minAge = payload.minimum_age !== '' && payload.minimum_age !== undefined && payload.minimum_age !== null ? Number(payload.minimum_age) : null;
       const maxAge = payload.maximum_age !== '' && payload.maximum_age !== undefined && payload.maximum_age !== null ? Number(payload.maximum_age) : null;
       const salMin = payload.salary_min !== '' && payload.salary_min !== undefined && payload.salary_min !== null ? Number(payload.salary_min) : null;
       const salMax = payload.salary_max !== '' && payload.salary_max !== undefined && payload.salary_max !== null ? Number(payload.salary_max) : null;
+      const pubStatus = String(payload.publication_status || 'DRAFT');
+      const selList = Array.isArray(payload.selection_process) ? payload.selection_process : [];
+      const selText = selList.join(' ').toLowerCase();
 
       const rec = await neonOne(
         env,
@@ -1206,8 +1362,11 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
            minimum_age, maximum_age, age_cutoff_date, qualification_summary, experience_summary,
            salary_min, salary_max, salary_type, pay_level, selection_process_json, application_fee_json,
            application_start_date, application_end_date, application_end_time, additional_conditions,
-           eligibility_rule_version, publication_status, created_at, updated_at
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,1,$27,$28,$28)
+           eligibility_rule_version, publication_status, slug, seo_title, meta_description, og_title, og_description,
+           og_image_url, indexable, published_at, source_verified_at, official_source_url,
+           accepted_qualifications_json, accepted_branches_json, gate_required, interview_required, cbt_only,
+           created_at, updated_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,1,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42,$43,$43)
          ON CONFLICT (job_id) DO UPDATE SET
            notification_id=EXCLUDED.notification_id,
            organisation_id=EXCLUDED.organisation_id,
@@ -1236,6 +1395,21 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
            additional_conditions=EXCLUDED.additional_conditions,
            eligibility_rule_version=job_posts.eligibility_rule_version + 1,
            publication_status=EXCLUDED.publication_status,
+           slug=CASE WHEN job_posts.slug <> '' AND EXCLUDED.slug = job_posts.slug THEN job_posts.slug ELSE EXCLUDED.slug END,
+           seo_title=EXCLUDED.seo_title,
+           meta_description=EXCLUDED.meta_description,
+           og_title=EXCLUDED.og_title,
+           og_description=EXCLUDED.og_description,
+           og_image_url=EXCLUDED.og_image_url,
+           indexable=EXCLUDED.indexable,
+           published_at=CASE WHEN job_posts.published_at <> '' THEN job_posts.published_at ELSE EXCLUDED.published_at END,
+           source_verified_at=EXCLUDED.source_verified_at,
+           official_source_url=EXCLUDED.official_source_url,
+           accepted_qualifications_json=EXCLUDED.accepted_qualifications_json,
+           accepted_branches_json=EXCLUDED.accepted_branches_json,
+           gate_required=EXCLUDED.gate_required,
+           interview_required=EXCLUDED.interview_required,
+           cbt_only=EXCLUDED.cbt_only,
            updated_at=EXCLUDED.updated_at
          RETURNING *`,
         [
@@ -1259,17 +1433,55 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
           salMax,
           String(payload.salary_type || 'Pay Level'),
           String(payload.pay_level || ''),
-          JSON.stringify(payload.selection_process || []),
+          JSON.stringify(selList),
           JSON.stringify(payload.application_fee || {}),
           String(payload.application_start_date || ''),
           String(payload.application_end_date || ''),
           String(payload.application_end_time || '23:59'),
           String(payload.additional_conditions || ''),
-          String(payload.publication_status || 'DRAFT'),
+          pubStatus,
+          computedSlug,
+          String(payload.seo_title || ''),
+          String(payload.meta_description || ''),
+          String(payload.og_title || ''),
+          String(payload.og_description || ''),
+          String(payload.og_image_url || ''),
+          payload.indexable !== false,
+          pubStatus === 'PUBLISHED' ? now : '',
+          String(payload.source_verified_at || (pubStatus === 'PUBLISHED' ? now : '')),
+          String(payload.official_source_url || ''),
+          JSON.stringify(payload.accepted_qualifications || []),
+          JSON.stringify(payload.accepted_branches || []),
+          Boolean(payload.gate_required || selText.includes('gate')),
+          payload.interview_required !== undefined ? Boolean(payload.interview_required) : selText.includes('interview'),
+          Boolean(payload.cbt_only || (selText.includes('cbt') && !selText.includes('interview'))),
           now,
         ]
       );
-      await logAudit(env, admin.email, admin.admin_role, payload.job_id ? 'UPDATE_JOB' : 'CREATE_JOB', 'JOB', id, {});
+      if (existing?.slug && existing.slug !== computedSlug) {
+        await neonQuery(
+          env,
+          `INSERT INTO url_redirects (redirect_id, source_path, target_path, status_code, reason, created_at, updated_at)
+           VALUES ($1, $2, $3, 301, 'SLUG_UPDATED', $4, $4)
+           ON CONFLICT (source_path) DO UPDATE SET target_path = EXCLUDED.target_path, updated_at = EXCLUDED.updated_at`,
+          [genId('RDR'), `/jobs/${existing.slug}`, `/jobs/${computedSlug}`, now]
+        ).catch(() => {});
+      }
+      if (pubStatus === 'PUBLISHED' && computedSlug) {
+        await enqueueIndexingEvent(env, {
+          url: `${getCanonicalBase(env)}/jobs/${computedSlug}`,
+          entityType: 'JOB',
+          entityId: id,
+          actionType: 'URL_UPDATED',
+        }).catch(() => {});
+      }
+      await neonQuery(
+        env,
+        `INSERT INTO recruitment_revisions (revision_id, entity_type, entity_id, revision_number, changed_fields_json, snapshot_json, changed_by, reason, created_at)
+         VALUES ($1,'JOB',$2,COALESCE((SELECT MAX(revision_number) + 1 FROM recruitment_revisions WHERE entity_type='JOB' AND entity_id=$2), 1),$3,$4,$5,$6,$7)`,
+        [genId('REV'), id, JSON.stringify({ publication_status: pubStatus, slug: computedSlug }), JSON.stringify(rec), String(admin.email || ''), payload.job_id ? 'Admin update' : 'Initial creation', now]
+      ).catch(() => {});
+      await logAudit(env, admin.email, admin.admin_role, payload.job_id ? 'UPDATE_JOB' : 'CREATE_JOB', 'JOB', id, { slug: computedSlug });
       return rec;
     }
 
@@ -1329,12 +1541,14 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
     case 'createJobUpdate': {
       const admin = await requireAdminActor(env, actor, false);
       const now = nowIso();
+      const updId = genId('UPD');
+      const updSlug = buildUpdateSlug({ update_id: updId, update_title: payload.update_title });
       const update = await neonOne(
         env,
-        `INSERT INTO job_updates (update_id, notification_id, job_id, update_type, update_title, description, official_url, effective_date, published_at, created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+        `INSERT INTO job_updates (update_id, notification_id, job_id, update_type, update_title, description, official_url, effective_date, published_at, created_by, slug, seo_title, meta_description, indexable)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
         [
-          genId('UPD'),
+          updId,
           String(payload.notification_id || ''),
           String(payload.job_id || ''),
           String(payload.update_type || 'Corrigendum'),
@@ -1344,14 +1558,26 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
           String(payload.effective_date || todayIstStr()),
           now,
           String(admin.email || ''),
+          updSlug,
+          String(payload.seo_title || ''),
+          String(payload.meta_description || ''),
+          payload.indexable !== false,
         ]
       );
       if (payload.new_application_end_date && payload.job_id) {
-        await neonQuery(
+        const updatedJob = await neonOne(
           env,
-          'UPDATE job_posts SET application_end_date = $1, updated_at = $2 WHERE job_id = $3',
+          'UPDATE job_posts SET application_end_date = $1, updated_at = $2 WHERE job_id = $3 RETURNING job_id, slug',
           [String(payload.new_application_end_date), now, String(payload.job_id)]
         );
+        if (updatedJob?.slug) {
+          await enqueueIndexingEvent(env, {
+            url: `${getCanonicalBase(env)}/jobs/${updatedJob.slug}`,
+            entityType: 'JOB',
+            entityId: updatedJob.job_id,
+            actionType: 'URL_UPDATED',
+          }).catch(() => {});
+        }
       }
       await logAudit(env, admin.email, admin.admin_role, 'CREATE_JOB_UPDATE', 'JOB', payload.job_id || payload.notification_id, update);
       return update;
@@ -1471,6 +1697,227 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
       );
       await logAudit(env, superAdmin.email, 'SUPER_ADMIN', 'UPDATE_SETTING', 'SETTING', payload.setting_key, {});
       return { updated: true };
+    }
+
+    case 'getAdminSeoOverview': {
+      await requireAdminActor(env, actor, false);
+      const todayStr = todayIstStr();
+      const [jobsRes, landingsRes, indexingRes, brokenLinksRes, sourcesRes, analyticsRes] = await Promise.all([
+        neonQuery(
+          env,
+          `SELECT j.job_id, j.job_title, j.slug, j.seo_title, j.meta_description, j.indexable,
+                  j.publication_status, j.application_end_date, j.source_verified_at, j.official_source_url,
+                  COALESCE(o.organisation_name, '') AS organisation_name,
+                  COALESCE(n.application_url, '') AS application_url
+           FROM job_posts j
+           LEFT JOIN organisations o ON j.organisation_id = o.organisation_id
+           LEFT JOIN notifications n ON j.notification_id = n.notification_id
+           ORDER BY j.updated_at DESC LIMIT 300`
+        ),
+        neonQuery(env, 'SELECT * FROM seo_landing_pages ORDER BY updated_at DESC LIMIT 200'),
+        neonQuery(env, 'SELECT * FROM indexing_events ORDER BY created_at DESC LIMIT 100'),
+        neonQuery(
+          env,
+          `SELECT COUNT(*)::int AS broken_count FROM job_posts j
+           LEFT JOIN notifications n ON j.notification_id = n.notification_id
+           WHERE j.publication_status = 'PUBLISHED'
+             AND COALESCE(NULLIF(j.official_source_url, ''), n.official_source_url, '') = ''`
+        ),
+        neonQuery(env, `SELECT COUNT(*)::int AS cnt FROM official_sources`),
+        neonQuery(
+          env,
+          `SELECT event_type, COUNT(*)::int AS total
+           FROM analytics_events
+           GROUP BY event_type`
+        ),
+      ]);
+
+      const jobs = jobsRes.rows || [];
+      const slugCounts = new Map();
+      const titleCounts = new Map();
+      for (const j of jobs) {
+        if (j.slug) slugCounts.set(j.slug, (slugCounts.get(j.slug) || 0) + 1);
+        if (j.seo_title) titleCounts.set(j.seo_title, (titleCounts.get(j.seo_title) || 0) + 1);
+      }
+
+      const publishedJobs = jobs.filter((j) => j.publication_status === 'PUBLISHED');
+      const indexableJobs = publishedJobs.filter((j) => j.indexable !== false && j.slug);
+      const missingMeta = publishedJobs.filter((j) => !j.seo_title || !j.meta_description);
+      const duplicateSlugs = jobs.filter((j) => j.slug && slugCounts.get(j.slug) > 1);
+      const duplicateMeta = jobs.filter((j) => j.seo_title && titleCounts.get(j.seo_title) > 1);
+      const expiredStillActive = publishedJobs.filter((j) => j.application_end_date && j.application_end_date < todayStr);
+      const idxEvents = indexingRes.rows || [];
+
+      return {
+        metrics: {
+          published_jobs: publishedJobs.length,
+          indexable_job_pages: indexableJobs.length,
+          published_landing_pages: (landingsRes.rows || []).filter((l) => l.indexable !== false).length,
+          missing_metadata: missingMeta.length,
+          duplicate_metadata: duplicateMeta.length,
+          duplicate_slugs: duplicateSlugs.length,
+          broken_official_links: Number(brokenLinksRes.rows?.[0]?.broken_count || 0),
+          expired_active_status: expiredStillActive.length,
+          pending_indexing: idxEvents.filter((e) => e.status === 'PENDING').length,
+          failed_indexing: idxEvents.filter((e) => e.status === 'FAILED').length,
+          submitted_indexing: idxEvents.filter((e) => e.status === 'SUBMITTED').length,
+          official_sources_logged: Number(sourcesRes.rows?.[0]?.cnt || 0),
+        },
+        jobs,
+        landing_pages: landingsRes.rows || [],
+        indexing_events: idxEvents,
+        analytics_summary: analyticsRes.rows || [],
+      };
+    }
+
+    case 'updateJobSeoMetadata': {
+      const admin = await requireAdminActor(env, actor, false);
+      const jobId = String(payload.job_id || '');
+      if (!jobId) throw new Error('job_id is required.');
+      const existing = await neonOne(env, 'SELECT * FROM job_posts WHERE job_id = $1 LIMIT 1', [jobId]);
+      if (!existing) throw new Error('Job post not found.');
+      const now = nowIso();
+      const nextSlug = payload.slug ? slugify(payload.slug, 110) : existing.slug;
+      const updated = await neonOne(
+        env,
+        `UPDATE job_posts
+         SET slug = $1, seo_title = $2, meta_description = $3, og_title = $4, og_description = $5,
+             indexable = $6, updated_at = $7
+         WHERE job_id = $8
+         RETURNING *`,
+        [
+          nextSlug,
+          String(payload.seo_title || ''),
+          String(payload.meta_description || ''),
+          String(payload.og_title || ''),
+          String(payload.og_description || ''),
+          payload.indexable !== false,
+          now,
+          jobId,
+        ]
+      );
+      if (existing.slug && nextSlug && existing.slug !== nextSlug) {
+        await neonQuery(
+          env,
+          `INSERT INTO url_redirects (redirect_id, source_path, target_path, status_code, reason, created_at, updated_at)
+           VALUES ($1, $2, $3, 301, 'ADMIN_SEO_SLUG_CHANGE', $4, $4)
+           ON CONFLICT (source_path) DO UPDATE SET target_path = EXCLUDED.target_path, updated_at = EXCLUDED.updated_at`,
+          [genId('RDR'), `/jobs/${existing.slug}`, `/jobs/${nextSlug}`, now]
+        ).catch(() => {});
+      }
+      if (updated.publication_status === 'PUBLISHED' && updated.indexable && nextSlug) {
+        await enqueueIndexingEvent(env, {
+          url: `${getCanonicalBase(env)}/jobs/${nextSlug}`,
+          entityType: 'JOB',
+          entityId: jobId,
+          actionType: 'URL_UPDATED',
+        }).catch(() => {});
+      }
+      await logAudit(env, admin.email, admin.admin_role, 'UPDATE_JOB_SEO', 'JOB', jobId, { slug: nextSlug, indexable: updated.indexable });
+      return updated;
+    }
+
+    case 'processIndexingQueue': {
+      const admin = await requireAdminActor(env, actor, false);
+      const result = await processIndexingQueueNeon(env, Number(payload.limit || 25));
+      await logAudit(env, admin.email, admin.admin_role, 'PROCESS_INDEXING_QUEUE', 'INDEXING', 'BATCH', result);
+      return result;
+    }
+
+    case 'retryIndexingEvent': {
+      const admin = await requireAdminActor(env, actor, false);
+      const eventId = String(payload.event_id || '');
+      if (!eventId) throw new Error('event_id is required.');
+      await neonQuery(
+        env,
+        `UPDATE indexing_events SET status = 'PENDING', next_retry_at = '', error_message = '', updated_at = $1 WHERE event_id = $2`,
+        [nowIso(), eventId]
+      );
+      const result = await processIndexingQueueNeon(env, 10);
+      await logAudit(env, admin.email, admin.admin_role, 'RETRY_INDEXING_EVENT', 'INDEXING', eventId, result);
+      return result;
+    }
+
+    case 'upsertSeoLandingPage': {
+      const admin = await requireAdminActor(env, actor, false);
+      const now = nowIso();
+      const id = payload.landing_id || genId('LND');
+      const slug = slugify(payload.slug || payload.title, 80);
+      const canonicalPath = String(payload.canonical_path || `/${slug}`).startsWith('/')
+        ? String(payload.canonical_path || `/${slug}`)
+        : `/${slug}`;
+      const rec = await neonOne(
+        env,
+        `INSERT INTO seo_landing_pages (landing_id, page_type, slug, canonical_path, title, seo_title, meta_description, h1_title, intro_summary, filter_criteria_json, language, indexable, published_at, updated_at, created_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$14)
+         ON CONFLICT (landing_id) DO UPDATE SET
+           seo_title=EXCLUDED.seo_title,
+           meta_description=EXCLUDED.meta_description,
+           h1_title=EXCLUDED.h1_title,
+           intro_summary=EXCLUDED.intro_summary,
+           indexable=EXCLUDED.indexable,
+           updated_at=EXCLUDED.updated_at
+         RETURNING *`,
+        [
+          id,
+          String(payload.page_type || 'CATEGORY'),
+          slug,
+          canonicalPath,
+          String(payload.title || ''),
+          String(payload.seo_title || ''),
+          String(payload.meta_description || ''),
+          String(payload.h1_title || ''),
+          String(payload.intro_summary || ''),
+          JSON.stringify(payload.filter_criteria || {}),
+          String(payload.language || 'en'),
+          payload.indexable !== false,
+          now,
+          now,
+        ]
+      );
+      await logAudit(env, admin.email, admin.admin_role, 'UPSERT_SEO_LANDING', 'LANDING_PAGE', id, { canonicalPath });
+      return rec;
+    }
+
+    case 'upsertSeoGuide': {
+      const admin = await requireAdminActor(env, actor, false);
+      const now = nowIso();
+      const id = payload.guide_id || genId('GDE');
+      const slug = slugify(payload.slug || payload.title, 90);
+      const rec = await neonOne(
+        env,
+        `INSERT INTO seo_guides (guide_id, slug, title, seo_title, meta_description, category, summary, body_html, sources_json, related_paths_json, language, indexable, published_at, updated_at, created_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$14)
+         ON CONFLICT (slug) DO UPDATE SET
+           title=EXCLUDED.title,
+           seo_title=EXCLUDED.seo_title,
+           meta_description=EXCLUDED.meta_description,
+           summary=EXCLUDED.summary,
+           body_html=EXCLUDED.body_html,
+           sources_json=EXCLUDED.sources_json,
+           related_paths_json=EXCLUDED.related_paths_json,
+           indexable=EXCLUDED.indexable,
+           updated_at=EXCLUDED.updated_at
+         RETURNING *`,
+        [
+          id,
+          slug,
+          String(payload.title || ''),
+          String(payload.seo_title || ''),
+          String(payload.meta_description || ''),
+          String(payload.category || 'Recruitment Guide'),
+          String(payload.summary || ''),
+          String(payload.body_html || ''),
+          JSON.stringify(payload.sources || []),
+          JSON.stringify(payload.related_paths || []),
+          String(payload.language || 'en'),
+          payload.indexable !== false,
+          String(payload.published_at || now),
+          now,
+        ]
+      );
+      await logAudit(env, admin.email, admin.admin_role, 'UPSERT_SEO_GUIDE', 'GUIDE', id, { slug });
+      return rec;
     }
 
     default:

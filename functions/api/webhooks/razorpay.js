@@ -1,5 +1,5 @@
 import { jsonResponse, sha256Hex } from '../../_shared/security.js';
-import { callAppsScript } from '../../_shared/appsScriptClient.js';
+import { executeDbAction } from '../../_shared/database.js';
 import { verifyRazorpayWebhookSignature } from '../../_shared/razorpay.js';
 
 /**
@@ -33,7 +33,7 @@ export async function onRequestPost({ request, env }) {
   const payloadHash = await sha256Hex(rawBody);
 
   // Deduplicate webhook delivery
-  const evtRes = await callAppsScript(env, 'recordPaymentEvent', {
+  const evtRes = await executeDbAction(env, 'recordPaymentEvent', {
     event_type: eventType,
     provider_payment_id: paymentEntity.id || refundEntity.payment_id || '',
     provider_order_id: paymentEntity.order_id || '',
@@ -46,7 +46,7 @@ export async function onRequestPost({ request, env }) {
 
   if (eventType === 'payment.captured' || eventType === 'order.paid') {
     if (paymentEntity.order_id && paymentEntity.id && paymentEntity.status === 'captured') {
-      await callAppsScript(env, 'activatePaymentAndSubscription', {
+      await executeDbAction(env, 'activatePaymentAndSubscription', {
         razorpay_order_id: paymentEntity.order_id,
         razorpay_payment_id: paymentEntity.id,
         amount_paise: paymentEntity.amount,
@@ -55,7 +55,7 @@ export async function onRequestPost({ request, env }) {
   } else if (eventType === 'refund.processed' || eventType === 'refund.created') {
     const pid = refundEntity.payment_id || paymentEntity.id;
     if (pid) {
-      await callAppsScript(env, 'updatePaymentRefund', {
+      await executeDbAction(env, 'updatePaymentRefund', {
         razorpay_payment_id: pid,
         refund_status: 'REFUNDED',
       });

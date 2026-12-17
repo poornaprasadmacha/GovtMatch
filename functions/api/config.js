@@ -1,5 +1,5 @@
 import { jsonResponse } from '../_shared/security.js';
-import { callAppsScript, isBackendConfigured } from '../_shared/appsScriptClient.js';
+import { executeDbAction, isDatabaseConfigured } from '../_shared/database.js';
 import { parseClerkFrontendApi } from '../_shared/clerkAuth.js';
 import { getEdgeCachedResponse, putEdgeCachedResponse } from '../_shared/edgeCache.js';
 import { ALL_LOCATIONS, QUALIFICATION_TYPES, DEGREE_NAMES, SPECIALISATIONS, RECRUITMENT_CATEGORIES, SELECTION_PROCESS_OPTIONS, EMPLOYMENT_TYPES, APPLICATION_STATUSES, RESERVATION_CATEGORIES, UPDATE_TYPES } from '../_shared/masters.js';
@@ -10,13 +10,13 @@ export async function onRequestGet({ request, env, waitUntil }) {
   if (cached) return cached;
 
   let stats = null;
-  const backendConfigured = isBackendConfigured(env);
+  const backendConfigured = isDatabaseConfigured(env);
 
   if (backendConfigured) {
     try {
       // Cap cold-start wait on /api/config to 2.5s so page boot never stalls
       const res = await Promise.race([
-        callAppsScript(env, 'getPublicStats', {}),
+        executeDbAction(env, 'getPublicStats', {}),
         new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 2500)),
       ]);
       stats = res.data;

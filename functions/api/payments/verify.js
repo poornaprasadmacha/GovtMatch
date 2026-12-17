@@ -1,6 +1,6 @@
 import { jsonResponse } from '../../_shared/security.js';
 import { requireAuth } from '../../_shared/authMiddleware.js';
-import { callAppsScript } from '../../_shared/appsScriptClient.js';
+import { executeDbAction } from '../../_shared/database.js';
 import { verifyRazorpayPaymentSignature, fetchRazorpayPayment } from '../../_shared/razorpay.js';
 import { invalidateUserEdgeCaches } from '../../_shared/dataCache.js';
 
@@ -44,7 +44,7 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ error: 'PAYMENT_MISMATCH', message: 'Payment order or currency mismatch.' }, 400);
   }
 
-  const activationRes = await callAppsScript(env, 'activatePaymentAndSubscription', {
+  const activationRes = await executeDbAction(env, 'activatePaymentAndSubscription', {
     user_id: auth.actor.user_id,
     razorpay_order_id,
     razorpay_payment_id,

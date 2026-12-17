@@ -1,6 +1,11 @@
 User-agent: *
 Allow: /
 Allow: /jobs
+Allow: /jobs/
+Allow: /organisations
+Allow: /tools
+Allow: /guides
+Allow: /updates
 Allow: /pricing
 Allow: /about
 Allow: /contact
@@ -9,6 +14,7 @@ Allow: /terms
 Allow: /refund
 Allow: /disclaimer
 Allow: /help
+Allow: /assets/
 
 Disallow: /admin/
 Disallow: /api/
@@ -24,5 +30,9 @@ Disallow: /membership
 Disallow: /payments
 Disallow: /payment-success
 Disallow: /payment-failed
+Disallow: /*?q=
+Disallow: /*?sort=
+Disallow: /*?page=
+Disallow: /*&sort=
 
 Sitemap: https://govtmatch.ceeras.in/sitemap.xml

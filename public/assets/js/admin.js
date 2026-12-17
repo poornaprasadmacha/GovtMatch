@@ -2,10 +2,10 @@
  * GovtMatch - Complete Administration Portal Controller
  */
 
-import { apiRequest, getConfig } from './api.js?v=20261216c';
-import { requireAdminSession, logoutUser } from './auth.js?v=20261216c';
-import { mountAdminShell, renderEligibilityBadge } from './components.js?v=20261216c';
-import { esc, formatDate, showToast, confirmAction } from './utils.js?v=20261216c';
+import { apiRequest, getConfig } from './api.js?v=20261217g';
+import { requireAdminSession, logoutUser } from './auth.js?v=20261217g';
+import { mountAdminShell, renderEligibilityBadge } from './components.js?v=20261217g';
+import { esc, formatDate, showToast, confirmAction } from './utils.js?v=20261217g';
 
 export async function initAdminPage(pageKey, pageTitle) {
   const session = await requireAdminSession();
@@ -34,6 +34,7 @@ export async function initAdminPage(pageKey, pageTitle) {
     else if (pageKey === 'subscriptions') await renderAdminTable(root, '/api/admin/subscriptions', 'Memberships & Subscriptions', ['subscription_id', 'user_id', 'plan_id', 'start_date', 'expiry_date', 'status']);
     else if (pageKey === 'payments') await renderAdminTable(root, '/api/admin/payments', 'Payment Records', ['payment_record_id', 'user_id', 'razorpay_order_id', 'razorpay_payment_id', 'amount_paise', 'payment_status', 'verification_status', 'refund_status']);
     else if (pageKey === 'emails') await renderEmails(root);
+    else if (pageKey === 'seo') await renderSeoManagement(root);
     else if (pageKey === 'reports') await renderReports(root);
     else if (pageKey === 'administrators') await renderAdmins(root, session);
     else if (pageKey === 'audit-logs') await renderAdminTable(root, '/api/admin/audit-logs', 'Security & Audit Logs', ['audit_id', 'actor_user_id', 'actor_role', 'action_type', 'target_type', 'target_id', 'created_at']);
@@ -743,4 +744,107 @@ async function renderAdminTable(root, endpoint, title, cols) {
       </table></div>
     </div>
   `;
+}
+
+async function renderSeoManagement(root) {
+  const res = await apiRequest('/api/admin/seo');
+  const d = res.data || { metrics: {}, jobs: [], indexing_events: [], landing_pages: [] };
+  const m = d.metrics || {};
+  const kpis = [
+    ['Published Jobs', m.published_jobs || 0],
+    ['Indexable Job Pages', m.indexable_job_pages || 0],
+    ['Landing Pages', m.published_landing_pages || 0],
+    ['Missing Metadata', m.missing_metadata || 0],
+    ['Duplicate Metadata', m.duplicate_metadata || 0],
+    ['Duplicate Slugs', m.duplicate_slugs || 0],
+    ['Broken Official Links', m.broken_official_links || 0],
+    ['Expired Still Active', m.expired_active_status || 0],
+    ['Pending Indexing', m.pending_indexing || 0],
+    ['Submitted Indexing', m.submitted_indexing || 0],
+    ['Failed Indexing', m.failed_indexing || 0],
+    ['Verified Sources', m.official_sources_logged || 0],
+  ];
+
+  root.innerHTML = `
+    <div class="admin-kpi-grid" style="margin-bottom:16px;">
+      ${kpis.map(([label, val]) => `<div class="stat-tile"><div class="stat-tile__label">${esc(label)}</div><div class="stat-tile__value">${esc(val)}</div></div>`).join('')}
+    </div>
+
+    <div class="card" style="padding:14px;margin-bottom:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <h2 class="card__title">Google Indexing API &amp; Sitemap Queue</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <a href="/sitemap.xml" target="_blank" class="btn btn--secondary btn--sm">View Sitemap Index</a>
+          <a href="/robots.txt" target="_blank" class="btn btn--secondary btn--sm">Robots.txt</a>
+          <button type="button" id="seo-process-idx-btn" class="btn btn--primary btn--sm">Process Indexing Queue</button>
+        </div>
+      </div>
+      <div class="table-wrap"><table class="data-table data-table--mobile-cards">
+        <thead><tr><th>Provider</th><th>Action</th><th>URL</th><th>Status</th><th>HTTP / Error</th><th>Action</th></tr></thead>
+        <tbody>
+          ${(d.indexing_events || []).length === 0 ? '<tr><td colspan="6" style="text-align:center;color:var(--text-secondary);">No indexing events queued yet.</td></tr>'
+            : d.indexing_events.slice(0, 25).map((e) => `
+              <tr>
+                <td>${esc(e.provider)}</td>
+                <td><code>${esc(e.action_type)}</code></td>
+                <td style="max-width:260px;overflow-wrap:anywhere;">${esc(e.url)}</td>
+                <td><span class="badge ${e.status === 'SUBMITTED' ? 'badge--success' : e.status === 'FAILED' ? 'badge--error' : 'badge--warning'}">${esc(e.status)}</span></td>
+                <td>${esc(e.http_status || '')} ${esc(e.error_message || '')}</td>
+                <td>${e.status !== 'SUBMITTED' ? `<button type="button" class="btn btn--secondary btn--sm retry-idx-btn" data-id="${esc(e.event_id)}">Retry</button>` : 'Done'}</td>
+              </tr>`).join('')}
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="card" style="padding:14px;">
+      <h2 class="card__title" style="margin-bottom:10px;">Job SEO Metadata, Slugs &amp; Search Snippet Preview</h2>
+      <div class="table-wrap"><table class="data-table data-table--mobile-cards">
+        <thead><tr><th>Job Title</th><th>Slug</th><th>SEO Title</th><th>Meta Description</th><th>Indexable</th><th>Save</th></tr></thead>
+        <tbody>
+          ${(d.jobs || []).length === 0 ? '<tr><td colspan="6" style="text-align:center;color:var(--text-secondary);">No jobs found.</td></tr>'
+            : d.jobs.slice(0, 50).map((j) => `
+              <tr data-seo-job="${esc(j.job_id)}">
+                <td><strong>${esc(j.job_title)}</strong><div style="font-size:0.75rem;color:var(--text-secondary);">${esc(j.organisation_name)}</div></td>
+                <td><input class="form-control seo-slug" value="${esc(j.slug || '')}"></td>
+                <td><input class="form-control seo-title" value="${esc(j.seo_title || '')}" placeholder="Custom SEO title"></td>
+                <td><input class="form-control seo-desc" value="${esc(j.meta_description || '')}" placeholder="Custom meta description"></td>
+                <td><input type="checkbox" class="seo-idx" ${j.indexable !== false ? 'checked' : ''}></td>
+                <td><button type="button" class="btn btn--primary btn--sm save-seo-btn" data-id="${esc(j.job_id)}">Save</button></td>
+              </tr>`).join('')}
+        </tbody>
+      </table></div>
+    </div>
+  `;
+
+  document.getElementById('seo-process-idx-btn')?.addEventListener('click', async () => {
+    const out = await apiRequest('/api/admin/seo/indexing', { method: 'POST', body: JSON.stringify({ limit: 25 }) });
+    showToast(`Processed ${out.data?.processed || 0} indexing event(s).`, 'success');
+    renderSeoManagement(root);
+  });
+
+  root.querySelectorAll('.retry-idx-btn').forEach((b) => {
+    b.onclick = async () => {
+      await apiRequest('/api/admin/seo/indexing', { method: 'POST', body: JSON.stringify({ event_id: b.dataset.id }) });
+      showToast('Retry processed.', 'success');
+      renderSeoManagement(root);
+    };
+  });
+
+  root.querySelectorAll('.save-seo-btn').forEach((b) => {
+    b.onclick = async () => {
+      const row = root.querySelector(`tr[data-seo-job="${b.dataset.id}"]`);
+      await apiRequest('/api/admin/seo', {
+        method: 'POST',
+        body: JSON.stringify({
+          job_id: b.dataset.id,
+          slug: row.querySelector('.seo-slug').value,
+          seo_title: row.querySelector('.seo-title').value,
+          meta_description: row.querySelector('.seo-desc').value,
+          indexable: row.querySelector('.seo-idx').checked,
+        }),
+      });
+      showToast('SEO metadata saved & cache refreshed.', 'success');
+      renderSeoManagement(root);
+    };
+  });
 }

@@ -17,10 +17,11 @@ export async function putEdgeCachedResponse(cacheKeyUrl, response, ttlSeconds = 
   if (typeof caches === 'undefined' || !caches.default) return;
   try {
     const req = new Request(cacheKeyUrl, { method: 'GET' });
+    const contentType = response.headers.get('Content-Type') || 'application/json; charset=utf-8';
     const cloned = new Response(response.clone().body, {
       status: response.status,
       headers: {
-        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Type': contentType,
         'Cache-Control': `public, max-age=${ttlSeconds}, stale-while-revalidate=${ttlSeconds * 2}`,
       },
     });

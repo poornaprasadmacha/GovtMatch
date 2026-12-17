@@ -3,11 +3,11 @@
  * Replaces all inline <script type="module"> blocks so strict script-src 'self' is preserved.
  */
 
-import { mountPublicShell } from './components.js?v=20261216c';
-import { getConfig, apiRequest } from './api.js?v=20261216c';
-import { getSessionState, initClerkSignIn, getCachedUserHint } from './auth.js?v=20261216c';
-import { initPwa } from './pwa.js?v=20261216c';
-import { showToast } from './utils.js?v=20261216c';
+import { mountPublicShell } from './components.js?v=20261217g';
+import { getConfig, apiRequest } from './api.js?v=20261217g';
+import { getSessionState, initClerkSignIn, getCachedUserHint } from './auth.js?v=20261217g';
+import { initPwa } from './pwa.js?v=20261217g';
+import { showToast } from './utils.js?v=20261217g';
 
 const bootTag = document.querySelector('script[src^="/assets/js/boot.js"]');
 const page = bootTag?.dataset.page || '';
@@ -15,13 +15,13 @@ const page = bootTag?.dataset.page || '';
 async function boot() {
   initPwa();
   if (page === 'home') {
-    const { initHomepage } = await import('./app.js?v=20261216c');
+    const { initHomepage } = await import('./app.js?v=20261217g');
     await initHomepage();
   } else if (page === 'jobs') {
-    const { initJobsListing } = await import('./jobs.js?v=20261216c');
+    const { initJobsListing } = await import('./jobs.js?v=20261217g');
     await initJobsListing();
   } else if (page === 'job') {
-    const { initJobDetails } = await import('./jobs.js?v=20261216c');
+    const { initJobDetails } = await import('./jobs.js?v=20261217g');
     await initJobDetails();
   } else if (page === 'login') {
     mountPublicShell({ activePath: '/login', user: getCachedUserHint() });
@@ -42,37 +42,37 @@ async function boot() {
       initClerkSignIn({ buttonContainerId: 'admin-clerk-signin', statusContainerId: 'admin-signin-status', adminLogin: true });
     }
   } else if (page === 'onboarding') {
-    const { initOnboarding } = await import('./onboarding.js?v=20261216c');
+    const { initOnboarding } = await import('./onboarding.js?v=20261217g');
     await initOnboarding();
   } else if (page === 'dashboard') {
-    const { initDashboard } = await import('./dashboard.js?v=20261216c');
+    const { initDashboard } = await import('./dashboard.js?v=20261217g');
     await initDashboard();
   } else if (page === 'eligible-jobs') {
-    const { initEligibleJobsPage } = await import('./dashboard.js?v=20261216c');
+    const { initEligibleJobsPage } = await import('./dashboard.js?v=20261217g');
     await initEligibleJobsPage();
   } else if (page === 'profile') {
-    const { initProfilePage } = await import('./profile.js?v=20261216c');
+    const { initProfilePage } = await import('./profile.js?v=20261217g');
     await initProfilePage();
   } else if (page === 'saved-jobs') {
-    const { initSavedJobsPage } = await import('./profile.js?v=20261216c');
+    const { initSavedJobsPage } = await import('./profile.js?v=20261217g');
     await initSavedJobsPage();
   } else if (page === 'applications') {
-    const { initApplicationsPage } = await import('./profile.js?v=20261216c');
+    const { initApplicationsPage } = await import('./profile.js?v=20261217g');
     await initApplicationsPage();
   } else if (page === 'preferences') {
-    const { initPreferencesPage } = await import('./profile.js?v=20261216c');
+    const { initPreferencesPage } = await import('./profile.js?v=20261217g');
     await initPreferencesPage();
   } else if (page === 'calendar') {
-    const { initCalendarPage } = await import('./calendar.js?v=20261216c');
+    const { initCalendarPage } = await import('./calendar.js?v=20261217g');
     await initCalendarPage();
   } else if (page === 'updates') {
-    const { initUpdatesPage } = await import('./notifications.js?v=20261216c');
+    const { initUpdatesPage } = await import('./notifications.js?v=20261217g');
     await initUpdatesPage();
   } else if (page === 'pricing') {
-    const { initPricingPage } = await import('./payments.js?v=20261216c');
+    const { initPricingPage } = await import('./payments.js?v=20261217g');
     await initPricingPage();
   } else if (page === 'membership') {
-    const { initMembershipPage } = await import('./payments.js?v=20261216c');
+    const { initMembershipPage } = await import('./payments.js?v=20261217g');
     await initMembershipPage();
   } else if (page === 'payment-success') {
     mountPublicShell({ user: getCachedUserHint() });
@@ -103,8 +103,42 @@ async function boot() {
       }
     });
   } else if (page === 'admin') {
-    const { initAdminPage } = await import('./admin.js?v=20261216c');
+    const { initAdminPage } = await import('./admin.js?v=20261217g');
     await initAdminPage(bootTag.dataset.adminKey, bootTag.dataset.adminTitle);
+  } else if (page === 'tool') {
+    mountPublicShell({ activePath: '/tools', user: getCachedUserHint() });
+    const { initPublicTools } = await import('./tools.js?v=20261217g');
+    initPublicTools();
+    getSessionState().then((s) => { if (s.user) mountPublicShell({ activePath: '/tools', user: s.user }); }).catch(() => {});
+  } else if (page === 'ssr') {
+    mountPublicShell({ user: getCachedUserHint() });
+    document.querySelectorAll('.job-card[data-href]').forEach((card) => {
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('a, button')) return;
+        window.location.href = card.dataset.href;
+      });
+    });
+    document.querySelectorAll('[data-track="apply-click"]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        navigator.sendBeacon?.('/api/analytics', JSON.stringify({ event_type: 'APPLY_CLICK', entity_type: 'JOB', entity_id: btn.dataset.jobId || '', path: window.location.pathname }));
+      });
+    });
+    getSessionState().then(async (s) => {
+      if (s.user) mountPublicShell({ user: s.user });
+      const eligBox = document.getElementById('ssr-job-eligibility-box');
+      if (s.authenticated && eligBox?.dataset.jobId) {
+        try {
+          const res = await apiRequest(`/api/jobs/${encodeURIComponent(eligBox.dataset.jobId)}/eligibility`);
+          const ev = res.data;
+          if (ev?.overall_status) {
+            eligBox.innerHTML = `<div class="card" style="padding:12px;background:var(--gradient-soft);border-color:var(--border-teal);">
+              <strong style="color:var(--navy);font-size:0.875rem;">Your Eligibility Result: ${ev.overall_status.replace(/_/g, ' ')}</strong>
+              <p style="font-size:0.8125rem;color:var(--text-secondary);margin:4px 0 0;">${(ev.human_readable_explanations || []).slice(0, 3).join(' · ') || 'Profile evaluated against official notification rules.'}</p>
+            </div>`;
+          }
+        } catch {}
+      }
+    }).catch(() => {});
   } else {
     mountPublicShell({ user: getCachedUserHint() });
     getSessionState().then((s) => { if (s.user) mountPublicShell({ user: s.user }); }).catch(() => {});

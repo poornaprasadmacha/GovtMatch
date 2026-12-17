@@ -1,9 +1,9 @@
 import { jsonResponse } from '../_shared/security.js';
-import { callAppsScript } from '../_shared/appsScriptClient.js';
+import { executeDbAction } from '../_shared/database.js';
 
 export async function onRequestGet({ env }) {
   try {
-    const res = await callAppsScript(env, 'health', {});
+    const res = await executeDbAction(env, 'health', {});
     return jsonResponse({
       data: {
         status: 'ok',
