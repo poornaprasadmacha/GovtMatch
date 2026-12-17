@@ -763,10 +763,9 @@
 }
 
 .site-footer__heading {
-  font-size: 0.78125rem;
+  font-size: 0.875rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: -0.01em;
   color: #FFFFFF;
   margin-bottom: var(--space-2);
 }
