@@ -5,7 +5,7 @@
 import { apiRequest, getConfig } from './api.js?v=20261217h';
 import { requireAdminSession, logoutUser } from './auth.js?v=20261217h';
 import { mountAdminShell, renderEligibilityBadge } from './components.js?v=20261217h';
-import { esc, formatDate, showToast, confirmAction } from './utils.js?v=20261217h';
+import { esc, formatDate, showToast, confirmAction, safeJson } from './utils.js?v=20261217h';
 
 export async function initAdminPage(pageKey, pageTitle) {
   const session = await requireAdminSession();
@@ -99,7 +99,9 @@ async function renderNotifications(root) {
               <td>${esc(formatDate(n.application_end_date))}</td>
               <td><span class="badge ${n.publication_status === 'PUBLISHED' ? 'badge--success' : n.publication_status === 'CANCELLED' ? 'badge--error' : 'badge--warning'}">${esc(n.publication_status)}</span></td>
               <td style="display:flex;gap:6px;flex-wrap:wrap;">
-                ${n.publication_status !== 'PUBLISHED' ? `<button type="button" class="btn btn--primary btn--sm pub-btn" data-id="${esc(n.notification_id)}">Publish</button>` : ''}
+                ${n.publication_status === 'PUBLISHED'
+                  ? `<button type="button" class="btn btn--secondary btn--sm pub-btn" data-id="${esc(n.notification_id)}" data-recheck="true">Recheck Alerts</button>`
+                  : `<button type="button" class="btn btn--primary btn--sm pub-btn" data-id="${esc(n.notification_id)}">Publish</button>`}
                 ${n.publication_status !== 'ARCHIVED' ? `<button type="button" class="btn btn--secondary btn--sm arch-btn" data-id="${esc(n.notification_id)}">Archive</button>` : ''}
                 ${n.publication_status !== 'CANCELLED' ? `<button type="button" class="btn btn--danger btn--sm cancel-btn" data-id="${esc(n.notification_id)}">Cancel</button>` : ''}
               </td>
@@ -112,14 +114,22 @@ async function renderNotifications(root) {
 
   root.querySelectorAll('.pub-btn').forEach((btn) => {
     btn.onclick = async () => {
+      const recheck = btn.dataset.recheck === 'true';
       const ok = await confirmAction({
-        title: 'Publish Recruitment Notification',
-        message: 'Publishing will make this notification and all linked job posts visible publicly and queue eligible user email alerts. Continue?',
-        confirmLabel: 'Publish Now',
+        title: recheck ? 'Recheck Candidate Alerts' : 'Publish Recruitment Notification',
+        message: recheck
+          ? 'Re-run eligibility and preference matching for this published notification. Existing alert emails will not be duplicated.'
+          : 'Publishing will make this notification and all linked job posts visible publicly and queue eligible user email alerts. Continue?',
+        confirmLabel: recheck ? 'Recheck Alerts' : 'Publish Now',
       });
       if (!ok) return;
-      await apiRequest(`/api/admin/notifications/${encodeURIComponent(btn.dataset.id)}/publish`, { method: 'POST' });
-      showToast('Notification published.', 'success');
+      const result = await apiRequest(`/api/admin/notifications/${encodeURIComponent(btn.dataset.id)}/publish`, { method: 'POST' });
+      const alerts = result.data?.alerts;
+      if (alerts?.error) {
+        showToast('Notification is published, but alert matching failed. Check the Neon configuration and recheck alerts.', 'error');
+      } else {
+        showToast(`${recheck ? 'Alert matching completed' : 'Notification published'}; ${alerts?.alerts_queued || 0} profile-matched email alerts queued.`, 'success');
+      }
       renderNotifications(root);
     };
   });
@@ -150,6 +160,7 @@ async function renderNotificationWizard(root, config) {
   const orgs = orgRes.data || [];
   const masters = config.masters || {};
   const cats = masters.recruitment_categories || [];
+  const employmentTypes = masters.employment_types || [];
   const degrees = masters.degree_names || [];
   const specs = masters.specialisations || [];
 
@@ -204,6 +215,7 @@ async function renderNotificationWizard(root, config) {
           <div class="form-row">
             <div class="form-group"><label class="form-label">Candidate DOB</label><input id="prev-dob" type="date" class="form-control" value="1999-06-15"></div>
             <div class="form-group"><label class="form-label">Central Category</label><select id="prev-cat" class="form-control"><option>UR</option><option>OBC</option><option>SC</option><option>ST</option><option>EWS</option></select></div>
+            <div class="form-group"><label class="form-label">PwBD</label><select id="prev-pwbd" class="form-control"><option value="NO">No</option><option value="YES">Yes</option></select></div>
             <div class="form-group"><label class="form-label">Degree</label><select id="prev-deg" class="form-control">${degrees.map((d) => `<option ${d === 'B.Tech' ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></div>
             <div class="form-group"><label class="form-label">Specialisation</label><select id="prev-spec" class="form-control">${specs.map((s) => `<option>${esc(s)}</option>`).join('')}</select></div>
             <div class="form-group"><label class="form-label">Percentage</label><input id="prev-pct" type="number" class="form-control" value="72"></div>
@@ -223,6 +235,30 @@ async function renderNotificationWizard(root, config) {
 
   let postCount = 0;
   const postsContainer = document.getElementById('wizard-posts-container');
+  const vacancyCategories = [
+    { key: 'UR', label: 'UR' },
+    { key: 'EWS', label: 'EWS' },
+    { key: 'SC', label: 'SC' },
+    { key: 'ST', label: 'ST' },
+    { key: 'OBC_NCL', label: 'OBC-NCL' },
+  ];
+
+  function renderVacancyCategoryInputs(group, heading) {
+    return `
+      <div style="margin-top:10px;">
+        <strong style="font-size:0.8125rem;">${heading}</strong>
+        <div class="form-row" style="margin-top:6px;">
+          ${vacancyCategories.map((category) => `
+            <div class="form-group" style="min-width:105px;">
+              <label class="form-label">${category.label}</label>
+              <input type="number" min="0" step="1" class="form-control vacancy-count"
+                data-vacancy-group="${group}" data-vacancy-category="${category.key}" placeholder="—">
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
 
   function addPostBlock() {
     postCount++;
@@ -237,32 +273,106 @@ async function renderNotificationWizard(root, config) {
       </div>
       <div class="form-row">
         <div class="form-group"><label class="form-label">Post / Job Title</label><input class="form-control p-title" required></div>
-        <div class="form-group"><label class="form-label">Recruitment Category</label><select class="form-control p-cat">${cats.map((c) => `<option>${esc(c)}</option>`).join('')}</select></div>
-        <div class="form-group"><label class="form-label">Scope</label><select class="form-control p-scope"><option value="CENTRAL">CENTRAL</option><option value="STATE">STATE</option><option value="PSU">PSU</option><option value="AUTONOMOUS">AUTONOMOUS</option></select></div>
+        <div class="form-group"><label class="form-label">Recruitment Category</label><select class="form-control p-cat" required><option value="">Select from notice</option>${cats.map((c) => `<option>${esc(c)}</option>`).join('')}</select></div>
+        <div class="form-group"><label class="form-label">Scope</label><select class="form-control p-scope" required><option value="">Select scope</option><option value="CENTRAL">CENTRAL</option><option value="STATE">STATE</option><option value="PSU">PSU</option><option value="AUTONOMOUS">AUTONOMOUS</option></select></div>
+        <div class="form-group"><label class="form-label">Employment Type</label><select class="form-control p-employment-type" required><option value="">Select from notice</option>${employmentTypes.map((type) => `<option>${esc(type)}</option>`).join('')}</select></div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label class="form-label">Total Vacancies</label><input type="number" class="form-control p-vac" value="10"></div>
-        <div class="form-group"><label class="form-label">Min Age</label><input type="number" class="form-control p-min-age" value="18"></div>
-        <div class="form-group"><label class="form-label">Max Age (UR)</label><input type="number" class="form-control p-max-age" value="30"></div>
-        <div class="form-group"><label class="form-label">Age Cut-off Date</label><input type="date" class="form-control p-cutoff"></div>
+        <div class="form-group"><label class="form-label">Total Vacancies</label><input type="number" min="0" step="1" class="form-control p-vac" required></div>
+        <div class="form-group"><label class="form-label">Min Age</label><input type="number" min="0" class="form-control p-min-age" required></div>
+        <div class="form-group"><label class="form-label">Max Age (UR)</label><input type="number" min="0" class="form-control p-max-age" required></div>
+        <div class="form-group"><label class="form-label">Age Cut-off Date</label><input type="date" class="form-control p-cutoff" required></div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label class="form-label">Accepted Degrees (comma-separated)</label><input class="form-control p-degrees" value="B.E., B.Tech" placeholder="e.g., B.E., B.Tech, B.Sc."></div>
-        <div class="form-group"><label class="form-label">Accepted Specialisations (comma-separated)</label><input class="form-control p-specs" value="Computer Science and Engineering, Information Technology"></div>
-        <div class="form-group"><label class="form-label">Min Marks (%)</label><input type="number" class="form-control p-min-pct" placeholder="Optional e.g. 60"></div>
+        <div class="form-group">
+          <label class="checkbox-label"><input type="checkbox" class="p-no-upper-age-cap"> The notice has no general upper age limit</label>
+        </div>
+      </div>
+      <details class="accordion">
+        <summary>Vacancy Breakdown by Category &amp; PwBD</summary>
+        <div class="accordion__body">
+          <p style="font-size:0.75rem;color:var(--text-secondary);">Enter category counts when the official notice provides them. If you enter any UR/EWS/SC/ST/OBC-NCL counts, Total Vacancies is calculated from fresh plus backlog counts. PwBD counts are horizontal reservations and are not added again to that total.</p>
+          ${renderVacancyCategoryInputs('fresh', 'Fresh Vacancies')}
+          ${renderVacancyCategoryInputs('backlog', 'Backlog Vacancies')}
+          <div class="form-group" style="margin-top:10px;">
+            <label class="form-label">PwBD / horizontal reservation suitability counts</label>
+            <div class="p-pwbd-rows" style="display:flex;flex-direction:column;gap:6px;"></div>
+            <button type="button" class="btn btn--secondary btn--sm p-add-pwbd-row" style="margin-top:6px;">Add PwBD category</button>
+          </div>
+        </div>
+      </details>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Locations / States</label><input class="form-control p-locations" required placeholder="All India or state names, comma-separated"></div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label class="form-label">Min Experience (Months)</label><input type="number" class="form-control p-exp-months" value="0"></div>
-        <div class="form-group"><label class="form-label">OBC Relaxation (Yrs)</label><input type="number" class="form-control p-rel-obc" value="3"></div>
-        <div class="form-group"><label class="form-label">SC/ST Relaxation (Yrs)</label><input type="number" class="form-control p-rel-sc" value="5"></div>
+        <div class="form-group"><label class="form-label">Accepted Degrees (comma-separated)</label><input class="form-control p-degrees" required placeholder="Enter the degree(s) from the notice"></div>
+        <div class="form-group"><label class="form-label">Accepted Specialisations (comma-separated)</label><input class="form-control p-specs" placeholder="Optional; enter only if the notice restricts branches"></div>
+        <div class="form-group"><label class="form-label">Min Marks UR / EWS / OBC-NCL (%)</label><input type="number" min="0" max="100" step="0.01" class="form-control p-min-pct" placeholder="Optional e.g. 60"></div>
+        <div class="form-group"><label class="form-label">Min Marks SC / ST / PwBD (%)</label><input type="number" min="0" max="100" step="0.01" class="form-control p-min-pct-reserved" placeholder="Optional e.g. 55"></div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label class="form-label">Basic Salary Min (₹)</label><input type="number" class="form-control p-sal-min" value="44900"></div>
-        <div class="form-group"><label class="form-label">Pay Level</label><input class="form-control p-pay-level" value="Level 7"></div>
-        <div class="form-group"><label class="form-label">Selection Process (comma-separated)</label><input class="form-control p-sel" value="CBT Only, No Interview"></div>
+        <div class="form-group"><label class="form-label">Min Experience (Months; enter 0 if none)</label><input type="number" min="0" step="1" required class="form-control p-exp-months" placeholder="e.g. 0"></div>
+        <div class="form-group"><label class="form-label">OBC-NCL Relaxation (Yrs)</label><input type="number" min="0" class="form-control p-rel-obc" placeholder="Optional"></div>
+        <div class="form-group"><label class="form-label">SC/ST Relaxation (Yrs)</label><input type="number" min="0" class="form-control p-rel-sc" placeholder="Optional"></div>
+        <div class="form-group"><label class="form-label">PwBD Relaxation (Yrs)</label><input type="number" min="0" class="form-control p-rel-pwbd" placeholder="Optional"></div>
+        <div class="form-group"><label class="form-label">Maximum Relaxed Age</label><input type="number" min="0" class="form-control p-age-cap" placeholder="Optional, e.g. 56"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="checkbox-label"><input type="checkbox" class="p-stack-relaxations"> Stack category and PwBD relaxations when the notice explicitly allows it</label>
+        </div>
+        <div class="form-group">
+          <label class="checkbox-label"><input type="checkbox" class="p-no-age-bar-departmental"> Departmental candidates have no upper age limit</label>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Basic Salary Min (INR)</label><input type="number" min="0" class="form-control p-sal-min"></div>
+        <div class="form-group"><label class="form-label">Pay Level</label><input class="form-control p-pay-level" placeholder="As stated in the notice"></div>
+        <div class="form-group"><label class="form-label">Selection Process (comma-separated)</label><input class="form-control p-sel" placeholder="Enter stated stages, e.g. CBT Only"></div>
       </div>
     `;
     div.querySelector('.remove-post-btn')?.addEventListener('click', () => div.remove());
+
+    const maxAgeInput = div.querySelector('.p-max-age');
+    const noUpperAgeCap = div.querySelector('.p-no-upper-age-cap');
+    noUpperAgeCap.addEventListener('change', () => {
+      maxAgeInput.disabled = noUpperAgeCap.checked;
+      maxAgeInput.required = !noUpperAgeCap.checked;
+      if (noUpperAgeCap.checked) maxAgeInput.value = '';
+    });
+
+    const totalInput = div.querySelector('.p-vac');
+    const vacancyInputs = [...div.querySelectorAll('.vacancy-count')];
+    const syncTotalVacancies = () => {
+      const entered = vacancyInputs.filter((input) => input.value.trim() !== '');
+      totalInput.readOnly = entered.length > 0;
+      if (entered.length > 0) {
+        totalInput.value = vacancyInputs.reduce((sum, input) => sum + Number(input.value || 0), 0);
+      }
+    };
+    vacancyInputs.forEach((input) => input.addEventListener('input', syncTotalVacancies));
+
+    const pwbdRows = div.querySelector('.p-pwbd-rows');
+    div.querySelector('.p-add-pwbd-row').addEventListener('click', () => {
+      const row = document.createElement('div');
+      row.className = 'form-row p-pwbd-row';
+      row.innerHTML = `
+        <div class="form-group" style="flex:2;">
+          <label class="form-label">Disability category as stated in notice</label>
+          <input class="form-control p-pwbd-label" required maxlength="100" placeholder="e.g. HH or OH (OA, OL, Dw)">
+        </div>
+        <div class="form-group" style="flex:1;">
+          <label class="form-label">Suitable vacancies</label>
+          <input type="number" min="0" step="1" class="form-control p-pwbd-count" required>
+        </div>
+        <div class="form-group" style="align-self:flex-end;">
+          <button type="button" class="btn btn--danger btn--sm p-remove-pwbd-row">Remove</button>
+        </div>
+      `;
+      row.querySelector('.p-remove-pwbd-row').addEventListener('click', () => row.remove());
+      pwbdRows.appendChild(row);
+    });
+
     postsContainer.appendChild(div);
   }
   addPostBlock();
@@ -297,32 +407,146 @@ async function renderNotificationWizard(root, config) {
     const degs = block.querySelector('.p-degrees').value.split(',').map((s) => s.trim()).filter(Boolean);
     const sp = block.querySelector('.p-specs').value.split(',').map((s) => s.trim()).filter(Boolean);
     const minPct = block.querySelector('.p-min-pct').value;
-    const expMonths = Number(block.querySelector('.p-exp-months').value || 0);
+    const reservedMinPct = block.querySelector('.p-min-pct-reserved').value;
+    const expMonthsText = block.querySelector('.p-exp-months').value.trim();
+    const expMonths = expMonthsText === '' ? NaN : Number(expMonthsText);
     const obcRel = Number(block.querySelector('.p-rel-obc').value || 0);
     const scRel = Number(block.querySelector('.p-rel-sc').value || 0);
-    const relaxations = [];
-    if (obcRel > 0) relaxations.push({ applicable_category: 'OBC', relaxation_years: obcRel });
-    if (scRel > 0) {
-      relaxations.push({ applicable_category: 'SC', relaxation_years: scRel });
-      relaxations.push({ applicable_category: 'ST', relaxation_years: scRel });
+    const pwbdRel = Number(block.querySelector('.p-rel-pwbd').value || 0);
+    const maxAgeCapText = block.querySelector('.p-age-cap').value.trim();
+    const maxAgeCap = maxAgeCapText
+      ? Number(block.querySelector('.p-age-cap').value)
+      : null;
+    if (degs.length === 0) throw new Error('Enter at least one accepted degree from the official notice.');
+    if (!Number.isInteger(expMonths) || expMonths < 0) throw new Error('Enter minimum experience in whole months; use 0 if the notice allows freshers.');
+    for (const [label, value] of [['OBC-NCL', obcRel], ['SC/ST', scRel], ['PwBD', pwbdRel]]) {
+      if (!Number.isInteger(value) || value < 0) throw new Error(`${label} age relaxation must be a non-negative whole number of years.`);
     }
-    const minAge = Number(block.querySelector('.p-min-age').value || 18);
-    const maxAge = Number(block.querySelector('.p-max-age').value || 30);
-    const cutoff = block.querySelector('.p-cutoff').value || document.getElementById('nw-end').value;
+    if (maxAgeCap !== null && (!Number.isInteger(maxAgeCap) || maxAgeCap < 0)) throw new Error('Maximum relaxed age must be a non-negative whole number.');
+    for (const [label, value] of [['UR/EWS/OBC-NCL', minPct], ['SC/ST/PwBD', reservedMinPct]]) {
+      if (value !== '' && (!Number.isFinite(Number(value)) || Number(value) < 0 || Number(value) > 100)) {
+        throw new Error(`${label} minimum marks must be between 0 and 100.`);
+      }
+    }
+    const stackRelaxations = block.querySelector('.p-stack-relaxations').checked;
+    const ageCombinationRules = stackRelaxations ? { stackable: true } : {};
+    const relaxations = [];
+    if (obcRel > 0) relaxations.push({ applicable_category: 'OBC', relaxation_years: obcRel, maximum_relaxed_age: maxAgeCap, combination_rules: ageCombinationRules });
+    if (scRel > 0) {
+      relaxations.push({ applicable_category: 'SC', relaxation_years: scRel, maximum_relaxed_age: maxAgeCap, combination_rules: ageCombinationRules });
+      relaxations.push({ applicable_category: 'ST', relaxation_years: scRel, maximum_relaxed_age: maxAgeCap, combination_rules: ageCombinationRules });
+    }
+    if (pwbdRel > 0) relaxations.push({
+      applicable_category: '',
+      applicable_conditions: { pwbd: true },
+      relaxation_years: pwbdRel,
+      maximum_relaxed_age: maxAgeCap,
+      combination_rules: ageCombinationRules,
+    });
+    if (block.querySelector('.p-no-age-bar-departmental').checked) relaxations.push({
+      applicable_category: '',
+      applicable_conditions: { departmental_candidate: true },
+      relaxation_years: 0,
+      maximum_relaxed_age: null,
+      combination_rules: { no_upper_age_limit: true },
+    });
+    const minAgeText = block.querySelector('.p-min-age').value.trim();
+    const maxAgeText = block.querySelector('.p-max-age').value.trim();
+    const minAge = minAgeText === '' ? NaN : Number(minAgeText);
+    const hasNoUpperAgeCap = block.querySelector('.p-no-upper-age-cap').checked;
+    const maxAge = hasNoUpperAgeCap ? null : (maxAgeText === '' ? NaN : Number(maxAgeText));
+    const cutoff = block.querySelector('.p-cutoff').value;
+    if (!Number.isInteger(minAge) || minAge < 0) throw new Error('Enter the minimum age from the official notice as a whole number.');
+    if (!hasNoUpperAgeCap && (!Number.isFinite(maxAge) || maxAge < minAge)) {
+      throw new Error('Enter a valid maximum age, or select that the notice has no general upper age limit.');
+    }
+    if (!hasNoUpperAgeCap && !Number.isInteger(maxAge)) throw new Error('Maximum age must be a whole number of years.');
+    if (!cutoff) throw new Error('Enter the age cut-off date stated in the official notice.');
+    const freshVacancies = {};
+    const backlogVacancies = {};
+    let hasVerticalBreakdown = false;
+    for (const group of ['fresh', 'backlog']) {
+      const groupInputs = [...block.querySelectorAll(`.vacancy-count[data-vacancy-group="${group}"]`)];
+      const enteredInputs = groupInputs.filter((input) => input.value.trim() !== '');
+      if (enteredInputs.length > 0 && enteredInputs.length !== groupInputs.length) {
+        throw new Error(`Enter a count for all ${group} vacancy categories, using 0 where there are no vacancies.`);
+      }
+      if (enteredInputs.length > 0) {
+        hasVerticalBreakdown = true;
+        const target = group === 'fresh' ? freshVacancies : backlogVacancies;
+        for (const input of enteredInputs) {
+          const count = Number(input.value);
+          if (!Number.isInteger(count) || count < 0) throw new Error('Vacancy counts must be non-negative whole numbers.');
+          target[input.dataset.vacancyCategory] = count;
+        }
+      }
+    }
+    const freshInputs = [...block.querySelectorAll('.vacancy-count[data-vacancy-group="fresh"]')];
+    const backlogInputs = [...block.querySelectorAll('.vacancy-count[data-vacancy-group="backlog"]')];
+    if (backlogInputs.some((input) => input.value.trim() !== '') && freshInputs.some((input) => input.value.trim() === '')) {
+      throw new Error('Enter all fresh category counts before entering backlog counts. Use 0 where there are no fresh vacancies.');
+    }
+    const categoryTotals = {};
+    if (hasVerticalBreakdown) {
+      for (const category of vacancyCategories) {
+        categoryTotals[category.key] = Number(freshVacancies[category.key] || 0) + Number(backlogVacancies[category.key] || 0);
+      }
+    }
+    const horizontalVacancies = [...block.querySelectorAll('.p-pwbd-row')]
+      .map((row) => {
+        const category = row.querySelector('.p-pwbd-label').value.trim();
+        const countValue = row.querySelector('.p-pwbd-count').value.trim();
+        if (!category && !countValue) return null;
+        const count = Number(countValue);
+        if (!category || countValue === '' || !Number.isInteger(count) || count < 0) {
+          throw new Error('Each PwBD row needs a category label and a non-negative whole-number count.');
+        }
+        return { category, count };
+      })
+      .filter(Boolean);
+    const categoryVacancies = hasVerticalBreakdown || horizontalVacancies.length
+      ? {
+          ...(hasVerticalBreakdown ? { fresh: freshVacancies, backlog: backlogVacancies, total: categoryTotals } : {}),
+          ...(horizontalVacancies.length ? { pwbd_suitability: horizontalVacancies } : {}),
+        }
+      : {};
+    const totalVacanciesText = block.querySelector('.p-vac').value.trim();
+    const totalVacancies = hasVerticalBreakdown
+      ? Object.values(categoryTotals).reduce((sum, count) => sum + count, 0)
+      : (totalVacanciesText === '' ? NaN : Number(totalVacanciesText));
+    if (!Number.isInteger(totalVacancies) || totalVacancies < 0) throw new Error('Enter a non-negative whole-number total vacancy count.');
+    const locations = block.querySelector('.p-locations').value.split(',').map((s) => s.trim()).filter(Boolean);
+    if (locations.length === 0) throw new Error('Enter All India or the locations stated in the official notice.');
+    const selectionProcess = block.querySelector('.p-sel').value.split(',').map((s) => s.trim()).filter(Boolean);
+    const employmentType = block.querySelector('.p-employment-type').value;
+    const recruitmentCategory = block.querySelector('.p-cat').value;
+    const recruitmentScope = block.querySelector('.p-scope').value;
+    const jobTitle = block.querySelector('.p-title').value.trim();
+    if (!jobTitle) throw new Error('Enter the post title from the official notice.');
+    if (!recruitmentCategory || !recruitmentScope) throw new Error('Select the recruitment category and scope for this post.');
+    if (!employmentType) throw new Error('Select the employment type stated in the official notice.');
+    const markRequirements = [
+      minPct ? `UR/EWS/OBC-NCL ${minPct}% min` : '',
+      reservedMinPct ? `SC/ST/PwBD ${reservedMinPct}% min` : '',
+    ].filter(Boolean);
+    const qualificationSummary = [degs.join(' / '), sp.length ? `in ${sp.join(' / ')}` : ''].filter(Boolean).join(' ');
 
     return {
-      job_title: block.querySelector('.p-title').value,
-      recruitment_category: block.querySelector('.p-cat').value,
-      recruitment_scope: block.querySelector('.p-scope').value,
-      total_vacancies: Number(block.querySelector('.p-vac').value || 0),
+      job_title: jobTitle,
+      recruitment_category: recruitmentCategory,
+      recruitment_scope: recruitmentScope,
+      employment_type: employmentType,
+      locations,
+      total_vacancies: totalVacancies,
+      category_vacancies: categoryVacancies,
       minimum_age: minAge,
       maximum_age: maxAge,
       age_cutoff_date: cutoff,
-      qualification_summary: `${degs.join(' / ')} in ${sp.join(' / ')}${minPct ? ' (' + minPct + '% min)' : ''}`,
+      qualification_summary: `${qualificationSummary}${markRequirements.length ? ` (${markRequirements.join('; ')})` : ''}`,
       experience_summary: expMonths > 0 ? `Minimum ${expMonths} months experience` : 'Fresher eligible',
       salary_min: Number(block.querySelector('.p-sal-min').value || 0),
       pay_level: block.querySelector('.p-pay-level').value,
-      selection_process: block.querySelector('.p-sel').value.split(',').map((s) => s.trim()).filter(Boolean),
+      selection_process: selectionProcess,
       application_start_date: document.getElementById('nw-start').value,
       application_end_date: document.getElementById('nw-end').value,
       rule_group: {
@@ -331,6 +555,10 @@ async function renderNotificationWizard(root, config) {
           degrees: degs,
           specialisations: sp,
           min_percentage: minPct ? Number(minPct) : undefined,
+          min_percentage_by_category: {
+            ...(minPct ? { UR: Number(minPct), EWS: Number(minPct), OBC_NCL: Number(minPct) } : {}),
+            ...(reservedMinPct ? { SC: Number(reservedMinPct), ST: Number(reservedMinPct), PWBD: Number(reservedMinPct) } : {}),
+          },
         },
         experience: { min_experience_months: expMonths },
       },
@@ -339,36 +567,52 @@ async function renderNotificationWizard(root, config) {
   }
 
   document.getElementById('run-preview-btn').onclick = async () => {
-    const firstBlock = postsContainer.querySelector('.post-block');
-    if (!firstBlock) return;
-    const postData = collectPostBlock(firstBlock);
-    const res = await apiRequest('/api/admin/eligibility/preview', {
-      method: 'POST',
-      body: JSON.stringify({
-        job: postData,
-        rule_group: postData.rule_group,
-        age_relaxations: postData.age_relaxations,
-        profile: {
-          date_of_birth: document.getElementById('prev-dob').value,
-          central_category: document.getElementById('prev-cat').value,
-          obc_ncl_status: 'YES',
-          nationality: 'Indian',
-        },
-        qualifications: [{
-          degree_name: document.getElementById('prev-deg').value,
-          specialisation: document.getElementById('prev-spec').value,
-          percentage: Number(document.getElementById('prev-pct').value),
-          completion_status: 'Completed',
-        }],
-        experience: [],
-      }),
-    });
-    const ev = res.data;
+    const blocks = [...postsContainer.querySelectorAll('.post-block')];
+    if (!blocks.length) return;
+    const profile = {
+      date_of_birth: document.getElementById('prev-dob').value,
+      central_category: document.getElementById('prev-cat').value,
+      obc_ncl_status: 'YES',
+      pwbd_status: document.getElementById('prev-pwbd').value,
+      nationality: 'Indian',
+    };
+    const qualifications = [{
+      degree_name: document.getElementById('prev-deg').value,
+      specialisation: document.getElementById('prev-spec').value,
+      percentage: Number(document.getElementById('prev-pct').value),
+      completion_status: 'Completed',
+    }];
+    let previewResults;
+    try {
+      previewResults = await Promise.all(blocks.map(async (block) => {
+        const postData = collectPostBlock(block);
+        const res = await apiRequest('/api/admin/eligibility/preview', {
+          method: 'POST',
+          body: JSON.stringify({
+            job: postData,
+            rule_group: postData.rule_group,
+            age_relaxations: postData.age_relaxations,
+            profile,
+            qualifications,
+            experience: [],
+          }),
+        });
+        return { title: postData.job_title || 'Untitled post', evaluation: res.data };
+      }));
+    } catch (err) {
+      showToast(err.message || 'Unable to preview these posts.', 'error');
+      return;
+    }
     document.getElementById('preview-output').innerHTML = `
-      <div style="margin-bottom:8px;">${renderEligibilityBadge(ev.overall_status)}</div>
-      <ul style="margin:0;padding-left:18px;font-size:0.8125rem;">
-        ${ev.rule_results.map((r) => `<li><strong>${esc(r.criterion)} (${esc(r.status)}):</strong> ${esc(r.reason)}</li>`).join('')}
-      </ul>
+      ${previewResults.map(({ title, evaluation }) => `
+        <div class="card card--compact" style="margin-bottom:8px;">
+          <strong>${esc(title)}</strong>
+          <div style="margin:6px 0;">${renderEligibilityBadge(evaluation.overall_status)}</div>
+          <ul style="margin:0;padding-left:18px;font-size:0.8125rem;">
+            ${evaluation.rule_results.map((r) => `<li><strong>${esc(r.criterion)} (${esc(r.status)}):</strong> ${esc(r.reason)}</li>`).join('')}
+          </ul>
+        </div>
+      `).join('')}
     `;
   };
 
@@ -386,6 +630,14 @@ async function renderNotificationWizard(root, config) {
         confirmLabel: 'Publish',
       });
       if (!ok) return;
+    }
+
+    let postPayloads;
+    try {
+      postPayloads = [...postsContainer.querySelectorAll('.post-block')].map(collectPostBlock);
+    } catch (err) {
+      showToast(err.message || 'Check the vacancy breakdown fields.', 'error');
+      return;
     }
 
     const ntfRes = await apiRequest('/api/admin/notifications', {
@@ -407,19 +659,26 @@ async function renderNotificationWizard(root, config) {
     const notifId = ntfRes.data.notification_id;
     const orgId = document.getElementById('nw-org').value;
 
-    const blocks = postsContainer.querySelectorAll('.post-block');
-    for (const block of blocks) {
-      const p = collectPostBlock(block);
+    for (const p of postPayloads) {
       await apiRequest('/api/admin/jobs', {
         method: 'POST',
         body: JSON.stringify({ ...p, notification_id: notifId, organisation_id: orgId, publication_status: 'DRAFT' }),
       });
     }
 
+    let alertSummary = null;
     if (submitMode === 'PUBLISHED') {
-      await apiRequest(`/api/admin/notifications/${encodeURIComponent(notifId)}/publish`, { method: 'POST' });
+      const publishRes = await apiRequest(`/api/admin/notifications/${encodeURIComponent(notifId)}/publish`, { method: 'POST' });
+      alertSummary = publishRes.data?.alerts || null;
     }
-    showToast(`Notification saved (${submitMode}).`, 'success');
+    if (alertSummary?.error) {
+      showToast('Notification is published, but alert matching failed. Check the Neon configuration and recheck alerts from the notifications list.', 'error');
+    } else {
+      const alertMessage = alertSummary
+        ? ` ${alertSummary.alerts_queued} profile-matched email alert${alertSummary.alerts_queued === 1 ? '' : 's'} queued.`
+        : '';
+      showToast(`Notification saved (${submitMode}).${alertMessage}`, 'success');
+    }
     window.location.href = '/admin/notifications';
   };
 }
@@ -427,6 +686,18 @@ async function renderNotificationWizard(root, config) {
 async function renderJobPosts(root) {
   const res = await apiRequest('/api/admin/jobs');
   const jobs = res.data || [];
+  const vacancySummary = (job) => {
+    const breakdown = safeJson(job.category_vacancies_json, {});
+    const totals = breakdown.total || breakdown;
+    const labels = { UR: 'UR', EWS: 'EWS', SC: 'SC', ST: 'ST', OBC_NCL: 'OBC-NCL' };
+    const vertical = Object.entries(labels)
+      .filter(([key]) => Object.prototype.hasOwnProperty.call(totals || {}, key))
+      .map(([key, label]) => `${label} ${totals[key]}`);
+    const horizontal = Array.isArray(breakdown.pwbd_suitability)
+      ? breakdown.pwbd_suitability.map((item) => `PwBD ${item.category} ${item.count}`)
+      : [];
+    return [...vertical, ...horizontal].join(' / ') || '-';
+  };
   root.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
       <h2 class="card__title">Individual Job Posts (${jobs.length})</h2>
@@ -434,7 +705,7 @@ async function renderJobPosts(root) {
     </div>
     <div class="table-wrap">
       <table class="data-table data-table--mobile-cards">
-        <thead><tr><th>Job ID</th><th>Title</th><th>Category</th><th>Vacancies</th><th>Closing</th><th>Rule Ver</th><th>Status</th></tr></thead>
+        <thead><tr><th>Job ID</th><th>Title</th><th>Category</th><th>Total</th><th>Category / PwBD Breakdown</th><th>Closing</th><th>Rule Ver</th><th>Status</th></tr></thead>
         <tbody>
           ${jobs.map((j) => `
             <tr>
@@ -442,6 +713,7 @@ async function renderJobPosts(root) {
               <td><a href="/job?id=${encodeURIComponent(j.job_id)}" target="_blank">${esc(j.job_title)}</a></td>
               <td>${esc(j.recruitment_category)}</td>
               <td>${esc(j.total_vacancies)}</td>
+              <td>${esc(vacancySummary(j))}</td>
               <td>${esc(formatDate(j.application_end_date))}</td>
               <td>v${esc(j.eligibility_rule_version || 1)}</td>
               <td><span class="badge">${esc(j.publication_status)}</span></td>

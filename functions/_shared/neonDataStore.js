@@ -8,6 +8,7 @@ import { neonQuery, neonOne } from './neonClient.js';
 import { isResendConfigured, renderEmailTemplate, sendResendEmail } from './resendEmail.js';
 import { buildJobSlug, buildOrgSlug, buildUpdateSlug, getCanonicalBase, slugify } from './seoCatalog.js';
 import { enqueueIndexingEvent, processIndexingQueueNeon } from './indexingApi.js';
+import { evaluateCandidateForJob, OVERALL_STATUS } from './eligibility.js';
 
 function genId(prefix) {
   return `${prefix}_${crypto.randomUUID().replace(/-/g, '').slice(0, 14)}`;
@@ -15,6 +16,204 @@ function genId(prefix) {
 
 function nowIso() {
   return new Date().toISOString();
+}
+
+function parseJsonValue(value, fallback) {
+  if (value === null || value === undefined || value === '') return fallback;
+  if (typeof value !== 'string') return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return fallback;
+  }
+}
+
+function preferenceList(value) {
+  const parsed = parseJsonValue(value, []);
+  return Array.isArray(parsed) ? parsed.map((item) => String(item || '').trim()).filter(Boolean) : [];
+}
+
+function normalizePreference(value) {
+  return String(value || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function profileFromCandidateRow(candidate) {
+  return {
+    date_of_birth: candidate.date_of_birth || '',
+    gender: candidate.gender || '',
+    nationality: candidate.nationality || 'Indian',
+    domicile_state: candidate.domicile_state || '',
+    central_category: candidate.central_category || '',
+    state_category: candidate.state_category || '',
+    obc_ncl_status: candidate.obc_ncl_status || '',
+    pwbd_status: candidate.pwbd_status || 'NO',
+    disability_category: candidate.disability_category || '',
+    ex_serviceman: candidate.ex_serviceman || 'NO',
+    government_employee: candidate.government_employee || 'NO',
+    departmental_candidate: candidate.departmental_candidate || 'NO',
+    other_conditions: parseJsonValue(candidate.other_conditions_json, {}),
+  };
+}
+
+function preferencesMatchJob(candidate, job) {
+  const prefCategories = preferenceList(candidate.recruitment_categories_json);
+  if (prefCategories.length > 0) {
+    const availableCategories = new Set([
+      normalizePreference(job.recruitment_category),
+      normalizePreference(job.recruitment_scope),
+    ]);
+    if (!prefCategories.some((category) => availableCategories.has(normalizePreference(category)))) return false;
+  }
+
+  const prefStates = preferenceList(candidate.preferred_states_json);
+  if (prefStates.length > 0 && !prefStates.some((state) => normalizePreference(state) === 'allindia')) {
+    const locations = preferenceList(job.locations_json);
+    if (locations.length > 0 && !locations.some((location) => normalizePreference(location) === 'allindia')) {
+      const preferred = new Set(prefStates.map(normalizePreference));
+      if (!locations.some((location) => preferred.has(normalizePreference(location)))) return false;
+    }
+  }
+
+  const prefSelection = preferenceList(candidate.selection_process_json);
+  const jobSelection = preferenceList(job.selection_process_json).map(normalizePreference);
+  if (prefSelection.length > 0 && jobSelection.length > 0) {
+    if (!prefSelection.some((selection) => jobSelection.includes(normalizePreference(selection)))) return false;
+  }
+
+  const prefEmployment = preferenceList(candidate.employment_types_json);
+  if (prefEmployment.length > 0 && !prefEmployment.some((type) => normalizePreference(type) === normalizePreference(job.employment_type))) {
+    return false;
+  }
+
+  return true;
+}
+
+function nextWeeklyDeliveryAt(now = new Date()) {
+  const istNow = new Date(now.getTime() + 330 * 60 * 1000);
+  const daysUntilMonday = (8 - istNow.getUTCDay()) % 7;
+  const mondayMorningIst = new Date(Date.UTC(
+    istNow.getUTCFullYear(),
+    istNow.getUTCMonth(),
+    istNow.getUTCDate() + daysUntilMonday,
+    8,
+    0,
+    0
+  ));
+  if (mondayMorningIst <= istNow) mondayMorningIst.setUTCDate(mondayMorningIst.getUTCDate() + 7);
+  return new Date(mondayMorningIst.getTime() - 330 * 60 * 1000).toISOString();
+}
+
+function alertDeliveryAt(frequency) {
+  return String(frequency || 'DAILY').toUpperCase() === 'WEEKLY' ? nextWeeklyDeliveryAt() : nowIso();
+}
+
+async function filterCurrentCandidateMatches(env, candidate, jobs) {
+  if (!jobs.length) return [];
+  const jobIds = jobs.map((job) => job.job_id);
+  const [qualificationsRes, experienceRes, certificationsRes, rulesRes, relaxationsRes] = await Promise.all([
+    neonQuery(env, 'SELECT * FROM user_qualifications WHERE user_id = $1', [candidate.user_id]),
+    neonQuery(env, 'SELECT * FROM user_experience WHERE user_id = $1', [candidate.user_id]),
+    neonQuery(env, 'SELECT * FROM user_certifications WHERE user_id = $1', [candidate.user_id]),
+    neonQuery(env, 'SELECT * FROM eligibility_rules WHERE job_id = ANY($1::text[]) ORDER BY rule_version DESC', [jobIds]),
+    neonQuery(env, 'SELECT * FROM age_relaxations WHERE job_id = ANY($1::text[])', [jobIds]),
+  ]);
+  const byJob = (rows) => {
+    const map = new Map();
+    for (const row of rows || []) {
+      if (!map.has(row.job_id)) map.set(row.job_id, []);
+      map.get(row.job_id).push(row);
+    }
+    return map;
+  };
+  const rulesByJob = byJob(rulesRes.rows);
+  const relaxationsByJob = byJob(relaxationsRes.rows);
+  const profile = profileFromCandidateRow(candidate);
+  const qualifications = qualificationsRes.rows || [];
+  const experience = experienceRes.rows || [];
+  const certifications = certificationsRes.rows || [];
+
+  return jobs.filter((job) => {
+    if (!preferencesMatchJob(candidate, job)) return false;
+    const result = evaluateCandidateForJob({
+      userId: candidate.user_id,
+      profile,
+      qualifications,
+      experience,
+      certifications,
+      job,
+      eligibilityRules: rulesByJob.get(job.job_id) || [],
+      ageRelaxations: relaxationsByJob.get(job.job_id) || [],
+    });
+    return [OVERALL_STATUS.ELIGIBLE, OVERALL_STATUS.POTENTIALLY_ELIGIBLE].includes(result.overall_status);
+  });
+}
+
+function invalidVacancyData(message) {
+  const err = new Error(message);
+  err.status = 400;
+  err.code = 'INVALID_VACANCY_BREAKDOWN';
+  return err;
+}
+
+function normalizeCategoryVacancies(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return { data: {}, verticalTotal: null };
+  const structured = ['fresh', 'backlog', 'pwbd_suitability'].some((key) => Object.prototype.hasOwnProperty.call(value, key));
+  if (!structured) return { data: value, verticalTotal: null };
+
+  const allowedCategories = ['UR', 'EWS', 'SC', 'ST', 'OBC_NCL'];
+  const data = {};
+  let verticalTotal = null;
+  let hasVerticalCounts = false;
+  for (const group of ['fresh', 'backlog']) {
+    if (!Object.prototype.hasOwnProperty.call(value, group)) continue;
+    const rawGroup = value[group];
+    if (!rawGroup || typeof rawGroup !== 'object' || Array.isArray(rawGroup)) {
+      throw invalidVacancyData(`${group} vacancy counts must be an object by category.`);
+    }
+    const entries = Object.entries(rawGroup);
+    if (entries.length > 0 && entries.length !== allowedCategories.length) {
+      throw invalidVacancyData(`Enter all five ${group} category counts, using zero where there are no vacancies.`);
+    }
+    const normalized = {};
+    for (const [category, rawCount] of entries) {
+      if (!allowedCategories.includes(category)) throw invalidVacancyData(`Unknown vacancy category: ${category}.`);
+      const count = Number(rawCount);
+      if (!Number.isInteger(count) || count < 0) throw invalidVacancyData('Vacancy counts must be non-negative whole numbers.');
+      normalized[category] = count;
+    }
+    data[group] = normalized;
+    if (entries.length > 0) hasVerticalCounts = true;
+  }
+
+  if (hasVerticalCounts) {
+    if (!data.fresh || Object.keys(data.fresh).length !== allowedCategories.length) {
+      throw invalidVacancyData('Enter all five fresh category counts before adding a vacancy breakdown.');
+    }
+    const fresh = data.fresh;
+    const backlog = data.backlog || {};
+    const totals = {};
+    for (const category of allowedCategories) {
+      totals[category] = Number(fresh[category] || 0) + Number(backlog[category] || 0);
+    }
+    verticalTotal = Object.values(totals).reduce((sum, count) => sum + count, 0);
+    data.total = totals;
+  }
+
+  if (Object.prototype.hasOwnProperty.call(value, 'pwbd_suitability')) {
+    if (!Array.isArray(value.pwbd_suitability)) throw invalidVacancyData('PwBD suitability counts must be a list of category and count rows.');
+    const seen = new Set();
+    data.pwbd_suitability = value.pwbd_suitability.map((item) => {
+      const category = String(item?.category || '').trim().slice(0, 100);
+      const count = Number(item?.count);
+      if (!category || !Number.isInteger(count) || count < 0) throw invalidVacancyData('Each PwBD row needs a category label and non-negative whole-number count.');
+      const key = category.toLowerCase();
+      if (seen.has(key)) throw invalidVacancyData(`Duplicate PwBD category: ${category}.`);
+      seen.add(key);
+      return { category, count };
+    });
+  }
+
+  return { data, verticalTotal };
 }
 
 function todayIstStr() {
@@ -96,18 +295,21 @@ async function logAudit(env, actorId, actorRole, actionType, targetType, targetI
   } catch {}
 }
 
-async function queueEmailInternal(env, userId, emailType, jobIds = [], dedupKey, priority = 5) {
+async function queueEmailInternal(env, userId, emailType, jobIds = [], dedupKey, priority = 5, scheduledAt = '') {
   const qid = genId('EMQ');
   const now = nowIso();
   try {
-    await neonQuery(
+    const result = await neonQuery(
       env,
       `INSERT INTO email_queue (queue_id, user_id, email_type, job_ids_json, deduplication_key, scheduled_at, priority, processing_status, retry_count, created_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7, 'PENDING', 0, $8)
-       ON CONFLICT (deduplication_key) DO NOTHING`,
-      [qid, userId, emailType, JSON.stringify(jobIds || []), dedupKey, now, priority, now]
+       ON CONFLICT (deduplication_key) DO NOTHING RETURNING queue_id`,
+      [qid, userId, emailType, JSON.stringify(jobIds || []), dedupKey, scheduledAt || now, priority, now]
     );
-  } catch {}
+    return Boolean(result.rows?.length);
+  } catch {
+    return false;
+  }
 }
 
 async function tryImmediateEmailSend(env, user, emailType, jobs = [], dedupKey) {
@@ -143,18 +345,36 @@ export async function processEmailQueueNeon(env, limit = 25) {
     return { processed: 0, sent: 0, failed: 0, skipped: true, reason: 'RESEND_API_KEY not configured' };
   }
   const appUrl = String(env?.APP_URL || 'https://govtmatch.ceeras.in').trim();
+  const processStartedAt = nowIso();
   const res = await neonQuery(
     env,
-    `SELECT * FROM email_queue WHERE processing_status = 'PENDING' ORDER BY priority ASC, created_at ASC LIMIT $1`,
-    [limit]
+    `SELECT * FROM email_queue
+     WHERE processing_status = 'PENDING'
+       AND scheduled_at <= $1
+       AND (next_retry_at = '' OR next_retry_at <= $1)
+     ORDER BY priority ASC, scheduled_at ASC, created_at ASC LIMIT $2`,
+    [processStartedAt, limit]
   );
   const items = res.rows || [];
   let sentCount = 0;
   let failedCount = 0;
 
   for (const item of items) {
-    const user = await neonOne(env, 'SELECT user_id, email, full_name, account_status FROM users WHERE user_id = $1 LIMIT 1', [item.user_id]);
-    if (!user || user.account_status !== 'ACTIVE' || !user.email) {
+    const user = await neonOne(
+      env,
+      `SELECT u.user_id, u.email, u.full_name, u.account_status,
+              up.date_of_birth, up.gender, up.nationality, up.domicile_state,
+              up.central_category, up.state_category, up.obc_ncl_status, up.pwbd_status,
+              up.disability_category, up.ex_serviceman, up.government_employee,
+              up.departmental_candidate, up.other_conditions_json,
+              p.email_enabled, p.preferred_states_json, p.recruitment_categories_json,
+              p.selection_process_json, p.employment_types_json, p.email_frequency
+       FROM users u LEFT JOIN user_preferences p ON p.user_id = u.user_id
+       LEFT JOIN user_profiles up ON up.user_id = u.user_id
+       WHERE u.user_id = $1 LIMIT 1`,
+      [item.user_id]
+    );
+    if (!user || user.account_status !== 'ACTIVE' || !user.email || !user.email_enabled) {
       await neonQuery(env, `UPDATE email_queue SET processing_status = 'SKIPPED', processed_at = $1 WHERE queue_id = $2`, [nowIso(), item.queue_id]);
       continue;
     }
@@ -166,10 +386,19 @@ export async function processEmailQueueNeon(env, limit = 25) {
         env,
         `SELECT j.*, COALESCE(o.organisation_name, '') AS organisation_name
          FROM job_posts j LEFT JOIN organisations o ON j.organisation_id = o.organisation_id
-         WHERE j.job_id = ANY($1::text[])`,
-        [jobIds]
+         WHERE j.job_id = ANY($1::text[])
+           AND j.publication_status = 'PUBLISHED'
+           AND (j.application_end_date = '' OR j.application_end_date >= $2)`,
+        [jobIds, todayIstStr()]
       );
       jobs = jr.rows || [];
+      if (item.email_type === 'DAILY_DIGEST') {
+        jobs = await filterCurrentCandidateMatches(env, user, jobs);
+      }
+    }
+    if (item.email_type === 'DAILY_DIGEST' && jobs.length === 0) {
+      await neonQuery(env, `UPDATE email_queue SET processing_status = 'SKIPPED', processed_at = $1 WHERE queue_id = $2`, [nowIso(), item.queue_id]);
+      continue;
     }
     try {
       const { subject, html } = renderEmailTemplate({ emailType: item.email_type, user, jobs, appUrl });
@@ -250,7 +479,8 @@ async function listPublishedJobsEnriched(env) {
       env,
       `SELECT r.* FROM eligibility_rules r
        INNER JOIN job_posts j ON r.job_id = j.job_id
-       WHERE j.publication_status = 'PUBLISHED'`
+       WHERE j.publication_status = 'PUBLISHED'
+       ORDER BY r.rule_version DESC`
     ),
     neonQuery(
       env,
@@ -276,6 +506,159 @@ async function listPublishedJobsEnriched(env) {
     eligibility_rules: rulesByJob.get(j.job_id) || [],
     age_relaxations: relaxByJob.get(j.job_id) || [],
   }));
+}
+
+async function queueMatchingAlertsForNotification(env, jobIds, notificationId) {
+  const ids = [...new Set((jobIds || []).map((id) => String(id || '')).filter(Boolean))];
+  if (ids.length === 0) return { candidates_checked: 0, matched_candidates: 0, alerts_queued: 0 };
+
+  const today = todayIstStr();
+  const [jobsRes, rulesRes, relaxationsRes, usersRes] = await Promise.all([
+    neonQuery(
+      env,
+      `SELECT j.* FROM job_posts j
+       WHERE j.job_id = ANY($1::text[])
+         AND j.publication_status = 'PUBLISHED'
+         AND j.application_end_date <> ''
+         AND j.application_end_date >= $2`,
+      [ids, today]
+    ),
+    neonQuery(
+      env,
+      `SELECT r.* FROM eligibility_rules r
+       WHERE r.job_id = ANY($1::text[])
+       ORDER BY r.rule_version DESC`,
+      [ids]
+    ),
+    neonQuery(env, 'SELECT * FROM age_relaxations WHERE job_id = ANY($1::text[])', [ids]),
+    neonQuery(
+      env,
+      `SELECT u.user_id, u.email,
+              up.date_of_birth, up.gender, up.nationality, up.domicile_state,
+              up.central_category, up.state_category, up.obc_ncl_status, up.pwbd_status,
+              up.disability_category, up.ex_serviceman, up.government_employee,
+              up.departmental_candidate, up.other_conditions_json,
+              p.preferred_states_json, p.recruitment_categories_json,
+              p.selection_process_json, p.employment_types_json, p.email_frequency
+       FROM users u
+       INNER JOIN user_preferences p ON p.user_id = u.user_id
+       LEFT JOIN user_profiles up ON up.user_id = u.user_id
+       WHERE u.account_status = 'ACTIVE' AND p.email_enabled = TRUE AND u.email <> ''`
+    ),
+  ]);
+
+  const rulesByJob = new Map();
+  for (const rule of rulesRes.rows || []) {
+    if (!rulesByJob.has(rule.job_id)) rulesByJob.set(rule.job_id, []);
+    rulesByJob.get(rule.job_id).push(rule);
+  }
+  const relaxationsByJob = new Map();
+  for (const relaxation of relaxationsRes.rows || []) {
+    if (!relaxationsByJob.has(relaxation.job_id)) relaxationsByJob.set(relaxation.job_id, []);
+    relaxationsByJob.get(relaxation.job_id).push(relaxation);
+  }
+  const jobs = (jobsRes.rows || []).map((job) => ({
+    ...job,
+    eligibility_rules: rulesByJob.get(job.job_id) || [],
+    age_relaxations: relaxationsByJob.get(job.job_id) || [],
+  }));
+  const candidates = usersRes.rows || [];
+  if (jobs.length === 0 || candidates.length === 0) {
+    return { candidates_checked: candidates.length, matched_candidates: 0, alerts_queued: 0 };
+  }
+
+  const alertItems = [];
+  const batchSize = 100;
+  for (let start = 0; start < candidates.length; start += batchSize) {
+    const candidateBatch = candidates.slice(start, start + batchSize);
+    const candidateIds = candidateBatch.map((candidate) => candidate.user_id);
+    const [qualificationsRes, experienceRes, certificationsRes] = await Promise.all([
+      neonQuery(env, 'SELECT * FROM user_qualifications WHERE user_id = ANY($1::text[])', [candidateIds]),
+      neonQuery(env, 'SELECT * FROM user_experience WHERE user_id = ANY($1::text[])', [candidateIds]),
+      neonQuery(env, 'SELECT * FROM user_certifications WHERE user_id = ANY($1::text[])', [candidateIds]),
+    ]);
+
+    const groupByUser = (rows) => {
+      const grouped = new Map();
+      for (const row of rows || []) {
+        if (!grouped.has(row.user_id)) grouped.set(row.user_id, []);
+        grouped.get(row.user_id).push(row);
+      }
+      return grouped;
+    };
+    const qualificationsByUser = groupByUser(qualificationsRes.rows);
+    const experienceByUser = groupByUser(experienceRes.rows);
+    const certificationsByUser = groupByUser(certificationsRes.rows);
+
+    for (const candidate of candidateBatch) {
+      const profile = profileFromCandidateRow(candidate);
+      const qualifications = qualificationsByUser.get(candidate.user_id) || [];
+      const experience = experienceByUser.get(candidate.user_id) || [];
+      const certifications = certificationsByUser.get(candidate.user_id) || [];
+      const matchedJobIds = [];
+
+      for (const job of jobs) {
+        if (!preferencesMatchJob(candidate, job)) continue;
+        const result = evaluateCandidateForJob({
+          userId: candidate.user_id,
+          profile,
+          qualifications,
+          experience,
+          certifications,
+          job,
+          eligibilityRules: job.eligibility_rules,
+          ageRelaxations: job.age_relaxations,
+        });
+        // Match the dashboard's current recommendation policy: eligible or potentially eligible.
+        if ([OVERALL_STATUS.ELIGIBLE, OVERALL_STATUS.POTENTIALLY_ELIGIBLE].includes(result.overall_status)) {
+          matchedJobIds.push(job.job_id);
+        }
+      }
+
+      if (matchedJobIds.length > 0) {
+        alertItems.push({
+          queue_id: genId('EMQ'),
+          user_id: candidate.user_id,
+          job_ids_json: JSON.stringify(matchedJobIds),
+          deduplication_key: `MATCH_${candidate.user_id}_${notificationId}`,
+          scheduled_at: alertDeliveryAt(candidate.email_frequency),
+        });
+      }
+    }
+  }
+
+  let alertsQueued = 0;
+  for (let start = 0; start < alertItems.length; start += batchSize) {
+    const batch = alertItems.slice(start, start + batchSize);
+    const queued = await neonQuery(
+      env,
+      `INSERT INTO email_queue (
+         queue_id, user_id, email_type, job_ids_json, deduplication_key, scheduled_at,
+         priority, processing_status, retry_count, created_at
+       )
+       SELECT q.queue_id, q.user_id, 'DAILY_DIGEST', q.job_ids_json, q.deduplication_key,
+              q.scheduled_at, 3, 'PENDING', 0, $6
+       FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[], $5::text[])
+         AS q(queue_id, user_id, job_ids_json, deduplication_key, scheduled_at)
+       ON CONFLICT (deduplication_key) DO NOTHING
+       RETURNING queue_id`,
+      [
+        batch.map((item) => item.queue_id),
+        batch.map((item) => item.user_id),
+        batch.map((item) => item.job_ids_json),
+        batch.map((item) => item.deduplication_key),
+        batch.map((item) => item.scheduled_at),
+        nowIso(),
+      ]
+    );
+    alertsQueued += queued.rows?.length || 0;
+  }
+
+  return {
+    candidates_checked: candidates.length,
+    matched_candidates: alertItems.length,
+    alerts_queued: alertsQueued,
+  };
 }
 
 export async function executeNeonAction(env, action, payload = {}, actor = {}) {
@@ -434,17 +817,75 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
       const userId = actor.user_id;
       if (!userId) throw new Error('Authentication required.');
       const now = nowIso();
-      await Promise.all([
-        neonQuery(
-          env,
-          `UPDATE users SET full_name = 'Deleted User', avatar_url = '', account_status = 'DELETED', deleted_at = $1, updated_at = $1 WHERE user_id = $2`,
-          [now, userId]
-        ),
-        neonQuery(env, `UPDATE sessions SET revoked_at = $1 WHERE user_id = $2 AND revoked_at = ''`, [now, userId]),
-        neonQuery(env, `UPDATE user_preferences SET email_enabled = FALSE, updated_at = $1 WHERE user_id = $2`, [now, userId]),
-      ]);
+      const deleted = await neonOne(
+        env,
+        `WITH target_user AS MATERIALIZED (
+           SELECT user_id, email FROM users WHERE user_id = $1
+         ),
+         deleted_profiles AS (
+           DELETE FROM user_profiles USING target_user WHERE user_profiles.user_id = target_user.user_id RETURNING user_profiles.user_id
+         ),
+         deleted_qualifications AS (
+           DELETE FROM user_qualifications USING target_user WHERE user_qualifications.user_id = target_user.user_id RETURNING user_qualifications.user_id
+         ),
+         deleted_experience AS (
+           DELETE FROM user_experience USING target_user WHERE user_experience.user_id = target_user.user_id RETURNING user_experience.user_id
+         ),
+         deleted_certifications AS (
+           DELETE FROM user_certifications USING target_user WHERE user_certifications.user_id = target_user.user_id RETURNING user_certifications.user_id
+         ),
+         deleted_preferences AS (
+           DELETE FROM user_preferences USING target_user WHERE user_preferences.user_id = target_user.user_id RETURNING user_preferences.user_id
+         ),
+         deleted_saved_jobs AS (
+           DELETE FROM saved_jobs USING target_user WHERE saved_jobs.user_id = target_user.user_id RETURNING saved_jobs.user_id
+         ),
+         deleted_applications AS (
+           DELETE FROM applications USING target_user WHERE applications.user_id = target_user.user_id RETURNING applications.user_id
+         ),
+         deleted_reports AS (
+           DELETE FROM reports USING target_user WHERE reports.user_id = target_user.user_id RETURNING reports.user_id
+         ),
+         deleted_email_queue AS (
+           DELETE FROM email_queue USING target_user WHERE email_queue.user_id = target_user.user_id RETURNING email_queue.user_id
+         ),
+         deleted_email_logs AS (
+           DELETE FROM email_logs USING target_user WHERE email_logs.user_id = target_user.user_id RETURNING email_logs.user_id
+         ),
+         revoked_sessions AS (
+           UPDATE sessions SET revoked_at = $2
+           FROM target_user WHERE sessions.user_id = target_user.user_id AND sessions.revoked_at = ''
+           RETURNING sessions.session_id_hash
+         ),
+         redacted_audit AS (
+           UPDATE audit_logs
+           SET actor_user_id = target_user.user_id,
+               target_id = CASE WHEN LOWER(audit_logs.target_id) = LOWER(target_user.email) THEN target_user.user_id ELSE audit_logs.target_id END,
+               metadata_json = '{}'
+           FROM target_user WHERE LOWER(audit_logs.actor_user_id) = LOWER(target_user.email)
+           RETURNING audit_logs.audit_id
+         ),
+         redacted_admin AS (
+           UPDATE admins SET email = 'deleted+' || target_user.user_id || '@deleted.invalid',
+                             user_id = '', active = FALSE, updated_at = $2
+           FROM target_user WHERE LOWER(admins.email) = LOWER(target_user.email)
+           RETURNING admins.admin_id
+         ),
+         redacted_user AS (
+           UPDATE users SET email = 'deleted+' || users.user_id || '@deleted.invalid',
+                            clerk_user_id = NULL, google_subject = NULL,
+                            full_name = 'Deleted User', avatar_url = '', role = 'USER',
+                            account_status = 'DELETED', onboarding_completed = FALSE,
+                            last_login_at = '', deleted_at = $2, updated_at = $2
+           FROM target_user WHERE users.user_id = target_user.user_id
+           RETURNING users.user_id
+         )
+         SELECT user_id FROM redacted_user`,
+        [userId, now]
+      );
+      if (!deleted) throw new Error('User account not found.');
       await logAudit(env, userId, actor.role || 'USER', 'ACCOUNT_DELETED', 'USER', userId, {});
-      return { deleted: true };
+      return { deleted: true, financial_records_retained: true };
     }
 
     case 'getUserFullProfile': {
@@ -1003,7 +1444,7 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
          ) VALUES ($1,$2,$3,$4,'',$5,$6,'CREATED','PENDING','NONE',$7,'') RETURNING *`,
         [
           genId('PAY'),
-          payload.user_id,
+          String(actor.user_id || payload.user_id || ''),
           payload.plan_id,
           payload.razorpay_order_id,
           Number(payload.amount_paise),
@@ -1019,18 +1460,40 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
       const payRec = await neonOne(env, 'SELECT * FROM payments WHERE razorpay_order_id = $1 LIMIT 1', [orderId]);
       if (!payRec) throw new Error('Order record not found: ' + orderId);
       if (payload.user_id && payRec.user_id !== payload.user_id) throw new Error('Order ownership mismatch.');
-
-      if (payRec.verification_status === 'VERIFIED' && payRec.razorpay_payment_id === paymentId) {
-        return {
-          payment: payRec,
-          subscription: await getActiveOrLatestSubscription(env, payRec.user_id),
-          idempotent: true,
-        };
+      if (payRec.verification_status === 'VERIFIED' && payRec.razorpay_payment_id && payRec.razorpay_payment_id !== paymentId) {
+        throw new Error('Order has already been verified against a different payment.');
+      }
+      const plan = await neonOne(env, 'SELECT * FROM plans WHERE plan_id = $1 LIMIT 1', [payRec.plan_id]);
+      if (!plan || Number(payRec.amount_paise) !== Number(payload.amount_paise)) {
+        throw new Error('Payment amount mismatch.');
       }
 
-      const plan = await neonOne(env, 'SELECT * FROM plans WHERE plan_id = $1 LIMIT 1', [payRec.plan_id]);
-      if (!plan || Number(plan.price_paise) !== Number(payload.amount_paise)) {
-        throw new Error('Payment amount mismatch.');
+      const linkedSubscription = await neonOne(
+        env,
+        'SELECT * FROM subscriptions WHERE payment_id = $1 ORDER BY updated_at DESC LIMIT 1',
+        [payRec.payment_record_id]
+      );
+      if (linkedSubscription) {
+        const now = nowIso();
+        const updatedPay = payRec.verification_status === 'VERIFIED' && payRec.razorpay_payment_id === paymentId
+          ? payRec
+          : await neonOne(
+              env,
+              `UPDATE payments SET razorpay_payment_id = $1, payment_status = 'CAPTURED', verification_status = 'VERIFIED', verified_at = $2
+               WHERE payment_record_id = $3 RETURNING *`,
+              [paymentId, now, payRec.payment_record_id]
+            );
+        await neonQuery(
+          env,
+          `UPDATE users SET role = 'PREMIUM', updated_at = $1 WHERE user_id = $2 AND account_status = 'ACTIVE' AND role = 'USER'`,
+          [now, payRec.user_id]
+        );
+        await queueEmailInternal(env, payRec.user_id, 'PAYMENT_CONFIRMATION', [], `PAYCONF_${paymentId}`, 1);
+        return {
+          payment: updatedPay,
+          subscription: linkedSubscription,
+          idempotent: true,
+        };
       }
 
       const now = nowIso();
@@ -1049,7 +1512,10 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
       );
 
       let subRecord;
-      if (existingSub) {
+      if (existingSub?.payment_id === payRec.payment_record_id) {
+        // Another delivery already applied this payment while this request was running.
+        subRecord = existingSub;
+      } else if (existingSub) {
         const newExpiry = addCalendarYearsIso(existingSub.expiry_date, Number(plan.duration_value || 1));
         subRecord = await neonOne(
           env,
@@ -1065,10 +1531,11 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
           [genId('SUB'), payRec.user_id, payRec.plan_id, payRec.payment_record_id, todayStr, newExpiry, now]
         );
       }
+      if (!subRecord) throw new Error('Membership record could not be activated.');
 
       await neonQuery(
         env,
-        `UPDATE users SET role = 'PREMIUM', updated_at = $1 WHERE user_id = $2 AND role = 'USER'`,
+        `UPDATE users SET role = 'PREMIUM', updated_at = $1 WHERE user_id = $2 AND account_status = 'ACTIVE' AND role = 'USER'`,
         [now, payRec.user_id]
       );
 
@@ -1081,26 +1548,71 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
     }
 
     case 'recordPaymentEvent': {
+      const payloadHash = String(payload.payload_hash || '');
+      const paymentId = String(payload.provider_payment_id || '');
       const existing = await neonOne(
         env,
-        `SELECT event_id FROM payment_events WHERE payload_hash = $1 AND provider_payment_id = $2 LIMIT 1`,
-        [String(payload.payload_hash || ''), String(payload.provider_payment_id || '')]
+        `SELECT event_id, processing_status FROM payment_events
+         WHERE payload_hash = $1 AND provider_payment_id = $2 LIMIT 1`,
+        [payloadHash, paymentId]
       );
-      if (existing) return { duplicate: true };
-      await neonQuery(
+      const now = nowIso();
+      const staleBefore = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+      let eventRow = existing;
+
+      if (!eventRow) {
+        const deterministicEventId = `EVT_${payloadHash || crypto.randomUUID().replace(/-/g, '')}`;
+        eventRow = await neonOne(
+          env,
+          `INSERT INTO payment_events (
+             event_id, provider, event_type, provider_payment_id, provider_order_id,
+             payload_hash, processing_status, received_at, processed_at
+           ) VALUES ($1,'razorpay',$2,$3,$4,$5,'PROCESSING',$6,'')
+           ON CONFLICT (event_id) DO NOTHING RETURNING event_id, processing_status`,
+          [
+            deterministicEventId,
+            String(payload.event_type || ''),
+            paymentId,
+            String(payload.provider_order_id || ''),
+            payloadHash,
+            now,
+          ]
+        );
+        if (eventRow) return { duplicate: false, event_id: eventRow.event_id };
+        eventRow = await neonOne(
+          env,
+          'SELECT event_id, processing_status FROM payment_events WHERE event_id = $1 LIMIT 1',
+          [deterministicEventId]
+        );
+      }
+
+      if (eventRow?.processing_status === 'PROCESSED') {
+        return { duplicate: true, event_id: eventRow.event_id };
+      }
+      const claimed = await neonOne(
         env,
-        `INSERT INTO payment_events (event_id, provider, event_type, provider_payment_id, provider_order_id, payload_hash, processing_status, received_at, processed_at)
-         VALUES ($1,'razorpay',$2,$3,$4,$5,'PROCESSED',$6,$6)`,
-        [
-          genId('EVT'),
-          String(payload.event_type || ''),
-          String(payload.provider_payment_id || ''),
-          String(payload.provider_order_id || ''),
-          String(payload.payload_hash || ''),
-          nowIso(),
-        ]
+        `UPDATE payment_events SET processing_status = 'PROCESSING', received_at = $2, processed_at = ''
+         WHERE event_id = $1
+           AND (processing_status IN ('RECEIVED','FAILED')
+             OR (processing_status = 'PROCESSING' AND received_at <= $3))
+         RETURNING event_id`,
+        [eventRow?.event_id || '', now, staleBefore]
       );
-      return { duplicate: false };
+      if (!claimed) return { duplicate: true, processing: true, event_id: eventRow?.event_id || '' };
+      return { duplicate: false, event_id: claimed.event_id };
+    }
+
+    case 'finishPaymentEvent': {
+      const status = payload.status === 'PROCESSED' ? 'PROCESSED' : 'FAILED';
+      const now = nowIso();
+      const updated = await neonOne(
+        env,
+        `UPDATE payment_events SET processing_status = $1, processed_at = $2
+         WHERE event_id = $3 RETURNING event_id, processing_status`,
+        [status, now, String(payload.event_id || '')]
+      );
+      if (!updated) throw new Error('Payment webhook event record not found.');
+      return updated;
     }
 
     case 'updatePaymentRefund': {
@@ -1286,19 +1798,27 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
           actionType: 'URL_UPDATED',
         }).catch(() => {});
       }
-      if (publishedJobIds.length > 0) {
-        const optedIn = await neonQuery(
-          env,
-          `SELECT u.user_id FROM users u
-           INNER JOIN user_preferences p ON u.user_id = p.user_id
-           WHERE u.account_status = 'ACTIVE' AND p.email_enabled = TRUE`
-        );
-        for (const u of optedIn.rows || []) {
-          await queueEmailInternal(env, u.user_id, 'DAILY_DIGEST', publishedJobIds, `DIGEST_${u.user_id}_${notifId}`, 3);
-        }
+      let alertSummary;
+      try {
+        alertSummary = await queueMatchingAlertsForNotification(env, publishedJobIds, notifId);
+      } catch (err) {
+        // Publishing is already complete. Return a visible, retryable alert status
+        // instead of making the admin think the publication itself failed.
+        console.error('Candidate alert matching failed for notification', notifId, String(err?.message || 'MATCHING_ERROR').slice(0, 160));
+        alertSummary = {
+          candidates_checked: 0,
+          matched_candidates: 0,
+          alerts_queued: 0,
+          error: 'ALERT_MATCHING_FAILED',
+        };
       }
-      await logAudit(env, admin.email, admin.admin_role, 'PUBLISH_NOTIFICATION', 'NOTIFICATION', notifId, { published_jobs: publishedJobIds });
-      return { published: true, notification_id: notifId, job_ids: publishedJobIds };
+      await logAudit(env, admin.email, admin.admin_role, 'PUBLISH_NOTIFICATION', 'NOTIFICATION', notifId, {
+        published_jobs: publishedJobIds,
+        alert_recipients_matched: alertSummary.matched_candidates,
+        alerts_queued: alertSummary.alerts_queued,
+        alert_matching_failed: Boolean(alertSummary.error),
+      });
+      return { published: true, notification_id: notifId, job_ids: publishedJobIds, alerts: alertSummary };
     }
 
     case 'archiveNotification': {
@@ -1351,6 +1871,14 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
       const salMin = payload.salary_min !== '' && payload.salary_min !== undefined && payload.salary_min !== null ? Number(payload.salary_min) : null;
       const salMax = payload.salary_max !== '' && payload.salary_max !== undefined && payload.salary_max !== null ? Number(payload.salary_max) : null;
       const pubStatus = String(payload.publication_status || 'DRAFT');
+      const normalizedVacancies = normalizeCategoryVacancies(payload.category_vacancies);
+      const requestedTotalVacancies = Number(payload.total_vacancies || 0);
+      if (!Number.isInteger(requestedTotalVacancies) || requestedTotalVacancies < 0) {
+        throw invalidVacancyData('Total vacancies must be a non-negative whole number.');
+      }
+      const totalVacancies = normalizedVacancies.verticalTotal === null
+        ? requestedTotalVacancies
+        : normalizedVacancies.verticalTotal;
       const selList = Array.isArray(payload.selection_process) ? payload.selection_process : [];
       const selText = selList.join(' ').toLowerCase();
 
@@ -1422,8 +1950,8 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
           String(payload.recruitment_scope || 'CENTRAL'),
           String(payload.employment_type || 'Permanent'),
           JSON.stringify(payload.locations || ['All India']),
-          Number(payload.total_vacancies || 0),
-          JSON.stringify(payload.category_vacancies || {}),
+          totalVacancies,
+          JSON.stringify(normalizedVacancies.data),
           minAge,
           maxAge,
           String(payload.age_cutoff_date || ''),

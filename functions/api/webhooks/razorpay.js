@@ -41,26 +41,45 @@ export async function onRequestPost({ request, env }) {
   });
 
   if (evtRes.data?.duplicate) {
-    return jsonResponse({ data: { duplicate: true }, message: 'Webhook already processed.' });
+    if (evtRes.data?.processing) {
+      return jsonResponse(
+        { error: 'EVENT_IN_PROGRESS', message: 'This payment event is still being processed; please retry shortly.' },
+        503,
+        { 'Retry-After': '30' }
+      );
+    }
+    // Replay the idempotent business action for legacy events that were marked
+    // processed before activation, and to repair a missed post-processing step.
   }
 
-  if (eventType === 'payment.captured' || eventType === 'order.paid') {
-    if (paymentEntity.order_id && paymentEntity.id && paymentEntity.status === 'captured') {
-      await executeDbAction(env, 'activatePaymentAndSubscription', {
-        razorpay_order_id: paymentEntity.order_id,
-        razorpay_payment_id: paymentEntity.id,
-        amount_paise: paymentEntity.amount,
-      });
+  try {
+    if (eventType === 'payment.captured' || eventType === 'order.paid') {
+      if (paymentEntity.order_id && paymentEntity.id && paymentEntity.status === 'captured') {
+        await executeDbAction(env, 'activatePaymentAndSubscription', {
+          razorpay_order_id: paymentEntity.order_id,
+          razorpay_payment_id: paymentEntity.id,
+          amount_paise: paymentEntity.amount,
+        });
+      }
+    } else if (eventType === 'refund.processed' || eventType === 'refund.created') {
+      const pid = refundEntity.payment_id || paymentEntity.id;
+      if (pid) {
+        await executeDbAction(env, 'updatePaymentRefund', {
+          razorpay_payment_id: pid,
+          refund_status: 'REFUNDED',
+        });
+      }
     }
-  } else if (eventType === 'refund.processed' || eventType === 'refund.created') {
-    const pid = refundEntity.payment_id || paymentEntity.id;
-    if (pid) {
-      await executeDbAction(env, 'updatePaymentRefund', {
-        razorpay_payment_id: pid,
-        refund_status: 'REFUNDED',
-      });
-    }
-  }
 
-  return jsonResponse({ data: { processed: true, event: eventType } });
+    await executeDbAction(env, 'finishPaymentEvent', { event_id: evtRes.data.event_id, status: 'PROCESSED' });
+    return jsonResponse({ data: { processed: true, duplicate: Boolean(evtRes.data?.duplicate), event: eventType } });
+  } catch (err) {
+    await executeDbAction(env, 'finishPaymentEvent', { event_id: evtRes.data.event_id, status: 'FAILED' }).catch(() => {});
+    console.error('Razorpay webhook processing failed', evtRes.data.event_id, String(err?.message || 'WEBHOOK_PROCESSING_ERROR').slice(0, 180));
+    return jsonResponse(
+      { error: 'WEBHOOK_PROCESSING_FAILED', message: 'Payment event processing failed; Razorpay may retry this event.' },
+      500,
+      { 'Retry-After': '30' }
+    );
+  }
 }

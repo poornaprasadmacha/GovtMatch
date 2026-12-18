@@ -48,7 +48,7 @@
     </div>
 
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-      <p id="jobs-count" style="font-size:0.75rem;color:var(--text-secondary);">Loading...</p>
+      <p id="jobs-count" style="font-size:0.75rem;color:var(--text-secondary);" role="status" aria-live="polite" aria-atomic="true">Loading jobs...</p>
       <div id="active-filters-bar" class="chip-bar" hidden></div>
     </div>
 
@@ -86,8 +86,9 @@
             <select id="filter-state" name="state" class="form-control"><option value="">All India</option></select>
           </div>
           <div class="form-group">
-            <label class="form-label" for="f-age">Your Age</label>
+            <label class="form-label" for="f-age">Your age (base limits)</label>
             <input id="f-age" name="age" type="number" min="14" max="70" class="form-control" placeholder="e.g. 25">
+            <small class="form-hint">Uses the notification’s base age range; category relaxations are not included.</small>
           </div>
           <div class="form-group">
             <label class="form-label" for="f-emp">Employment Type</label>
@@ -134,7 +135,7 @@
       </aside>
 
       <section>
-        <div id="jobs-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+        <div id="jobs-list" style="display:flex;flex-direction:column;gap:10px;" aria-busy="true"></div>
         <div id="jobs-pagination" class="pagination"></div>
       </section>
 

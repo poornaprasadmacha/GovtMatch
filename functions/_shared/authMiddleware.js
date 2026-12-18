@@ -10,7 +10,6 @@ import {
   jsonResponse,
 } from './security.js';
 import { executeDbAction, isDatabaseConfigured } from './database.js';
-import { getEdgeCachedResponse, putEdgeCachedResponse } from './edgeCache.js';
 
 export const SESSION_COOKIE_NAME = 'gm_session';
 export const CSRF_COOKIE_NAME = 'gm_csrf';
@@ -26,21 +25,12 @@ export async function getAuthenticatedActor(request, env) {
   const session = await verifySessionToken(token, secret);
   if (!session || !session.user_id) return null;
 
-  // Validate session revocation & current role with backend (edge-cached 1h per sid_hash for fast navigation)
+  // Check the backing session on every request so revocations and role changes
+  // take effect immediately across all of a user's sessions.
   if (isDatabaseConfigured(env) && session.sid_hash) {
     try {
-      const cacheKey = new URL(`/__edge_cache/session/${encodeURIComponent(session.sid_hash)}`, request.url).toString();
-      const cached = await getEdgeCachedResponse(cacheKey);
-      let resData = null;
-      if (cached) {
-        resData = await cached.json();
-      } else {
-        const res = await executeDbAction(env, 'validateSession', { session_id_hash: session.sid_hash });
-        resData = res.data;
-        if (resData && resData.valid) {
-          await putEdgeCachedResponse(cacheKey, new Response(JSON.stringify(resData)), 3600);
-        }
-      }
+      const res = await executeDbAction(env, 'validateSession', { session_id_hash: session.sid_hash });
+      const resData = res.data;
       if (!resData || !resData.valid) return null;
       const u = resData.user;
       return {

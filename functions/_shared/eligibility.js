@@ -250,9 +250,22 @@ export function evaluateAgeEligibility(profile, job, ageRelaxations = []) {
             ? safeJsonParse(rel.combination_rules_json, {})
             : rel.combination_rules_json)?.stackable
         ),
+        noUpperAgeLimit: Boolean(
+          (typeof rel.combination_rules_json === 'string'
+            ? safeJsonParse(rel.combination_rules_json, {})
+            : rel.combination_rules_json)?.no_upper_age_limit
+        ),
         label: rel.applicable_category || 'Special Category',
       });
     }
+  }
+
+  if (applicableRelaxations.some((relaxation) => relaxation.noUpperAgeLimit)) {
+    return {
+      criterion: 'Age',
+      status: COND_STATUS.PASSED,
+      reason: `Age on ${cutoffDate} is ${age.years}y ${age.months}m ${age.days}d; an applicable departmental-candidate rule has no upper age limit.`,
+    };
   }
 
   let totalRelaxation = 0;
@@ -336,7 +349,7 @@ export function matchBranch(userBranch, acceptedBranches, allowAliases = true) {
 /**
  * Match a single qualification against a qualification requirement leaf rule.
  */
-function matchSingleQualification(qual, req) {
+function matchSingleQualification(qual, req, profile = {}, job = {}) {
   const norm = (s) => String(s || '').trim().toLowerCase();
   const reasons = [];
   let needsVerification = false;
@@ -395,9 +408,33 @@ function matchSingleQualification(qual, req) {
     reasons.push(`Exact completion date missing; verify it is on or before ${req.completion_cutoff_date}.`);
   }
 
-  // Minimum percentage / marks (no automatic CGPA -> % formula!)
-  if (req.min_percentage !== undefined && req.min_percentage !== null && req.min_percentage !== '') {
-    const minPct = Number(req.min_percentage);
+  // Minimum percentage / marks (no automatic CGPA -> % formula!). A candidate
+  // may match more than one concession (for example SC + PwBD), so apply the
+  // lowest explicitly configured applicable threshold.
+  const categoryThresholds = req.min_percentage_by_category && typeof req.min_percentage_by_category === 'object'
+    ? req.min_percentage_by_category
+    : {};
+  const profileCategory = String(
+    String(job.recruitment_scope || '').toUpperCase() === 'STATE'
+      ? (profile.state_category || profile.central_category || '')
+      : (profile.central_category || '')
+  ).trim().toUpperCase().replace(/[^A-Z0-9]/g, '_');
+  const applicableThresholds = [];
+  if (profileCategory && categoryThresholds[profileCategory] !== undefined) {
+    applicableThresholds.push(Number(categoryThresholds[profileCategory]));
+  }
+  if (profileCategory === 'OBC' && profile.obc_ncl_status === 'YES' && categoryThresholds.OBC_NCL !== undefined) {
+    applicableThresholds.push(Number(categoryThresholds.OBC_NCL));
+  }
+  if ((profile.pwbd_status === 'YES' || profile.pwbd_status === true) && categoryThresholds.PWBD !== undefined) {
+    applicableThresholds.push(Number(categoryThresholds.PWBD));
+  }
+  const validThresholds = applicableThresholds.filter((value) => Number.isFinite(value) && value >= 0);
+  const minimumPercentage = validThresholds.length
+    ? Math.min(...validThresholds)
+    : req.min_percentage;
+  if (minimumPercentage !== undefined && minimumPercentage !== null && minimumPercentage !== '') {
+    const minPct = Number(minimumPercentage);
     if (qual.percentage !== undefined && qual.percentage !== null && qual.percentage !== '') {
       const pct = Number(qual.percentage);
       if (pct < minPct) {
@@ -502,7 +539,7 @@ export function evaluateRuleNode(node, context) {
     let bestVerify = null;
     const failReasons = [];
     for (const q of quals) {
-      const res = matchSingleQualification(q, node);
+      const res = matchSingleQualification(q, node, context.profile || {}, context.job || {});
       if (res.matched && !res.needsVerification) {
         return { status: COND_STATUS.PASSED, reason: res.reason, matchedQualification: res.matchedQualification };
       }
@@ -751,7 +788,7 @@ export function evaluateCandidateForJob({
 
   if (ruleGroup && (ruleGroup.education || ruleGroup.operator || ruleGroup.type)) {
     const eduTree = ruleGroup.education || ruleGroup;
-    const eduRes = evaluateRuleNode(eduTree, { profile, qualifications, experience, certifications });
+    const eduRes = evaluateRuleNode(eduTree, { profile, qualifications, experience, certifications, job });
     results.push({
       criterion: 'Educational Qualification',
       status: eduRes.status,

@@ -64,9 +64,13 @@ export async function initJobsListing() {
   const activeBar = document.getElementById('active-filters-bar');
   const quickChips = document.querySelectorAll('#quick-chips-bar .filter-chip');
   let selectedJobId = null;
+  let latestLoadId = 0;
+  let previousFocus = null;
+  let previousBodyOverflow = '';
 
   const urlParams = new URLSearchParams(window.location.search);
-  let currentPage = Number(urlParams.get('page') || 1);
+  const requestedPage = Number(urlParams.get('page') || 1);
+  let currentPage = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   if (form) {
     for (const el of form.elements) {
       if (!el.name) continue;
@@ -81,20 +85,28 @@ export async function initJobsListing() {
   // Move filter form cleanly into bottom sheet when opened on mobile/tablet, and restore on desktop resize
   function openFilterSheet() {
     if (!form || !sheetBody || !sheetBackdrop) return;
+    previousFocus = document.activeElement;
+    previousBodyOverflow = document.body.style.overflow;
     if (!sheetBody.contains(form)) sheetBody.appendChild(form);
     sheetBackdrop.hidden = false;
     sheetBackdrop.classList.add('is-open');
+    document.body.style.overflow = 'hidden';
     toggleBtn?.setAttribute('aria-expanded', 'true');
     closeSheetBtn?.focus();
   }
 
-  function closeFilterSheet() {
+  function closeFilterSheet({ restoreFocus = true } = {}) {
     if (!sheetBackdrop) return;
     sheetBackdrop.classList.remove('is-open');
     sheetBackdrop.hidden = true;
+    document.body.style.overflow = previousBodyOverflow;
     toggleBtn?.setAttribute('aria-expanded', 'false');
     if (filterPanel && form && window.innerWidth > 1024 && !filterPanel.contains(form)) {
       filterPanel.appendChild(form);
+    }
+    if (restoreFocus) {
+      const focusTarget = toggleBtn?.getClientRects().length ? toggleBtn : previousFocus;
+      focusTarget?.focus?.();
     }
   }
 
@@ -106,7 +118,34 @@ export async function initJobsListing() {
     if (e.target === sheetBackdrop) closeFilterSheet();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && sheetBackdrop?.classList.contains('is-open')) closeFilterSheet();
+    if (!sheetBackdrop?.classList.contains('is-open')) return;
+    if (e.key === 'Escape') {
+      closeFilterSheet();
+      return;
+    }
+    if (e.key === 'Tab') {
+      const focusable = Array.from(sheetBackdrop.querySelectorAll(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )).filter((el) => el.getClientRects().length > 0);
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) return;
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  });
+  window.addEventListener('resize', () => {
+    if (window.innerWidth > 1024 && sheetBackdrop?.classList.contains('is-open')) {
+      closeFilterSheet({ restoreFocus: false });
+    }
+    if (window.innerWidth > 1024 && filterPanel && form && !filterPanel.contains(form)) {
+      filterPanel.appendChild(form);
+    }
   });
   sheetApplyBtn?.addEventListener('click', () => {
     closeFilterSheet();
@@ -206,7 +245,10 @@ export async function initJobsListing() {
     quickChips.forEach((chip) => {
       const q = chip.dataset.quick;
       let active = false;
-      if (q === 'all') active = !params.get('eligible_only') && !params.get('scope') && !params.get('fresher') && !params.get('cbt_only');
+      if (q === 'all') {
+        const filterKeys = ['q', 'category', 'scope', 'state', 'qualification', 'specialisation', 'age', 'employment_type', 'status', 'min_salary', 'eligible_only', 'fresher', 'cbt_only', 'no_interview', 'gate_required'];
+        active = !filterKeys.some((key) => params.get(key));
+      }
       else if (q === 'eligible') active = params.get('eligible_only') === 'true';
       else if (q === 'central') active = params.get('scope') === 'CENTRAL';
       else if (q === 'state') active = params.get('scope') === 'STATE';
@@ -237,6 +279,7 @@ export async function initJobsListing() {
   });
 
   async function loadJobs(page = 1) {
+    const loadId = ++latestLoadId;
     currentPage = page;
     const params = new URLSearchParams();
     if (form) {
@@ -256,26 +299,39 @@ export async function initJobsListing() {
     syncQuickChipsState(params);
 
     window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
-    listEl.innerHTML = '<div class="skeleton-card"><div class="skeleton" style="width:45%;"></div><div class="skeleton" style="width:80%;"></div></div>';
+    if (countEl) countEl.textContent = 'Loading jobs...';
+    listEl.setAttribute('aria-busy', 'true');
+    listEl.innerHTML = '<div class="skeleton-card" aria-label="Loading job results"><div class="skeleton" style="width:45%;"></div><div class="skeleton" style="width:80%;"></div></div>';
 
     const jobsLayout = document.querySelector('.jobs-layout');
     const renderJobsPayload = (res) => {
-      let items = res.data?.items || [];
-      if (params.get('eligible_only') === 'true') {
-        items = items.filter((j) => j.eligibility_status === 'ELIGIBLE' || j.eligibility_status === 'POTENTIALLY_ELIGIBLE');
-      }
+      if (loadId !== latestLoadId) return;
+      const items = res.data?.items || [];
       const pag = res.pagination || { page: 1, total: items.length, total_pages: 1 };
-      const shownCount = params.get('eligible_only') === 'true' ? items.length : pag.total;
+      if (pag.total > 0 && page > pag.total_pages) {
+        loadJobs(pag.total_pages);
+        return;
+      }
+      const shownCount = pag.total;
       if (countEl) countEl.textContent = `${shownCount} job${shownCount === 1 ? '' : 's'}`;
-      if (sheetApplyBtn) sheetApplyBtn.textContent = `Show ${shownCount} matching jobs`;
+      if (sheetApplyBtn) sheetApplyBtn.textContent = 'Show matching jobs';
 
       if (items.length === 0) {
         if (previewEl) previewEl.hidden = true;
         jobsLayout?.classList.add('jobs-layout--empty');
+        const hasFilters = ['q', 'category', 'scope', 'state', 'qualification', 'specialisation', 'age', 'employment_type', 'status', 'min_salary', 'eligible_only', 'fresher', 'cbt_only', 'no_interview', 'gate_required']
+          .some((key) => params.get(key));
+        const needsSignIn = params.get('eligible_only') === 'true' && !session.authenticated;
         listEl.innerHTML = renderEmptyState({
-          title: 'No matching jobs found',
-          description: 'Try clearing one or more filters.',
-          actionHtml: '<button type="button" id="clear-filters-btn" class="btn btn--secondary btn--sm">Reset</button>',
+          title: needsSignIn ? 'Sign in to see eligible jobs' : hasFilters ? 'No matching jobs found' : 'No notifications published yet',
+          description: needsSignIn
+            ? 'Sign in to match notifications against your profile.'
+            : hasFilters ? 'Try clearing one or more filters.' : 'New recruitment notifications will appear here when they are published.',
+          actionHtml: needsSignIn
+            ? '<a href="/login" class="btn btn--primary btn--sm">Sign In</a>'
+            : hasFilters
+              ? '<button type="button" id="clear-filters-btn" class="btn btn--secondary btn--sm">Reset filters</button>'
+              : '<a href="/updates" class="btn btn--secondary btn--sm">View recruitment updates</a>',
         });
         renderQuickPreview(null);
         document.getElementById('clear-filters-btn')?.addEventListener('click', () => {
@@ -338,19 +394,26 @@ export async function initJobsListing() {
         renderJobsPayload(res);
       }
     } catch (err) {
+      if (loadId !== latestLoadId) return;
       if (err.code === 'BACKEND_UNCONFIGURED' || err.status === 503) {
-        if (countEl) countEl.textContent = '0 jobs';
+        if (countEl) countEl.textContent = 'Jobs unavailable';
         if (previewEl) previewEl.hidden = true;
         jobsLayout?.classList.add('jobs-layout--empty');
         listEl.innerHTML = renderEmptyState({
-          title: 'No recruitment notifications published yet',
-          description: 'Published Central, State, and PSU notifications will appear here.',
-          actionHtml: '<a href="/" class="btn btn--secondary btn--sm">Back to Home</a>',
+          title: 'Job listings are unavailable right now',
+          description: 'Please try again in a moment.',
+          actionHtml: '<button type="button" id="retry-jobs-btn" class="btn btn--secondary btn--sm">Try again</button>',
         });
         renderQuickPreview(null);
         pagEl.innerHTML = '';
+        document.getElementById('retry-jobs-btn')?.addEventListener('click', () => loadJobs(currentPage));
       } else {
-        listEl.innerHTML = `<div class="alert alert--error">${esc(err.message)}</div>`;
+        listEl.innerHTML = `<div class="alert alert--error" role="alert"><div>${esc(err.message || 'Please try again.')}</div><button type="button" id="retry-jobs-btn" class="btn btn--secondary btn--sm" style="margin-top:8px;">Try again</button></div>`;
+        document.getElementById('retry-jobs-btn')?.addEventListener('click', () => loadJobs(currentPage));
+      }
+    } finally {
+      if (loadId === latestLoadId) {
+        listEl.setAttribute('aria-busy', 'false');
       }
     }
   }
@@ -368,6 +431,7 @@ export async function initJobsListing() {
   });
 
   form?.addEventListener('input', (e) => {
+    if (e.target.name === 'q' && mobileSearchInput) mobileSearchInput.value = e.target.value;
     if (window.innerWidth > 1024) {
       if (e.target.name === 'q') debouncedSearch(e.target.value);
       else loadJobs(1);
@@ -417,6 +481,24 @@ export async function initJobDetails() {
     const fees = safeJson(job.application_fee_json, {});
     const selProc = safeJson(job.selection_process_json, []);
     const catVac = safeJson(job.category_vacancies_json, {});
+    const vacancyCategoryLabels = { UR: 'UR', EWS: 'EWS', SC: 'SC', ST: 'ST', OBC_NCL: 'OBC-NCL' };
+    const formatVacancyMap = (map = {}) => Object.entries(vacancyCategoryLabels)
+      .filter(([key]) => Object.prototype.hasOwnProperty.call(map || {}, key))
+      .map(([key, label]) => `${esc(label)}: ${esc(map[key])}`)
+      .join(' · ');
+    const structuredVacancyBreakdown = catVac && (catVac.fresh || catVac.backlog || catVac.pwbd_suitability);
+    const categoryVacancyHtml = structuredVacancyBreakdown
+      ? `
+        <p style="margin-top:6px;"><strong>Fresh vacancies:</strong> ${formatVacancyMap(catVac.fresh || {}) || 'Not specified'}</p>
+        <p style="margin-top:4px;"><strong>Backlog vacancies:</strong> ${formatVacancyMap(catVac.backlog || {}) || 'No backlog counts entered'}</p>
+        ${catVac.total && Object.keys(catVac.total).length ? `<p style="margin-top:4px;"><strong>Category totals:</strong> ${formatVacancyMap(catVac.total)}</p>` : ''}
+        ${Array.isArray(catVac.pwbd_suitability) && catVac.pwbd_suitability.length
+          ? `<p style="margin-top:4px;"><strong>PwBD suitability (horizontal):</strong> ${catVac.pwbd_suitability.map((item) => `${esc(item.category)}: ${esc(item.count)}`).join(' · ')}</p>`
+          : ''}
+      `
+      : Object.keys(catVac || {}).length > 0
+        ? `<p style="margin-top:6px;"><strong>Category Vacancies:</strong> ${Object.entries(catVac).map(([k, v]) => `${esc(k)}: ${esc(v)}`).join(' · ')}</p>`
+        : '';
     const relaxations = job.age_relaxations || [];
     const updates = job.updates || [];
     const salaryText = job.salary_min
@@ -500,7 +582,7 @@ export async function initJobDetails() {
         <div class="accordion__body">
           <p><strong>Stages:</strong> ${(Array.isArray(selProc) && selProc.length > 0) ? selProc.map(esc).join(', ') : 'Refer to PDF'}</p>
           ${Object.keys(fees).length > 0 ? `<p style="margin-top:6px;"><strong>Fees:</strong> ${Object.entries(fees).map(([k, v]) => `${esc(k)} ₹${esc(v)}`).join(' · ')}</p>` : ''}
-          ${Object.keys(catVac).length > 0 ? `<p style="margin-top:6px;"><strong>Category Vacancies:</strong> ${Object.entries(catVac).map(([k, v]) => `${esc(k)}: ${esc(v)}`).join(' · ')}</p>` : ''}
+          ${categoryVacancyHtml}
         </div>
       </details>
 

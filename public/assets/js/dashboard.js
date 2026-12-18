@@ -5,7 +5,7 @@
 import { apiRequest, getConfig } from './api.js?v=20261217h';
 import { requireUserSession, logoutUser } from './auth.js?v=20261217h';
 import { mountUserShell, renderJobCard, renderEmptyState, renderEligibilityBadge } from './components.js?v=20261217h';
-import { esc, formatDate } from './utils.js?v=20261217h';
+import { esc, formatDate, showToast } from './utils.js?v=20261217h';
 
 function bindDashboardBookmarks(container, savedSet) {
   container.querySelectorAll('.save-job-btn').forEach((btn) => {
@@ -13,16 +13,25 @@ function bindDashboardBookmarks(container, savedSet) {
       e.stopPropagation();
       const jobId = btn.dataset.jobId;
       const isSaved = savedSet.has(jobId);
-      if (isSaved) {
-        await apiRequest(`/api/saved/${encodeURIComponent(jobId)}`, { method: 'DELETE' }).catch(() => {});
-        savedSet.delete(jobId);
-        btn.classList.remove('is-saved');
-        btn.setAttribute('aria-pressed', 'false');
-      } else {
-        await apiRequest('/api/saved', { method: 'POST', body: JSON.stringify({ job_id: jobId }) }).catch(() => {});
-        savedSet.add(jobId);
-        btn.classList.add('is-saved');
-        btn.setAttribute('aria-pressed', 'true');
+      btn.disabled = true;
+      try {
+        if (isSaved) {
+          await apiRequest(`/api/saved/${encodeURIComponent(jobId)}`, { method: 'DELETE' });
+          savedSet.delete(jobId);
+          btn.classList.remove('is-saved');
+          btn.setAttribute('aria-pressed', 'false');
+          btn.setAttribute('aria-label', 'Save job');
+        } else {
+          await apiRequest('/api/saved', { method: 'POST', body: JSON.stringify({ job_id: jobId }) });
+          savedSet.add(jobId);
+          btn.classList.add('is-saved');
+          btn.setAttribute('aria-pressed', 'true');
+          btn.setAttribute('aria-label', 'Remove bookmark');
+        }
+      } catch (err) {
+        showToast(err.message || 'Could not update saved jobs. Please try again.', 'error');
+      } finally {
+        btn.disabled = false;
       }
     });
   });

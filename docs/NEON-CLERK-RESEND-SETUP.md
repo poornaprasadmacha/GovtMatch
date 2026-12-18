@@ -1,57 +1,55 @@
-# GovtMatch by CEERAS — Neon + Clerk + Resend Setup Guide
+# GovtMatch Setup: Neon, Sign-In, Email, and Cloudflare
 
-Follow these 4 quick steps in order. You do **not** need to run any Google Apps Script or build tools.
+This project uses Neon PostgreSQL as its database. It does not use Google Sheets or Apps Script at runtime.
 
----
+## 1. Configure Neon
 
-## Step 1: Create Free Neon PostgreSQL Database
-1. Go to [neon.tech](https://neon.tech/) and sign in.
-2. Click **New Project**:
-   - Name: `govtmatch`
-   - Region: **AWS Asia Pacific (Singapore) `ap-southeast-1`** (fastest for India)
-   - Click **Create Project**.
-3. Copy the **Pooled Connection String** (it contains `-pooler` and starts with `postgresql://` or `postgres://`).
-4. *(Optional)* GovtMatch **automatically creates all tables and seeds the ₹49 plan** on the very first visit! If you prefer creating tables manually upfront, open **SQL Editor** in Neon, paste [backend/neon/schema.sql](../backend/neon/schema.sql), and click **Run**.
+1. Create a PostgreSQL project in Neon and copy its pooled connection string.
+2. Set it as `DATABASE_URL` in the Cloudflare Pages environment. For local development, put it in `.dev.vars`.
+3. When a database-backed query first encounters a missing table, the application initializes the tables and starter plan from `functions/_shared/neonSchema.js`. There is no separate `backend/neon/schema.sql` file to run.
 
----
+## 2. Configure Sign-In
 
-## Step 2: Create Free Clerk Authentication App
-1. Go to [clerk.com](https://clerk.com/) and create an application named `GovtMatch by CEERAS`.
-2. Choose sign-in methods: **Google**, **Email** (OTP / Password), etc.
-3. In Clerk Dashboard → **Configure → Domains / Allowed Origins** (or Paths):
-   - Add `https://govtmatch.ceeras.in` as an authorised domain / origin.
-4. Go to **API Keys** and copy:
-   - `CLERK_PUBLISHABLE_KEY` (`pk_test_...` or `pk_live_...`)
-   - `CLERK_SECRET_KEY` (`sk_test_...` or `sk_live_...`)
+Clerk sign-in requires `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, and `SESSION_SIGNING_SECRET`. The Clerk application must allow the site’s production and local development origins.
 
----
+Google Sign-In is also available when `GOOGLE_CLIENT_ID` is configured. It uses the same Neon user and session store. `SUPER_ADMIN_EMAIL` is a comma-separated allowlist for the initial super administrator account.
 
-## Step 3: Create Free Resend API Key (for Emails)
-1. Go to [resend.com](https://resend.com/) and sign in.
-2. Add your domain (`ceeras.in` or `govtmatch.ceeras.in`) under **Domains** and add the DNS records (DKIM/SPF) in Cloudflare DNS.
-3. Under **API Keys → Create API Key**, copy the `re_...` key as `RESEND_API_KEY`.
+## 3. Configure Resend Email
 
----
+1. Verify the sender domain with Resend and add its required DNS records.
+2. Set `RESEND_API_KEY` and `SENDER_EMAIL`. `SUPPORT_EMAIL` is used for support contact details.
+3. Email queue processing is exposed at `POST /api/cron/process-emails`. Configure a trusted scheduler to call it with `Authorization: Bearer <CRON_SECRET>`. `wrangler.toml` does not define a schedule.
 
-## Step 4: Add Variables in Cloudflare Pages & Redeploy
-Go to **Cloudflare Dashboard → Workers & Pages → GovtMatch → Settings → Variables and Secrets** (for Production), add these variables:
+## 4. Configure Cloudflare Pages
 
-| Variable Name | Value |
+Set these variables and secrets for the production environment (and Preview if needed):
+
+| Name | Purpose |
 |---|---|
-| `DATABASE_URL` | Your Neon **pooled** Postgres string (`postgres://...`) |
-| `CLERK_PUBLISHABLE_KEY` | Your Clerk Publishable Key (`pk_...`) |
-| `CLERK_SECRET_KEY` | Your Clerk Secret Key (`sk_...`) |
-| `RESEND_API_KEY` | Your Resend API key (`re_...`) |
-| `SENDER_EMAIL` | `support@ceeras.in` |
-| `SUPPORT_EMAIL` | `support@ceeras.in` |
-| `SUPER_ADMIN_EMAIL` | Your admin login email (e.g. `support@ceeras.in`) |
-| `SESSION_SIGNING_SECRET` | Any random 64-character hex string |
-| `RAZORPAY_KEY_ID` | Your Razorpay Key ID (`rzp_test_...` or `rzp_live_...`) |
-| `RAZORPAY_KEY_SECRET` | Your Razorpay Secret |
-| `RAZORPAY_WEBHOOK_SECRET` | Your Razorpay Webhook Secret |
+| `DATABASE_URL` | Neon pooled PostgreSQL connection string |
+| `APP_URL` | Canonical site origin |
+| `SESSION_SIGNING_SECRET` | Signs server-side session cookies |
+| `SUPER_ADMIN_EMAIL` | Initial super administrator email address or comma-separated list |
+| `CLERK_PUBLISHABLE_KEY` | Clerk browser key |
+| `CLERK_SECRET_KEY` | Clerk server key |
+| `GOOGLE_CLIENT_ID` | Optional Google Sign-In client ID |
+| `CRON_SECRET` | Protects the email queue processing endpoint |
+| `RESEND_API_KEY` | Resend API key |
+| `SENDER_EMAIL` | Verified Resend sender address |
+| `SUPPORT_EMAIL` | Public support contact address |
+| `RAZORPAY_KEY_ID` | Razorpay API key ID |
+| `RAZORPAY_KEY_SECRET` | Razorpay API key secret |
+| `RAZORPAY_WEBHOOK_SECRET` | Razorpay webhook signature secret |
 | `PAYMENT_MODE` | `test` or `live` |
-| `APP_URL` | `https://govtmatch.ceeras.in` |
 
-After saving variables in Cloudflare Pages, trigger **Retry deployment** (or push any commit) so Cloudflare applies the new secrets cleanly.
+Set `DEMO_MODE=false` for production. Keep secrets out of the repository. After changing Cloudflare environment variables, redeploy the Pages project.
 
-Verify health anytime at: `https://govtmatch.ceeras.in/api/health`
+## 5. Local Development
+
+Copy `.dev.vars.example` to `.dev.vars`, replace placeholders with development credentials, then run:
+
+```powershell
+npm run dev
+```
+
+Open `http://localhost:8788`. Database-backed features require Neon. Sign-in, email, and payment flows also require their respective provider credentials.

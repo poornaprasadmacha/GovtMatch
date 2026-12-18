@@ -1,14 +1,19 @@
-# Step 5: Razorpay INR 49/Year Membership Setup
+# Razorpay Setup
 
-1. Create and verify your Razorpay merchant account.
-2. Start in **Test Mode** (`PAYMENT_MODE=test`) and generate Test API Keys (`rzp_test_...` Key ID and Key Secret) under **Account & Settings → API Keys**.
-3. Set `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in Cloudflare Pages secrets.
-4. Configure **Webhooks** under **Account & Settings → Webhooks**:
-   - **Webhook URL**: `https://govtmatch.ceeras.in/api/webhooks/razorpay`
-   - **Secret**: Strong random secret matching Cloudflare's `RAZORPAY_WEBHOOK_SECRET`.
-   - **Active Events**: `payment.captured`, `order.paid`, `refund.created`, `refund.processed`.
-5. How verification works:
-   - `POST /api/payments/create-order` looks up `PLAN_ANNUAL_49` (`price_paise = 4900`) from Google Sheets—never trusting frontend amounts—and creates a Razorpay Order.
-   - `POST /api/payments/verify` checks the HMAC-SHA256 signature AND fetches the payment directly from Razorpay's `/v1/payments/:id` API to confirm `status === 'captured'` and `amount === 4900`.
-   - `POST /api/webhooks/razorpay` verifies `X-Razorpay-Signature` against the raw request body, deduplicates via `PaymentEvents`, and activates or extends the annual membership idempotently (with Feb 29 leap-year handling).
-6. When ready for launch, switch Razorpay dashboard to **Live Mode**, update live `rzp_live_...` keys and live webhook secret in Cloudflare, and set `PAYMENT_MODE=live`.
+GovtMatch stores checkout and membership records in Neon PostgreSQL. It does not use Google Sheets for payment records.
+
+## Configure test mode
+
+1. Create Razorpay test API keys.
+2. In Cloudflare Pages (or local `.dev.vars`), set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `PAYMENT_MODE=test`.
+3. Configure a Razorpay webhook with URL `https://<your-site>/api/webhooks/razorpay` and set the same webhook signing secret as `RAZORPAY_WEBHOOK_SECRET`.
+4. Subscribe to `payment.captured`, `order.paid`, `refund.created`, and `refund.processed` events.
+5. Ensure a valid Neon `DATABASE_URL` is configured before creating a checkout order.
+
+## Payment flow
+
+- `POST /api/payments/create-order` loads the active plan price from Neon and saves the Razorpay order against the authenticated user.
+- `POST /api/payments/verify` verifies the client checkout signature and confirms the payment with Razorpay.
+- `POST /api/webhooks/razorpay` verifies the webhook signature against the raw request body. Events are recorded as in progress, failed actions remain retryable, and successful payment activation is safe to replay.
+
+Use test credentials until checkout and webhook delivery have been confirmed. For launch, replace them with live-mode credentials and set `PAYMENT_MODE=live`.

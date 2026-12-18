@@ -38,8 +38,9 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ error: err.code || 'PAYMENT_ORDER_ERROR', message: err.message }, err.status || 502);
   }
 
-  // Record pending payment order in Google Sheets
+  // Persist the checkout against the authenticated account, never a client-supplied user ID.
   await executeDbAction(env, 'createPendingPayment', {
+    user_id: auth.actor.user_id,
     plan_id: plan.plan_id,
     razorpay_order_id: order.id,
     amount_paise: amountPaise,

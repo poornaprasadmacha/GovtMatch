@@ -1,37 +1,46 @@
-# GovtMatch by CEERAS
+# GovtMatch
 
-**Right Jobs. Right Eligibility.**
+GovtMatch is a government recruitment discovery and eligibility matching application by CEERAS. It runs as a Cloudflare Pages site with server-side Pages Functions.
 
-Production-ready Indian government job discovery and deterministic eligibility matching platform by **CEERAS** (`https://govtmatch.ceeras.in`).
+## Current Stack
 
-## Key Capabilities
-- **Deterministic Eligibility Engine**: Evaluates exact age on official cut-off dates (including leap years), category-specific relaxations (central vs state kept separate), multiple educational pathways (`AND`/`OR`/`NOT`), branch aliases, marks/CGPA rules without guessed conversions, non-overlapping & post-qualification experience, domicile, and GATE/NET certifications.
-- **Google Identity Services Authentication**: Cryptographic RS256 JWKS verification on Cloudflare, `HttpOnly` signed sessions, CSRF protection, rate limiting, and account deletion.
-- **Google Sheets Zero-Manual-Setup Database**: Paste `backend/apps-script/Code.gs` and run `setupGovtMatch()` once to initialize all 27 sheets, headers, validations, Indian states/UTs, ₹49 plan, and 9 scheduled triggers.
-- **₹49/Year Razorpay Membership**: Server-side order creation (`4900` paise), signature + Razorpay capture verification, raw-body signed webhook reconciliation, and leap-year-aware calendar-year extensions.
-- **Automated Email System**: `MailApp` out of the box (with Brevo/Resend switchable config), quota checks, exponential backoff retries, deduplication, and signed one-click unsubscribe links.
-- **Admin Portal**: 10-step recruitment notification wizard, multi-post support, Drive PDF upload, visual eligibility rule builder, live eligibility preview, and audit logs.
+- **Database:** Neon PostgreSQL. The schema is defined in `functions/_shared/neonSchema.js` and is initialized by the server when the database is first used.
+- **Authentication:** Clerk sign-in and Google Sign-In both create server-backed sessions.
+- **Payments:** Razorpay order creation, payment verification, and signed webhook processing.
+- **Email:** Resend with a database-backed email queue.
+- **Hosting:** Cloudflare Pages and Pages Functions.
 
-## Quick Local Run
-```bash
-# Windows PowerShell
-cp .dev.vars.example .dev.vars
+## Main Features
+
+- Deterministic eligibility checks for age, category rules, education, experience, domicile, and certifications.
+- Public job search, candidate profiles, saved jobs, and application tracking.
+- Admin tools for recruitment notices, multiple posts, vacancy category breakdowns, eligibility rules, and alert matching.
+- Membership checkout and email notifications.
+
+## Local Development
+
+Requires Node.js 20 or later.
+
+```powershell
+Copy-Item .dev.vars.example .dev.vars
+# Edit .dev.vars and provide the credentials needed for the features you want to use.
 npm run dev
+```
 
-# Run all automated tests
+Open `http://localhost:8788`. Database-backed routes require a valid `DATABASE_URL`; sign-in, payments, and email also require their corresponding provider credentials. The example file contains placeholders and must not be used as production credentials.
+
+## Setup and Reference
+
+- [Neon, Clerk, Google Sign-In, Resend, and Cloudflare setup](docs/NEON-CLERK-RESEND-SETUP.md)
+- [Razorpay setup](docs/RAZORPAY-SETUP.md)
+- [Admin guide](docs/ADMIN-GUIDE.md)
+- [API documentation](docs/API-DOCUMENTATION.md)
+- [Database schema](docs/DATABASE-SCHEMA.md)
+
+## Useful Commands
+
+```powershell
+npm run dev
+npm run build:css
 npm test
 ```
-Open `http://localhost:8788`.
-
-## Documentation
-- [Google Sheets Setup](docs/GOOGLE-SHEETS-SETUP.md)
-- [Apps Script Deployment](docs/APPS-SCRIPT-DEPLOYMENT.md)
-- [Google Auth Setup](docs/GOOGLE-AUTH-SETUP.md)
-- [Cloudflare Deployment](docs/CLOUDFLARE-DEPLOYMENT.md)
-- [Razorpay Setup](docs/RAZORPAY-SETUP.md)
-- [Email Automation Setup](docs/EMAIL-SETUP.md)
-- [Admin Guide](docs/ADMIN-GUIDE.md)
-- [Database Schema](docs/DATABASE-SCHEMA.md)
-- [API Documentation](docs/API-DOCUMENTATION.md)
-- [Security Architecture](docs/SECURITY.md)
-- [Scalability & Migration](docs/SCALABILITY.md)

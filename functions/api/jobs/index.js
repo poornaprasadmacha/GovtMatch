@@ -14,12 +14,22 @@ export async function onRequestGet({ request, env, waitUntil }) {
   const qualification = (url.searchParams.get('qualification') || '').trim().toLowerCase();
   const specialisation = (url.searchParams.get('specialisation') || '').trim().toLowerCase();
   const employmentType = (url.searchParams.get('employment_type') || '').trim();
+  const state = (url.searchParams.get('state') || '').trim().toLowerCase();
+  const minSalaryRaw = url.searchParams.get('min_salary');
+  const minSalary = minSalaryRaw !== null && minSalaryRaw !== '' && Number.isFinite(Number(minSalaryRaw))
+    ? Math.max(0, Number(minSalaryRaw))
+    : null;
+  const ageRaw = url.searchParams.get('age');
+  const candidateAge = ageRaw !== null && /^\d+$/.test(ageRaw) && Number(ageRaw) >= 14 && Number(ageRaw) <= 70
+    ? Number(ageRaw)
+    : null;
   const selectionProcess = (url.searchParams.get('selection_process') || '').trim().toLowerCase();
   const cbtOnly = url.searchParams.get('cbt_only') === 'true';
   const noInterview = url.searchParams.get('no_interview') === 'true';
   const gateRequired = url.searchParams.get('gate_required') === 'true';
   const fresherOnly = url.searchParams.get('fresher') === 'true';
   const eligibilityFilter = (url.searchParams.get('eligibility') || '').trim().toUpperCase();
+  const eligibleOnly = url.searchParams.get('eligible_only') === 'true';
   const appStatus = (url.searchParams.get('status') || '').trim().toUpperCase();
   const sort = (url.searchParams.get('sort') || 'latest').trim();
   const page = Math.max(1, Number(url.searchParams.get('page') || 1));
@@ -80,6 +90,21 @@ export async function onRequestGet({ request, env, waitUntil }) {
     if (qualification && !String(j.qualification_summary || '').toLowerCase().includes(qualification) && !JSON.stringify(j.accepted_qualifications_json || '').toLowerCase().includes(qualification)) return false;
     if (specialisation && !String(j.qualification_summary || '').toLowerCase().includes(specialisation) && !JSON.stringify(j.accepted_branches_json || '').toLowerCase().includes(specialisation)) return false;
     if (employmentType && j.employment_type !== employmentType) return false;
+    if (state) {
+      const locations = Array.isArray(j.locations_list) ? j.locations_list : [];
+      const normalizedLocations = locations.map((location) => String(location || '').trim().toLowerCase());
+      if (!normalizedLocations.includes('all india') && !normalizedLocations.includes(state)) return false;
+    }
+    if (minSalary !== null) {
+      const offeredSalary = Number(j.salary_max ?? j.salary_min);
+      if (!Number.isFinite(offeredSalary) || offeredSalary < minSalary) return false;
+    }
+    if (candidateAge !== null) {
+      const minimumAge = j.minimum_age !== null && j.minimum_age !== '' ? Number(j.minimum_age) : null;
+      const maximumAge = j.maximum_age !== null && j.maximum_age !== '' ? Number(j.maximum_age) : null;
+      if (minimumAge !== null && Number.isFinite(minimumAge) && candidateAge < minimumAge) return false;
+      if (maximumAge !== null && Number.isFinite(maximumAge) && candidateAge > maximumAge) return false;
+    }
     const selStr = String(j.selection_process_json || '').toLowerCase();
     if (selectionProcess && !selStr.includes(selectionProcess)) return false;
     if (cbtOnly && !j.is_cbt_only && !selStr.includes('cbt')) return false;
@@ -88,6 +113,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
     if (fresherOnly && !j.is_fresher_eligible) return false;
     if (appStatus && j.computed_application_status !== appStatus) return false;
     if (eligibilityFilter && j.eligibility_status !== eligibilityFilter) return false;
+    if (eligibleOnly && !['ELIGIBLE', 'POTENTIALLY_ELIGIBLE'].includes(j.eligibility_status)) return false;
     return true;
   });
 

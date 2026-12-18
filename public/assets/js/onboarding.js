@@ -66,13 +66,16 @@ export async function initOnboarding() {
   const stepperEl = document.getElementById('onboarding-stepper');
   const bodyEl = document.getElementById('onboarding-body');
   const progressFill = document.getElementById('onboarding-progress-fill');
+  const progressEl = document.getElementById('onboarding-progress');
+  let saving = false;
 
   function render() {
     const pct = Math.round(((currentStep + 1) / STEPS.length) * 100);
     if (progressFill) progressFill.style.width = `${pct}%`;
+    progressEl?.setAttribute('aria-valuenow', String(pct));
 
     stepperEl.innerHTML = STEPS.map((label, idx) => `
-      <button type="button" class="stepper__item ${idx === currentStep ? 'is-active' : idx < currentStep ? 'is-done' : ''}" data-step="${idx}">
+      <button type="button" class="stepper__item ${idx === currentStep ? 'is-active' : idx < currentStep ? 'is-done' : ''}" data-step="${idx}" ${idx === currentStep ? 'aria-current="step"' : ''}>
         ${esc(label)}
       </button>
     `).join('');
@@ -89,6 +92,9 @@ export async function initOnboarding() {
     else if (currentStep === 2) renderStep3();
     else if (currentStep === 3) renderStep4();
     else renderStep5();
+    const stepTitle = bodyEl.querySelector('h2');
+    stepTitle?.setAttribute('tabindex', '-1');
+    stepTitle?.focus();
   }
 
   function saveCurrentInputsToState() {
@@ -124,7 +130,7 @@ export async function initOnboarding() {
     return `
       <div style="display:flex;justify-content:space-between;gap:8px;margin-top:16px;padding-top:12px;border-top:1px solid var(--border);">
         <button type="button" id="ob-prev" class="btn btn--secondary" ${currentStep === 0 ? 'disabled' : ''}>Back</button>
-        <button type="button" id="ob-next" class="btn btn--primary">${isFinal ? 'Save & Finish' : 'Save and Continue'}</button>
+        <button type="button" id="ob-next" class="btn btn--primary">${isFinal ? 'Save & Finish' : currentStep === 0 ? 'Save and Continue' : 'Continue'}</button>
       </div>
     `;
   }
@@ -138,13 +144,28 @@ export async function initOnboarding() {
       }
     });
     document.getElementById('ob-next')?.addEventListener('click', async () => {
+      if (saving) return;
       saveCurrentInputsToState();
-      if (currentStep === 0 && !state.personal.date_of_birth) {
-        showToast('Enter date of birth.', 'error');
-        return;
+      if (currentStep === 0) {
+        if (!state.personal.full_name) {
+          showToast('Enter your full name.', 'error');
+          document.getElementById('ob-fullname')?.focus();
+          return;
+        }
+        if (!state.personal.date_of_birth) {
+          showToast('Enter date of birth.', 'error');
+          document.getElementById('ob-dob')?.focus();
+          return;
+        }
       }
-      if (isFinal) {
-        try {
+      saving = true;
+      const nextButton = document.getElementById('ob-next');
+      if (nextButton) {
+        nextButton.disabled = true;
+        nextButton.textContent = 'Saving...';
+      }
+      try {
+        if (isFinal) {
           await apiRequest('/api/user/profile', {
             method: 'PUT',
             body: JSON.stringify({ ...state.personal, ...state.category, onboarding_completed: true }),
@@ -155,23 +176,24 @@ export async function initOnboarding() {
           });
           showToast('Profile saved.', 'success');
           window.location.href = '/dashboard';
-        } catch (err) {
-          showToast(err.message, 'error');
-        }
-      } else {
-        if (currentStep === 0) {
-          try {
+        } else {
+          if (currentStep === 0) {
             await apiRequest('/api/user/profile', {
               method: 'PUT',
               body: JSON.stringify({ ...state.personal, ...state.category }),
             });
-          } catch (err) {
-            showToast(err.message, 'error');
-            return;
           }
+          currentStep++;
+          render();
         }
-        currentStep++;
-        render();
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        saving = false;
+        if (nextButton?.isConnected) {
+          nextButton.disabled = false;
+          nextButton.textContent = isFinal ? 'Save & Finish' : currentStep === 0 ? 'Save and Continue' : 'Continue';
+        }
       }
     });
   }

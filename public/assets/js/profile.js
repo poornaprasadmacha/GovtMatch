@@ -85,7 +85,7 @@ export async function initProfilePage() {
           <span class="settings-row__left">${iconSvg('icon-help', 'icon icon--sm')}<span class="settings-row__label">Help &amp; Support</span></span>
           ${iconSvg('icon-chevron-right', 'icon icon--sm')}
         </a>
-        <button type="button" id="toggle-privacy-panel" class="settings-row">
+        <button type="button" id="toggle-privacy-panel" class="settings-row" aria-controls="privacy-panel" aria-expanded="false">
           <span class="settings-row__left">${iconSvg('icon-shield', 'icon icon--sm')}<span class="settings-row__label">Privacy &amp; Security</span></span>
           ${iconSvg('icon-chevron-right', 'icon icon--sm')}
         </button>
@@ -110,7 +110,10 @@ export async function initProfilePage() {
     document.getElementById('profile-logout-btn')?.addEventListener('click', () => logoutUser());
     document.getElementById('toggle-privacy-panel')?.addEventListener('click', () => {
       const p = document.getElementById('privacy-panel');
-      if (p) p.hidden = !p.hidden;
+      if (p) {
+        p.hidden = !p.hidden;
+        document.getElementById('toggle-privacy-panel')?.setAttribute('aria-expanded', String(!p.hidden));
+      }
     });
 
     document.getElementById('export-data-btn').onclick = () => {
