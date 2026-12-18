@@ -5,6 +5,10 @@ import { validateResponseSheetUrl } from '../../_shared/examAnalyzer/secureFetch
 const MAX_BYTES = 3 * 1024 * 1024;
 const allowlist = { allowedHostnames: ['cdn.digialm.com'], allowedUrlPrefixes: ['/per/', '//per/'] };
 
+export function onRequestGet() {
+  return jsonResponse({ data: { version: 'preview-stream-2', database_required: false } });
+}
+
 export async function onRequestPost({ request, env }) {
   if (!String(request.headers.get('content-type') || '').toLowerCase().includes('application/json')) return jsonResponse({ error: 'CONTENT_TYPE', message: 'Send a JSON request.' }, 415);
   if (Number(request.headers.get('content-length') || 0) > 8192) return jsonResponse({ error: 'REQUEST_TOO_LARGE', message: 'The request is too large.' }, 413);
@@ -24,8 +28,11 @@ export async function onRequestPost({ request, env }) {
   for (let redirect = 0; redirect < 4; redirect++) {
     let response;
     try {
-      response = await fetch(url.toString(), { redirect: 'manual', signal: AbortSignal.timeout(10000), headers: { Accept: 'text/html' } });
+      response = await fetch(url.toString(), { redirect: 'manual', signal: AbortSignal.timeout(10000), headers: { Accept: 'text/html', 'Accept-Encoding': 'identity' } });
     } catch { return jsonResponse({ error: 'FETCH_FAILED', message: 'DigiAlm could not be reached. Try again or choose a downloaded HTML sheet.' }, 502); }
+    if (new URL(request.url).searchParams.get('diagnostic') === '1') {
+      return jsonResponse({ data: { version: 'preview-stream-2', upstream_status: response.status, content_type: response.headers.get('content-type') } });
+    }
     if ([301,302,303,307,308].includes(response.status)) {
       try {
         url = validateResponseSheetUrl(new URL(response.headers.get('location'), url).toString(), allowlist);
