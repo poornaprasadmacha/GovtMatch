@@ -26,7 +26,7 @@ Cloudflare rate-limit bindings named `EXAM_ANALYSIS_LIMITER` and `EXAM_RANK_LIMI
 4. Test the exam with an official-format response sheet that does not require login, CAPTCHA, OTP, or session cookies. Confirm question counts, sections, selected options, and unanswered questions before publishing.
 5. Publish only after the parser, answer key, marking scheme, and source information have been reviewed. Ranking is separate consent and is shown only for comparable exam cycles and groups above the configured minimum size.
 
-The installed parser currently supports the DigiAlm HTML response-sheet format. This repository does not establish that a real CIL MT 2026 response sheet uses that format or that its provider permits automated fetching. Until the provider is approved and a real sheet is validated, use manual entry for personal estimates; manual estimates are not ranked.
+The installed parser currently supports the DigiAlm HTML response-sheet format. This repository does not establish that a real CIL MT 2026 response sheet uses that format or that its provider permits automated fetching. Candidates can select a downloaded supported HTML sheet for local answer counts without Neon; raw marks still require the administrator-configured marking scheme, and ranks require connected participant data and explicit consent.
 
 ## Local checks
 

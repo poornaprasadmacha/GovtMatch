@@ -1,0 +1,111 @@
+const MAX_FILE_SIZE = 3 * 1024 * 1024;
+
+const textOf = (node) => String(node?.textContent || '').replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
+
+function fieldValue(text, label) {
+  const boundaries = 'Question ID|Question No\\.?|Q\\.? No\\.?|Option \\d+ ID|Status|Chosen Option|Selected Option|Section|Roll Number|Registration Number|Candidate ID|Application Number|Examination|Exam Name|Test Name|Test Date|Exam Date|Date of Exam|Test Time|Exam Time|Time of Exam|Shift(?: Name)?|Discipline|Post|Branch|Subject';
+  const match = text.match(new RegExp(`(?:^|\\s)${label}\\s*:?\\s*([^|;]+?)(?=\\s+(?:${boundaries})\\s*:|$)`, 'i'));
+  return match?.[1]?.trim() || '';
+}
+
+function parseQuestion(table, index) {
+  const text = Array.from(table.querySelectorAll('tr, p, div')).map(textOf).filter(Boolean).join(' ');
+  const questionId = fieldValue(text, 'Question ID') || `question-${index + 1}`;
+  const questionNumber = fieldValue(text, 'Question No\\.?') || fieldValue(text, 'Q\\.? No\\.?') || String(index + 1);
+  const sectionName = fieldValue(text, 'Section') || 'Uncategorised';
+  const status = fieldValue(text, 'Status');
+  const chosen = fieldValue(text, 'Chosen Option') || fieldValue(text, 'Selected Option');
+  const optionIds = {};
+  for (let option = 1; option <= 10; option++) {
+    const id = fieldValue(text, `Option ${option} ID`);
+    if (id) optionIds[String(option)] = id;
+  }
+
+  let correctOptionId = '';
+  for (const cell of table.querySelectorAll('.rightAns')) {
+    const cellText = textOf(cell);
+    const optionNumber = cellText.match(/(?:option|answer)\s*(?:no\.?\s*)?[:#-]?\s*(\d+)/i)?.[1];
+    if (optionNumber && optionIds[optionNumber]) { correctOptionId = optionIds[optionNumber]; break; }
+    const optionId = cellText.match(/(?:option\s*)?id\s*[:#-]\s*([\w-]+)/i)?.[1];
+    if (optionId && Object.values(optionIds).includes(optionId)) { correctOptionId = optionId; break; }
+    if (Object.values(optionIds).includes(cellText)) { correctOptionId = cellText; break; }
+  }
+
+  const lowerStatus = status.toLowerCase();
+  const unanswered = /not answered|unanswered|not attempted|unattempted/.test(lowerStatus);
+  const optionNumber = chosen.match(/^(?:OPTION\s*)?(\d+)$/i)?.[1] || '';
+  const chosenOptionId = optionIds[optionNumber] || (Object.values(optionIds).includes(chosen) ? chosen : '');
+  const needsVerification = !status || (!unanswered && (!chosenOptionId || !correctOptionId));
+  return {
+    question_number: questionNumber,
+    question_id: questionId,
+    section_name: sectionName,
+    chosen_option_id: unanswered ? '' : chosenOptionId,
+    correct_option_id: correctOptionId,
+    response_status: unanswered ? 'UNANSWERED' : !chosenOptionId ? 'UNKNOWN' : 'ANSWERED',
+    parse_status: needsVerification ? 'NEEDS_VERIFICATION' : 'PARSED',
+  };
+}
+
+export async function analyzeLocalResponseSheet(file) {
+  if (!(file instanceof File)) throw new Error('Choose a downloaded response sheet file.');
+  if (file.size > MAX_FILE_SIZE) throw new Error('Response sheet files must be 3 MB or smaller.');
+  if (!/\.(?:html?|xhtml)$/i.test(file.name) && !/^(?:text\/html|application\/xhtml\+xml)$/i.test(file.type)) {
+    throw new Error('For offline analysis, choose the response sheet saved as an HTML file.');
+  }
+  const source = await file.text();
+  const document = new DOMParser().parseFromString(source, 'text/html');
+  const tables = Array.from(document.querySelectorAll('table.questionRowTbl'));
+  if (!tables.length) throw new Error('This file is not a supported DigiAlm HTML response sheet.');
+  const questions = tables.map(parseQuestion);
+  const counts = { correct: 0, incorrect: 0, unanswered: 0, unresolved: 0 };
+  const sections = new Map();
+  for (const question of questions) {
+    const section = sections.get(question.section_name) || { section_name: question.section_name, total_questions: 0, correct_count: 0, incorrect_count: 0, unattempted_count: 0, unresolved_count: 0, attempted_count: 0, accuracy: 0 };
+    section.total_questions++;
+    if (question.response_status === 'UNANSWERED') { counts.unanswered++; section.unattempted_count++; }
+    else if (question.parse_status !== 'PARSED') { counts.unresolved++; section.unresolved_count++; }
+    else if (question.chosen_option_id.trim().toUpperCase() === question.correct_option_id.trim().toUpperCase()) { counts.correct++; section.correct_count++; }
+    else { counts.incorrect++; section.incorrect_count++; }
+    sections.set(question.section_name, section);
+  }
+  for (const section of sections.values()) {
+    section.attempted_count = section.correct_count + section.incorrect_count;
+    section.accuracy = section.attempted_count ? Number((section.correct_count / section.attempted_count * 100).toFixed(2)) : 0;
+  }
+  const attempted = counts.correct + counts.incorrect;
+  const accuracy = attempted ? Number((counts.correct / attempted * 100).toFixed(2)) : 0;
+  const parsedText = textOf(document.body);
+  const examName = fieldValue(parsedText, 'Examination') || fieldValue(parsedText, 'Exam Name') || fieldValue(parsedText, 'Test Name') || file.name.replace(/\.[^.]+$/, '');
+  const discipline = fieldValue(parsedText, 'Discipline') || fieldValue(parsedText, 'Post') || fieldValue(parsedText, 'Branch') || fieldValue(parsedText, 'Subject');
+  const hasAnswerKey = questions.some((question) => question.correct_option_id);
+  if (!hasAnswerKey) throw new Error('This response sheet does not show correct-answer markers. Connect to the exam setup to check answers.');
+  const score = {
+    total_questions: questions.length,
+    correct_count: counts.correct,
+    incorrect_count: counts.incorrect,
+    unattempted_count: counts.unanswered,
+    unresolved_count: counts.unresolved,
+    attempted_count: attempted,
+    accuracy,
+    attempt_percentage: questions.length ? Number((attempted / questions.length * 100).toFixed(2)) : 0,
+    raw_score: null,
+    maximum_score: null,
+    positive_marks: null,
+    negative_marks: null,
+    bonus_marks: null,
+    verification_status: counts.unresolved ? 'NEEDS_VERIFICATION' : 'OFFLINE_ANALYSIS',
+    sections: Array.from(sections.values()),
+    question_results: questions.map((question) => ({ question_number: question.question_number, section_name: question.section_name, result: question.response_status === 'UNANSWERED' ? 'UNATTEMPTED' : question.parse_status !== 'PARSED' ? 'UNRESOLVED' : question.chosen_option_id.trim().toUpperCase() === question.correct_option_id.trim().toUpperCase() ? 'CORRECT' : 'INCORRECT' })),
+  };
+  return {
+    offline: true,
+    exam: { exam_name: examName },
+    metadata: { discipline_name: discipline, category: '' },
+    score,
+    answer_key_version: { status: 'Embedded in response sheet' },
+    verification: { status: score.verification_status, rank_eligible: false },
+    persisted: false,
+    privacy: { ranking_consent: false, saved_to_account: false },
+  };
+}

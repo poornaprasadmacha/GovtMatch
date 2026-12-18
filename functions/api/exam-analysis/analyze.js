@@ -35,15 +35,19 @@ function sameOrigin(request) {
   try { return new URL(origin).host === new URL(request.url).host; } catch { return false; }
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost(context) {
+  return analyzeRequest(context);
+}
+
+export async function analyzeRequest({ request, env, preParsed = null, resolvedExam = null, rateLimitChecked = false }) {
   const ip = request.headers.get('CF-Connecting-IP') || 'local';
-  if (!await allowExamRequest(env,'analysis',ip,6,60000)) return jsonResponse({ error: 'RATE_LIMITED', message: 'Too many analyses. Please wait a minute and try again.' }, 429);
+  if (!rateLimitChecked && !await allowExamRequest(env,'analysis',ip,6,60000)) return jsonResponse({ error: 'RATE_LIMITED', message: 'Too many analyses. Please wait a minute and try again.' }, 429);
   if (!sameOrigin(request)) return jsonResponse({ error: 'CROSS_ORIGIN', message: 'This request is not allowed.' }, 403);
   if (!String(request.headers.get('Content-Type') || '').toLowerCase().includes('application/json')) return jsonResponse({ error: 'CONTENT_TYPE', message: 'Send the analysis request as JSON.' }, 415);
   let body;
   try { body = await request.json(); } catch { return jsonResponse({ error: 'BAD_REQUEST', message: 'Send valid JSON.' }, 400); }
   const actor = await getAuthenticatedActor(request, env);
-  const examInstanceId = String(body.exam_instance_id || '').slice(0, 100);
+  const examInstanceId = String(resolvedExam?.exam_instance_id || body.exam_instance_id || '').slice(0, 100);
   if (!examInstanceId || !body.response_sheet_url) return jsonResponse({ error: 'BAD_REQUEST', message: 'Choose an exam cycle and paste its response sheet URL.' }, 400);
 
   const selected = await neonQuery(env,
@@ -53,7 +57,7 @@ export async function onRequestPost({ request, env }) {
      WHERE i.exam_instance_id=$1 AND i.status='ACTIVE' AND e.publication_status='PUBLISHED' LIMIT 1`, [examInstanceId]);
   const exam = selected.rows?.[0];
   if (!exam) return jsonResponse({ error: 'EXAM_NOT_FOUND', message: 'This exam cycle is not currently available.' }, 404);
-  const disciplineId = String(body.discipline_id || '').slice(0, 100) || null;
+  const disciplineId = String(resolvedExam?.discipline_id || body.discipline_id || '').slice(0, 100) || null;
   let disciplineInfo = null;
   if (disciplineId) {
     const validDiscipline = await neonQuery(env, 'SELECT discipline_id,discipline_name,branch_name,expected_question_count FROM exam_disciplines WHERE discipline_id=$1 AND exam_instance_id=$2 AND status=\'ACTIVE\' LIMIT 1', [disciplineId, examInstanceId]);
@@ -61,7 +65,7 @@ export async function onRequestPost({ request, env }) {
     disciplineInfo = validDiscipline.rows[0];
     if (validDiscipline.rows[0].expected_question_count) exam.expected_question_count = validDiscipline.rows[0].expected_question_count;
   }
-  const shiftId = String(body.shift_id || '').slice(0, 100) || null;
+  const shiftId = String(resolvedExam?.shift_id || body.shift_id || '').slice(0, 100) || null;
   let shiftInfo = null;
   if (shiftId) {
     const validShift = await neonQuery(env, 'SELECT shift_id,shift_name,exam_date,start_time FROM exam_shifts WHERE shift_id=$1 AND exam_instance_id=$2 AND status=\'ACTIVE\' LIMIT 1', [shiftId, examInstanceId]);
@@ -79,13 +83,17 @@ export async function onRequestPost({ request, env }) {
   const parser = getResponseSheetParser(parserConfig.parser_key);
   if (!parser) return jsonResponse({ error: 'UNSUPPORTED_FORMAT', message: 'This response sheet format is not supported yet.' }, 415);
   const asArray = (value) => Array.isArray(value) ? value : typeof value === 'string' ? JSON.parse(value || '[]') : [];
-  let parsed;
+  let parsed = preParsed;
   try {
-    const html = await fetchApprovedResponseSheet(body.response_sheet_url, {
-      allowedHostnames: asArray(parserConfig.allowed_hostnames_json),
-      allowedUrlPrefixes: asArray(parserConfig.allowed_url_prefixes_json),
-    });
-    parsed = parser(html);
+    if (!parsed) {
+      const html = await fetchApprovedResponseSheet(body.response_sheet_url, {
+        allowedHostnames: asArray(parserConfig.allowed_hostnames_json),
+        allowedUrlPrefixes: asArray(parserConfig.allowed_url_prefixes_json),
+      });
+      parsed = parser(html);
+    } else if (parsed.parser_key !== parserConfig.parser_key) {
+      return jsonResponse({ error: 'PARSER_MISMATCH', message: 'The response sheet parser changed while this request was being checked. Please retry.' }, 409);
+    }
   } catch (err) {
     await neonQuery(env,
       `INSERT INTO exam_analysis_events (event_id,event_type,metadata_json)
@@ -112,6 +120,7 @@ export async function onRequestPost({ request, env }) {
       ? [disciplineInfo.discipline_name, disciplineInfo.branch_name].filter(Boolean).join(' · ')
       : parsed.discipline_name || '',
     paper_language: String(body.paper_language || '').slice(0, 40),
+    category: String(body.category || '').slice(0, 30),
   };
 
   const schemeRes = await neonQuery(env,

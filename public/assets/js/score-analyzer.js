@@ -1,13 +1,11 @@
 import { apiRequest } from './api.js?v=20261217h';
-import { getSessionState, getCachedUserHint } from './auth.js?v=20261217h';
+import { getCachedUserHint } from './auth.js?v=20261217h';
 import { mountPublicShell, mountUserShell } from './components.js?v=20261217h';
 import { logoutUser, requireUserSession } from './auth.js?v=20261217h';
 import { esc, showToast } from './utils.js?v=20261217h';
+import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261218a';
 
 const ACCESS_KEY = 'gm_exam_access_v1';
-let exams = [];
-let updateSubscriptions = [];
-let examDetails = null;
 let session = { authenticated: false, user: null };
 let currentResult = null;
 let currentRank = null;
@@ -15,44 +13,26 @@ let selectedTab = 'overview';
 let rankTimer = null;
 
 const $ = (id) => document.getElementById(id);
-const parseJson = (value, fallback = {}) => {
-  if (typeof value !== 'string') return value || fallback;
-  try { return JSON.parse(value); } catch { return fallback; }
-};
 const number = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
 const showNumber = (value, decimals = 2) => value === null || value === undefined || !Number.isFinite(Number(value)) ? '—' : Number(value).toLocaleString('en-IN', { maximumFractionDigits: decimals });
 
 export async function initScoreAnalyzer() {
   mountPublicShell({ activePath: '/marks-calculator', user: getCachedUserHint() });
-  session = await getSessionState();
-  mountPublicShell({ activePath: '/marks-calculator', user: session.user });
-  if (session.authenticated) {
-    try { updateSubscriptions=(await apiRequest('/api/exam-analysis/subscriptions')).data||[]; } catch { updateSubscriptions=[]; }
-  }
-  const saveConsent = $('save-consent');
-  if (saveConsent && !session.authenticated) {
-    saveConsent.disabled = true;
-    saveConsent.closest('label').querySelector('span').innerHTML = 'Save this score to my GovtMatch account <a href="/login">Sign in</a> first';
-  }
-  const updateConsent = $('update-consent');
-  if (updateConsent && !session.authenticated) {
-    updateConsent.disabled = true;
-    updateConsent.closest('label').querySelector('span').innerHTML = 'Email me when this answer key changes <a href="/login">Sign in</a> first';
-  }
-  await loadExamCatalog();
   const queryTab = new URLSearchParams(window.location.search).get('tab');
   if (['overview','sections','rank','analysis'].includes(queryTab)) selectedTab = queryTab;
+  $('choose-response-file').addEventListener('click', () => $('response-file').click());
+  $('response-file').addEventListener('change', () => {
+    const file = $('response-file').files?.[0];
+    $('response-file-name').textContent = file ? file.name : 'Private, on-device analysis';
+    $('ranking-consent').disabled = Boolean(file);
+    if (file) { $('ranking-consent').checked = false; $('response-url').value = ''; $('analyzer-form-status').textContent = 'Ready to analyze privately in this browser. Offline results do not include rank.'; }
+  });
+  $('response-url').addEventListener('input', () => {
+    if ($('response-url').value.trim()) { $('response-file').value = ''; $('response-file-name').textContent = 'Private, on-device analysis'; $('ranking-consent').disabled = false; }
+  });
   bindAnalyzerForm();
   bindResultTabs();
   bindScorecardActions();
-  const requestedSlug = document.body.dataset.examSlug || new URLSearchParams(window.location.search).get('exam');
-  if (requestedSlug) {
-    const option = Array.from($('exam-select').options).find((item) => item.dataset.slug === requestedSlug);
-    if (option) {
-      $('exam-select').value = option.value;
-      await selectExam(option.value);
-    }
-  }
   const pendingId = sessionStorage.getItem('gm_exam_open_id');
   if (pendingId) {
     sessionStorage.removeItem('gm_exam_open_id');
@@ -60,227 +40,55 @@ export async function initScoreAnalyzer() {
   }
 }
 
-async function loadExamCatalog() {
-  const select = $('exam-select');
-  try {
-    const result = await apiRequest('/api/exams');
-    exams = result.data || [];
-    select.innerHTML = '<option value="">Choose an examination</option>' + exams.map((exam) =>
-      `<option value="${esc(exam.exam_id)}" data-slug="${esc(exam.slug)}">${esc(exam.exam_name)} · ${esc(exam.organisation_name || 'Recruitment')}</option>`
-    ).join('');
-    $('analyzer-form-status').textContent = exams.length
-      ? 'Automatic analysis is available only for exams with an approved parser and published answer key.'
-      : 'No exams are configured yet. Manual score calculation is available below.';
-  } catch (err) {
-    select.innerHTML = '<option value="">Automatic exam list unavailable</option>';
-    $('analyzer-form-status').textContent = 'Automatic exam setup needs the Neon database. Use manual entry for a personal estimate.';
-  }
-  $('exam-search').addEventListener('input', () => {
-    const query = $('exam-search').value.trim().toLowerCase();
-    Array.from(select.options).forEach((option) => {
-      option.hidden = Boolean(query && option.value && !option.textContent.toLowerCase().includes(query));
-    });
-  });
-  select.addEventListener('change', () => selectExam(select.value));
-  $('year-select').addEventListener('change', syncExamInstance);
-  $('discipline-select').addEventListener('change', syncMarkingScheme);
-}
-
-async function selectExam(examId) {
-  examDetails = null;
-  $('year-select').innerHTML = '<option value="">Loading cycles…</option>';
-  $('discipline-select').innerHTML = '<option value="">General paper</option>';
-  $('shift-select').innerHTML = '<option value="">Select if known</option>';
-  if (!examId) return;
-  const selected = exams.find((exam) => exam.exam_id === examId);
-  if (!selected) return;
-  try {
-    const response = await apiRequest(`/api/exams/${encodeURIComponent(selected.slug)}`);
-    examDetails = response.data;
-    const instances = examDetails.instances || [];
-    $('year-select').innerHTML = '<option value="">Choose a year</option>' + instances.map((instance) =>
-      `<option value="${esc(instance.exam_instance_id)}">${esc(instance.recruitment_year)}${instance.stage ? ` · ${esc(instance.stage)}` : ''}</option>`
-    ).join('');
-    const parser = examDetails.parser;
-    const parserReady = Boolean(parser?.enabled && parser?.usage_review_status === 'APPROVED');
-    const keyReady = (examDetails.answer_keys || []).length > 0;
-    $('ranking-consent').disabled = !selected.ranking_enabled || !parserReady || !keyReady;
-    $('analyzer-form-status').textContent = parserReady
-      ? (keyReady ? 'Approved response sheet parser and answer key configured.' : 'Response sheet parsing is approved; an answer key is not published yet.')
-      : 'Automatic response sheet access is not approved for this exam. Use manual entry for a personal estimate.';
-    if (instances.length) $('year-select').value = instances[0].exam_instance_id;
-    syncExamInstance();
-  } catch (err) {
-    examDetails = null;
-    $('year-select').innerHTML = '<option value="">Exam setup unavailable</option>';
-    $('analyzer-form-status').textContent = err.message || 'Exam setup is unavailable.';
-  }
-}
-
-function syncExamInstance() {
-  if (!examDetails) return;
-  const instanceId = $('year-select').value;
-  const disciplines = (examDetails.disciplines || []).filter((item) => item.exam_instance_id === instanceId);
-  $('discipline-select').innerHTML = '<option value="">General paper</option>' + disciplines.map((item) =>
-    `<option value="${esc(item.discipline_id)}">${esc(item.discipline_name)}${item.branch_name ? ` · ${esc(item.branch_name)}` : ''}</option>`
-  ).join('');
-  if (disciplines.length) $('discipline-select').value = disciplines[0].discipline_id;
-  const shifts = (examDetails.shifts || []).filter((item) => item.exam_instance_id === instanceId);
-  $('shift-select').innerHTML = '<option value="">Select if known</option>' + shifts.map((item) =>
-    `<option value="${esc(item.shift_id)}">${esc(item.shift_name)}${item.exam_date ? ` · ${esc(String(item.exam_date).slice(0,10))}` : ''}</option>`
-  ).join('');
-  $('update-consent').checked=Boolean(updateSubscriptions.find((item)=>item.exam_instance_id===instanceId)?.active);
-  syncMarkingScheme();
-}
-
-function syncMarkingScheme() {
-  if (!examDetails) return;
-  const instanceId = $('year-select').value;
-  const disciplineId = $('discipline-select').value || null;
-  const candidates = (examDetails.marking_schemes || []).filter((scheme) => scheme.exam_instance_id === instanceId && (scheme.discipline_id === disciplineId || !scheme.discipline_id));
-  candidates.sort((a,b)=>Number(Boolean(b.discipline_id))-Number(Boolean(a.discipline_id)));
-  const scheme = candidates[0] ? parseJson(candidates[0].scheme_json, {}) : null;
-  if (!scheme) return;
-  const general = scheme.default || scheme;
-  if (general.marks_per_correct !== undefined) $('marks-correct').value = general.marks_per_correct;
-  const penalty = String(general.negative_marking ?? scheme.negative_marking ?? 0);
-  const known = Array.from($('negative-marking').options).some((option) => option.value === penalty);
-  $('negative-marking').value = known ? penalty : 'custom';
-  $('custom-negative-marking').hidden = known;
-  if (!known) $('custom-negative-marking').value = penalty;
-}
-
 function bindAnalyzerForm() {
-  $('negative-marking').addEventListener('change', () => { $('custom-negative-marking').hidden = $('negative-marking').value !== 'custom'; });
-  $('update-consent').addEventListener('change', async () => {
-    if (!session.authenticated || !$('year-select').value) return;
-    const input=$('update-consent');const active=input.checked;input.disabled=true;
-    try {
-      await apiRequest('/api/exam-analysis/subscriptions',{method:'POST',body:JSON.stringify({exam_instance_id:$('year-select').value,active})});
-      updateSubscriptions=updateSubscriptions.filter((item)=>item.exam_instance_id!==$('year-select').value);
-      updateSubscriptions.push({exam_instance_id:$('year-select').value,active});
-      showToast(active?'Answer-key emails enabled. Check your GovtMatch email preference to allow delivery.':'Answer-key emails stopped.','success');
-    } catch(err) { input.checked=!active;showToast(err.message||'Could not update this preference.','error'); }
-    finally {input.disabled=false;}
-  });
   $('paste-url-btn').addEventListener('click', async () => {
     try {
       if (!navigator.clipboard?.readText) throw new Error('Clipboard access is unavailable. Paste the link into the field.');
       $('response-url').value = await navigator.clipboard.readText();
+      $('response-file').value = '';
+      $('response-file-name').textContent = 'Private, on-device analysis';
+      $('ranking-consent').disabled = false;
       $('response-url').focus();
     } catch (err) { showToast(err.message || 'Could not read the clipboard.', 'error'); }
   });
   $('analyzer-form').addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (!$('year-select').value) { showToast('Choose an exam and recruitment year.', 'error'); return; }
-    if (!$('response-url').value) { showToast('Paste a response sheet URL or use manual entry.', 'error'); $('response-url').focus(); return; }
+    const file = $('response-file').files?.[0];
+    const responseUrl = $('response-url').value.trim();
+    if (!file && !responseUrl) { showToast('Choose a response sheet file or paste its link.', 'error'); $('response-url').focus(); return; }
+    if (!file && $('ranking-consent').checked && !$('category-select').value) { showToast('Choose your category to use category rank comparisons.', 'error'); $('category-select').focus(); return; }
     const button = $('calculate-score-btn');
     button.disabled = true;
-    button.textContent = 'Analyzing response sheet…';
-    $('analyzer-form-status').textContent = 'Retrieving and validating the permitted response sheet…';
+    button.textContent = 'Analyzing…';
+    $('analyzer-form-status').textContent = file ? 'Reading your downloaded response sheet on this device…' : 'Checking the response sheet against approved exam settings…';
     try {
-      const scheme = getCurrentScheme();
-      const payload = {
-        exam_instance_id: $('year-select').value,
-        discipline_id: $('discipline-select').value || null,
-        shift_id: $('shift-select').value || null,
-        exam_date: $('exam-date').value || '',
-        response_sheet_url: $('response-url').value.trim(),
-        category: $('category-select').value,
-        horizontal_category: $('horizontal-select').value,
-        paper_language: $('paper-language').value,
-        ranking_consent: $('ranking-consent').checked,
-        save_consent: Boolean(session.authenticated && $('save-consent').checked),
-        update_consent: Boolean(session.authenticated && $('update-consent')?.checked),
-      };
-      try {
-        const previousId=sessionStorage.getItem(`${ACCESS_KEY}:last:${payload.exam_instance_id}`);
-        const previousToken=previousId?readAccessToken(previousId):'';
-        if(previousToken) payload.previous_access_token=previousToken;
-      } catch {}
-      if (isCustomScheme()) payload.custom_marking_scheme = scheme;
-      const response = await apiRequest('/api/exam-analysis/analyze', { method: 'POST', body: JSON.stringify(payload) });
-      setCurrentResult(response.data);
-      if (response.data.metadata?.exam_date && /^\d{4}-\d{2}-\d{2}$/.test(response.data.metadata.exam_date) && !$('exam-date').value) $('exam-date').value = response.data.metadata.exam_date;
-      $('analyzer-form-status').textContent = 'Analysis complete.';
+      let data;
+      if (file) {
+        data = await analyzeLocalResponseSheet(file);
+        data.metadata.category = $('category-select').value;
+        $('analyzer-form-status').textContent = 'Offline answer breakdown ready. Your file was not uploaded.';
+      } else {
+        const response = await apiRequest('/api/exam-analysis/analyze-auto', {
+          method: 'POST',
+          body: JSON.stringify({ response_sheet_url: responseUrl, category: $('category-select').value, ranking_consent: $('ranking-consent').checked }),
+        });
+        data = response.data;
+        data.metadata = { ...(data.metadata || {}), category: $('category-select').value };
+        $('analyzer-form-status').textContent = 'Response sheet analyzed.';
+      }
+      setCurrentResult(data);
       $('analyzer-result').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
-      showToast(err.message || 'Could not analyze this response sheet.', 'error');
-      $('analyzer-form-status').textContent = err.message || 'Analysis failed. Please check the response URL and try again.';
+      const message = err.message || 'Could not analyze this response sheet.';
+      showToast(message, 'error');
+      $('analyzer-form-status').textContent = file
+        ? message
+        : `${message} If the database is unavailable, choose the downloaded HTML response sheet for private on-device answer counts.`;
     } finally {
       button.disabled = false;
-      button.textContent = 'Calculate Score';
+      button.textContent = 'Analyze response sheet';
     }
   });
-  $('manual-form').addEventListener('submit', (event) => {
-    event.preventDefault();
-    const correct = number($('manual-correct').value);
-    const wrong = number($('manual-wrong').value);
-    const blank = number($('manual-blank').value);
-    const total = number($('manual-total').value);
-    if (![correct,wrong,blank,total].every(Number.isInteger) || [correct,wrong,blank,total].some((n)=>n<0) || correct + wrong + blank > total) { showToast('Enter non-negative whole question counts whose total does not exceed the paper size.', 'error'); return; }
-    const scheme = getCurrentScheme();
-    const general = scheme.default || scheme;
-    const penalty = String(general.negative_marking ?? scheme.negative_marking ?? 0);
-    const decimals = Number(scheme.display_decimals ?? 2);
-    const positive = calculateExactPenalty(correct, String(general.marks_per_correct ?? scheme.marks_per_correct ?? 1), decimals);
-    const negative = calculateExactPenalty(wrong, penalty, Number(scheme.display_decimals ?? 2));
-    setCurrentResult({
-      exam: { exam_name: exams.find((e) => e.exam_id === $('exam-select').value)?.exam_name || 'Manual CBT Estimate', recruitment_year: '' },
-      metadata: { exam_date: $('exam-date').value || '', exam_time: '', shift_name: $('shift-select').selectedOptions[0]?.textContent?.split(' · ')[0] || '', discipline_name: $('discipline-select').selectedOptions[0]?.textContent || '' },
-      score: { total_questions: total, correct_count: correct, incorrect_count: wrong, unattempted_count: blank + Math.max(0,total-correct-wrong-blank), unresolved_count: 0, attempted_count: correct + wrong, positive_marks: positive, negative_marks: negative, bonus_marks: 0, raw_score: Number((positive-negative).toFixed(decimals)), maximum_score: calculateExactPenalty(total,String(general.marks_per_correct ?? scheme.marks_per_correct ?? 1),decimals), accuracy: correct+wrong ? Number((correct/(correct+wrong)*100).toFixed(2)) : 0, attempt_percentage: total ? Number(((correct+wrong)/total*100).toFixed(2)) : 0, verification_status: 'MANUAL_UNVERIFIED', answer_key_status: 'NOT_APPLICABLE', sections: [], scoring_scheme: scheme },
-      answer_key_version: { status: 'NOT_APPLICABLE' }, verification: { status: 'MANUAL_UNVERIFIED', rank_eligible: false }, persisted: false,
-      privacy: { ranking_consent: false, saved_to_account: false },
-    });
-    $('analyzer-result').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
-}
-
-function getCurrentScheme() {
-  const rawPenalty = $('negative-marking').value === 'custom' ? $('custom-negative-marking').value : $('negative-marking').value;
-  const general = { marks_per_correct: $('marks-correct').value || '1', negative_marking: rawPenalty || '0' };
-  const selected = (examDetails?.marking_schemes || []).find((scheme) => scheme.exam_instance_id === $('year-select').value && scheme.discipline_id === ($('discipline-select').value || null))
-    || (examDetails?.marking_schemes || []).find((scheme) => scheme.exam_instance_id === $('year-select').value && !scheme.discipline_id);
-  const official = selected ? parseJson(selected.scheme_json, {}) : null;
-  if (!official) return general;
-  const officialDefault = official.default || official;
-  return String(general.marks_per_correct) === String(officialDefault.marks_per_correct ?? 1)
-    && String(general.negative_marking) === String(officialDefault.negative_marking ?? official.negative_marking ?? 0)
-    ? official : general;
-}
-
-function isCustomScheme() {
-  const official = (examDetails?.marking_schemes || []).find((item) => item.exam_instance_id === $('year-select').value && item.discipline_id === ($('discipline-select').value || null))
-    || (examDetails?.marking_schemes || []).find((item) => item.exam_instance_id === $('year-select').value && !item.discipline_id);
-  if (!official) return false;
-  const configured = parseJson(official.scheme_json, {});
-  const base = configured.default || configured;
-  const penalty = $('negative-marking').value === 'custom' ? $('custom-negative-marking').value : $('negative-marking').value;
-  return String($('marks-correct').value || 1) !== String(base.marks_per_correct ?? 1)
-    || String(penalty || 0) !== String(base.negative_marking ?? configured.negative_marking ?? 0);
-}
-
-function toDecimal(value) {
-  const text = String(value || '0');
-  if (/^-?\d+\/\d+$/.test(text)) { const [a,b] = text.split('/').map(Number); return b ? a/b : 0; }
-  return number(text);
-}
-
-function calculateExactPenalty(count, raw, decimals = 2) {
-  const text = String(raw || '0').trim();
-  const fraction = text.match(/^(\d+)\s*\/\s*(\d+)$/);
-  let numerator; let denominator;
-  if (fraction) { numerator=BigInt(fraction[1]); denominator=BigInt(fraction[2]); }
-  else {
-    const parts=text.match(/^(\d+)(?:\.(\d+))?$/);
-    if (!parts) return 0;
-    denominator=10n**BigInt((parts[2]||'').length); numerator=BigInt(`${parts[1]}${parts[2]||''}`);
-  }
-  if (denominator===0n) return 0;
-  const scale=10n**BigInt(Math.max(0,Math.min(4,decimals)));
-  const scaled=numerator*BigInt(count)*scale;
-  const rounded=scaled/denominator+((scaled%denominator)*2n>=denominator?1n:0n);
-  return Number(rounded)/Number(scale);
 }
 
 function setCurrentResult(result) {
@@ -294,10 +102,11 @@ function setCurrentResult(result) {
   }
   $('analyzer-result').hidden = false;
   $('result-title').textContent = result.exam?.exam_name || 'Score analysis';
-  $('result-meta').textContent = [result.exam?.recruitment_year, result.exam?.stage, result.metadata?.discipline_name, result.metadata?.exam_date, result.metadata?.shift_name, result.metadata?.exam_time, result.answer_key_version?.version_label, result.answer_key_version?.status].filter(Boolean).join(' | ');
+  $('result-meta').textContent = [result.exam?.recruitment_year, result.exam?.stage, result.metadata?.discipline_name, result.metadata?.exam_date, result.metadata?.shift_name, result.metadata?.exam_time, result.metadata?.category ? `Category ${result.metadata.category}` : '', result.answer_key_version?.version_label, result.answer_key_version?.status].filter(Boolean).join(' | ');
   const status = result.verification?.status || result.score?.verification_status || 'NEEDS_VERIFICATION';
   $('result-verification').textContent = status === 'VERIFIED'
     ? `Verified against a ${result.answer_key_version?.status || 'published'} answer key and configured marking scheme.`
+    : status === 'OFFLINE_ANALYSIS' ? 'Correct, incorrect and unanswered counts were read from the response sheet. CBT marks and rank need the exam marking scheme and participant data.'
     : status === 'MANUAL_UNVERIFIED' ? 'Personal estimate only. Manual results are not verified or ranked.'
       : status === 'NEEDS_ANSWER_KEY' ? 'Response data parsed, but an approved answer key is not available. No final score is shown.'
         : 'Some response data needs verification. Unresolved answers are not counted as wrong.';
@@ -326,14 +135,16 @@ function renderCurrentTab() {
   document.querySelectorAll('.analyzer-tab').forEach((button) => button.setAttribute('aria-selected', String(button.dataset.tab === selectedTab)));
   const panel = $('result-tab-panel');
   if (rankTimer) { clearInterval(rankTimer); rankTimer = null; }
-  if (selectedTab === 'overview') panel.innerHTML = renderOverview(currentResult.score);
-  else if (selectedTab === 'sections') panel.innerHTML = renderSections(currentResult.score.sections || []);
+  if (selectedTab === 'overview') panel.innerHTML = currentResult.offline ? renderOfflineOverview(currentResult.score) : renderOverview(currentResult.score);
+  else if (selectedTab === 'sections') panel.innerHTML = currentResult.offline ? renderOfflineSections(currentResult.score.sections || []) : renderSections(currentResult.score.sections || []);
   else if (selectedTab === 'rank') {
     panel.innerHTML = `<div class="analyzer-actions"><button id="refresh-rank-btn" class="btn btn--secondary btn--sm" type="button" ${currentResult.submission_id && currentResult.privacy?.ranking_consent ? '' : 'disabled'}>Refresh Rank</button><span class="analyzer-disclaimer">${currentRank?.last_updated ? `Last updated ${esc(new Date(currentRank.last_updated).toLocaleString())}` : 'Rank is calculated from the latest verified participant pool.'}</span></div><div id="rank-content" style="margin-top:10px;"></div>`;
     $('refresh-rank-btn')?.addEventListener('click', loadRank);
     if (currentResult.submission_id && currentResult.privacy?.ranking_consent) { loadRank(); scheduleRankRefresh(); }
-    else $('rank-content').innerHTML = '<p class="analyzer-disclaimer">Rank requires separate consent, a verified answer key and an approved candidate identifier.</p>';
-  } else panel.innerHTML = renderAnalysis(currentResult.score, currentRank);
+    else $('rank-content').innerHTML = `<p class="analyzer-offline-note">${currentResult.offline ? 'Ranking needs a live connection and verified participant data. Your category is shown with this result but never used to guess a rank.' : 'Rank requires a verified answer key, an approved candidate identifier and separate consent.'}</p>`;
+  } else panel.innerHTML = currentResult.offline
+    ? '<p class="analyzer-offline-note">Offline analysis shows answer counts only. Score comparisons need a published marking scheme and verified participant data.</p>'
+    : renderAnalysis(currentResult.score, currentRank);
 }
 
 function renderScoringScheme(scheme = {}) {
@@ -361,6 +172,23 @@ function renderOverview(score = {}) {
     <div class="analyzer-legend">${[['Correct',counts[0],''],['Incorrect',counts[1],'--wrong'],['Unattempted',counts[2],'--blank'],['Unresolved',counts[3],'--unknown']].map(([label,value,mod])=>`<div class="analyzer-legend__item"><span class="analyzer-legend__name"><i class="analyzer-legend__dot ${mod}"></i>${label}</span><strong>${value}</strong></div>`).join('')}</div></div>
     <div class="analyzer-table-wrap"><table class="analyzer-table"><tbody><tr><th>Attempted</th><td>${esc(score.attempted_count ?? 0)} / ${esc(total)}</td><th>Attempt rate</th><td>${score.attempt_percentage == null ? '—' : `${esc(showNumber(score.attempt_percentage))}%`}</td></tr><tr><th>Positive marks</th><td>${esc(showNumber(score.positive_marks))}</td><th>Negative marks</th><td>${esc(showNumber(score.negative_marks))}</td></tr><tr><th>Bonus marks</th><td>${esc(showNumber(score.bonus_marks))}</td><th>Score</th><td><strong>${esc(showNumber(score.raw_score))} / ${esc(showNumber(score.maximum_score))}</strong></td></tr></tbody></table></div>
     <div class="analyzer-scheme" aria-label="Marking scheme used">${renderScoringScheme(score.scoring_scheme||{})}</div>`;
+}
+
+function renderOfflineOverview(score = {}) {
+  const metrics = [
+    ['Correct answers', score.correct_count],
+    ['Incorrect answers', score.incorrect_count],
+    ['Unanswered', score.unattempted_count],
+    ['Needs checking', score.unresolved_count],
+  ];
+  return `<div class="analyzer-stats">${metrics.map(([label,value])=>`<div class="analyzer-stat"><div class="analyzer-stat__label">${esc(label)}</div><div class="analyzer-stat__value">${esc(value ?? 0)}</div></div>`).join('')}</div>
+    <div class="analyzer-table-wrap" style="margin-top:12px"><table class="analyzer-table"><tbody><tr><th>Attempted</th><td>${esc(score.attempted_count ?? 0)} / ${esc(score.total_questions ?? 0)}</td><th>Accuracy</th><td>${esc(showNumber(score.accuracy))}%</td></tr></tbody></table></div>
+    <p class="analyzer-offline-note"><strong>Offline result:</strong> these are answer counts, not CBT marks. The exam’s marking scheme and live participant data are needed for marks and category rank.</p>`;
+}
+
+function renderOfflineSections(sections = []) {
+  if (!sections.length) return '<p class="analyzer-disclaimer">This response sheet did not provide section labels.</p>';
+  return `<div class="analyzer-section-list">${sections.map((section)=>`<article class="analyzer-section-card"><strong>${esc(section.section_name)}</strong><div class="analyzer-section-card__stats"><span>Total ${esc(section.total_questions)}</span><span>Correct ${esc(section.correct_count)}</span><span>Wrong ${esc(section.incorrect_count)}</span><span>Blank ${esc(section.unattempted_count)}</span><span>Needs checking ${esc(section.unresolved_count)}</span><span>Accuracy ${esc(showNumber(section.accuracy))}%</span></div></article>`).join('')}</div>`;
 }
 
 function renderSections(sections) {
@@ -428,7 +256,9 @@ function bindScorecardActions() {
   $('download-scorecard').addEventListener('click', downloadPdfScorecard);
   $('share-scorecard')?.addEventListener('click', async () => {
     if (!currentResult) return;
-    const summary = `${currentResult.exam?.exam_name || 'CBT Score'}: ${showNumber(currentResult.score?.raw_score)} / ${showNumber(currentResult.score?.maximum_score)} marks. ${currentResult.score?.correct_count || 0} correct, ${currentResult.score?.incorrect_count || 0} incorrect. ${currentRank?.available ? `GovtMatch participant rank ${currentRank.overall_rank} / ${currentRank.participant_count}.` : ''} Unofficial analysis by GovtMatch.`;
+    const summary = currentResult.offline
+      ? `${currentResult.exam?.exam_name || 'CBT response sheet'}: ${currentResult.score?.correct_count || 0} correct, ${currentResult.score?.incorrect_count || 0} incorrect, ${currentResult.score?.unattempted_count || 0} unanswered. Marks and rank were not estimated offline. Unofficial analysis by GovtMatch.`
+      : `${currentResult.exam?.exam_name || 'CBT Score'}: ${showNumber(currentResult.score?.raw_score)} / ${showNumber(currentResult.score?.maximum_score)} marks. ${currentResult.score?.correct_count || 0} correct, ${currentResult.score?.incorrect_count || 0} incorrect. ${currentRank?.available ? `GovtMatch participant rank ${currentRank.overall_rank} / ${currentRank.participant_count}.` : ''} Unofficial analysis by GovtMatch.`;
     try {
       if (navigator.share) await navigator.share({ title: 'My GovtMatch score summary', text: summary });
       else if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(summary); showToast('Private details were excluded. Summary copied.', 'success'); }
@@ -493,7 +323,7 @@ function downloadPdfScorecard() {
     `Post / discipline: ${currentResult.metadata?.discipline_name || 'Not specified'}`,
     `Exam date: ${currentResult.metadata?.exam_date || 'Not specified'}`,
     `Exam shift: ${currentResult.metadata?.shift_name || currentResult.metadata?.exam_time || 'Not specified'}`,
-    `Raw marks: ${showNumber(score.raw_score)} / ${showNumber(score.maximum_score)}`,
+    currentResult.offline ? 'Raw marks: Not calculated offline; no marking scheme was available.' : `Raw marks: ${showNumber(score.raw_score)} / ${showNumber(score.maximum_score)}`,
     `Correct: ${score.correct_count ?? 0}  Incorrect: ${score.incorrect_count ?? 0}  Unattempted: ${score.unattempted_count ?? 0}`,
     `Positive: ${showNumber(score.positive_marks)}  Negative: ${showNumber(score.negative_marks)}  Bonus: ${showNumber(score.bonus_marks)}`,
     `Accuracy: ${score.accuracy == null ? 'Not available' : `${showNumber(score.accuracy)}%`}`,
