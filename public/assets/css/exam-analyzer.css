@@ -108,3 +108,24 @@
 .analyzer-offline-note strong{color:var(--navy)}
 @media(max-width:820px){.analyzer-page{padding-top:30px}.analyzer-layout{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){.analyzer-page{padding:24px 14px 42px}.analyzer-hero{margin-bottom:17px}.analyzer-heading{font-size:1.8rem}.analyzer-lead{font-size:.85rem}.analyzer-input-panel{padding:16px;border-radius:16px}.analyzer-response-entry{padding:13px}.analyzer-url-row{align-items:stretch}.analyzer-url-row .btn{min-width:72px}}
+
+.cbt-calculator{max-width:760px;margin:0 auto;padding:40px 20px 60px}
+.cbt-calculator h1{margin:0 0 20px;color:var(--navy);font-size:clamp(1.6rem,4vw,2.15rem);line-height:1.25}
+.cbt-calculator__card{padding:clamp(18px,4vw,30px);border:1px solid var(--border);border-radius:18px;background:var(--bg-card)}
+.cbt-calculator__card[hidden]{display:none}
+.cbt-calculator__card h2{margin:0 0 16px;color:var(--navy);font-size:1.15rem}
+.cbt-calculator__form{display:grid;gap:18px}
+.cbt-calculator__form .form-group{margin:0}
+.cbt-calculator__form .form-label{display:block;margin-bottom:7px}
+.cbt-calculator__form .form-control{min-height:46px}
+.cbt-calculator__form .btn{min-height:46px}
+.cbt-calculator__status{margin:0;color:var(--text-secondary);font-size:.8rem}
+.cbt-calculator__status:empty{display:none}
+#cbt-result{margin-top:18px}
+.cbt-calculator__metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.cbt-calculator__metric{padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--bg-subtle)}
+.cbt-calculator__metric span,.cbt-calculator__metric strong{display:block}
+.cbt-calculator__metric span{font-size:.75rem;color:var(--text-secondary)}
+.cbt-calculator__metric strong{margin-top:4px;font-size:1.25rem;color:var(--navy)}
+.cbt-calculator__metric:last-child{border-color:var(--primary);background:var(--primary-light)}
+@media(max-width:520px){.cbt-calculator{padding:24px 14px 42px}.cbt-calculator__card{border-radius:14px}.cbt-calculator__metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
