@@ -54,11 +54,15 @@ function parseQuestion(table, index) {
   const cells = Array.from(table.querySelectorAll('td'));
   const numberCell = cells.findIndex((cell) => /^Q\.\d+$/i.test(textOf(cell)));
   const questionText = numberCell >= 0 ? displayText(cells[numberCell + 1]) : '';
-  const options = Array.from(table.querySelectorAll('.rightAns, .wrngAns')).map((cell) => {
+  const labeledCells = cells.slice(numberCell >= 0 ? numberCell + 2 : 0).filter((cell) => /^[A-J][.)]/i.test(textOf(cell)) &&
+    !Array.from(cell.querySelectorAll('td')).some((nested) => /^[A-J][.)]/i.test(textOf(nested))));
+  const optionCells = labeledCells.length ? labeledCells : Array.from(table.querySelectorAll('.rightAns, .wrngAns'));
+  const options = optionCells.map((cell) => {
     const label = textOf(cell);
     const optionLetter = label.match(/^([A-J])[.)]/i)?.[1]?.toUpperCase() || '';
     const id = optionLetter ? optionIds[String(optionLetter.charCodeAt(0) - 64)] : '';
-    return { text: displayText(cell), correct: cell.classList.contains('rightAns'), selected: Boolean(!unanswered && id && id === chosenOptionId) };
+    const correct = cell.matches('.rightAns') || Boolean(cell.querySelector('.rightAns')) || Boolean(cell.closest('.rightAns'));
+    return { text: displayText(cell), correct, selected: Boolean(!unanswered && id && id === chosenOptionId) };
   });
   return {
     question_number: questionNumber,
