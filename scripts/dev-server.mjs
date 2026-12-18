@@ -67,7 +67,7 @@ function resolveFunctionRoute(pathname) {
     if (fs.existsSync(inow)) return { file: inow, params: {} };
   }
 
-  const ssrPrefixes = ['/api', '/job', '/jobs', '/organisations', '/tools', '/updates', '/guides'];
+  const ssrPrefixes = ['/api', '/job', '/jobs', '/organisations', '/tools', '/updates', '/guides', '/marks-calculator'];
   const matchesPrefix = ssrPrefixes.some((p) => lowerPath === p || lowerPath.startsWith(`${p}/`));
   if (!matchesPrefix) return null;
 

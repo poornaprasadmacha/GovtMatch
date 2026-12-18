@@ -268,6 +268,7 @@ export function renderHomeSsrPage({ jobs = [], stats = null, env = {} }) {
             <div class="hero__cta" style="margin-bottom:12px;">
               <a href="/login?intent=start" class="btn btn--primary">Find Eligible Jobs</a>
               <a href="/jobs" class="btn btn--secondary">Browse Jobs</a>
+              <a href="/marks-calculator/" class="btn btn--secondary">Check CBT Score</a>
             </div>
             <form id="hero-search-form" class="hero__search-bar" action="/jobs" method="get" role="search">
               <label for="hero-search-input" class="sr-only">Search jobs</label>
@@ -403,6 +404,7 @@ export function renderHomeSsrPage({ jobs = [], stats = null, env = {} }) {
           <a href="/tools/cutoff-age-calculator" class="filter-chip">Cut-off Age</a>
           <a href="/tools/salary-calculator" class="filter-chip">Salary Calculator</a>
           <a href="/tools/negative-marking-calculator" class="filter-chip">Negative Marking</a>
+          <a href="/marks-calculator/" class="filter-chip">Score &amp; Rank Analyzer</a>
           <a href="/guides" class="filter-chip">Guides</a>
         </div>
       </div>
@@ -853,6 +855,7 @@ export function renderJobDetailSsrPage({ job, relatedJobs = [], relatedUpdates =
         ${internalBranchLinks.map((b) => `<a href="/jobs/branch/${escapeHtml(b.slug)}" class="filter-chip">${escapeHtml(b.label)}</a>`).join('')}
         ${internalStateLinks.map((s) => `<a href="/jobs/state/${escapeHtml(s.slug)}" class="filter-chip">${escapeHtml(s.name)} Jobs</a>`).join('')}
         <a href="/tools/eligibility-checker" class="filter-chip">Eligibility Checker</a>
+        ${/CBT|computer-based|written examination/i.test(String(job.selection_process_json || '') + ' ' + String(job.recruitment_category || '')) ? '<a href="/marks-calculator/" class="filter-chip">CBT Score &amp; Rank Analyzer</a>' : ''}
       </div>
     </section>
 
@@ -1222,6 +1225,11 @@ export function renderToolsDirectorySsrPage({ env = {} }) {
     ${renderBreadcrumbs(breadcrumbs)}
     <h1 style="font-size:1.25rem;font-weight:700;color:var(--navy);margin-bottom:14px;">Tools</h1>
     <div class="tools-grid">
+      <a href="/marks-calculator/" class="tool-card">
+        <span class="sector-row__icon"><svg class="icon icon--sm" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-file"></use></svg></span>
+        <div class="tool-card__body"><div class="tool-card__title">Score &amp; Rank Analyzer</div><div class="tool-card__desc">Calculate CBT marks and compare scores with anonymous participants.</div></div>
+        <svg class="icon icon--sm" style="color:var(--text-secondary);flex-shrink:0;" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-chevron-right"></use></svg>
+      </a>
       ${Object.values(TOOLS_CATALOG)
         .map(
           (t) => `<a href="/tools/${escapeHtml(t.slug)}" class="tool-card">
@@ -1370,6 +1378,7 @@ export function renderUpdateDetailSsrPage({ update, relatedJob = null, env = {} 
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;">
       ${update.official_url ? `<a href="${escapeHtml(update.official_url)}" target="_blank" rel="noopener noreferrer" class="btn btn--primary btn--sm">Official Notice Link</a>` : ''}
       ${relatedJob ? `<a href="/jobs/${escapeHtml(relatedJob.slug)}" class="btn btn--secondary btn--sm">View Linked Job: ${escapeHtml(relatedJob.job_title)}</a>` : ''}
+      ${/answer\s*key|response\s*sheet/i.test(`${update.update_type||''} ${update.update_title||''}`) ? '<a href="/marks-calculator/" class="btn btn--secondary btn--sm">Calculate CBT Score</a>' : ''}
     </div>
   </main>`;
 

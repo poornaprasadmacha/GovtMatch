@@ -7,7 +7,7 @@ All responses use a consistent JSON envelope:
 
 ## Public & Auth Endpoints
 - `GET /api/config` — Public config, masters, and real database stats.
-- `GET /api/health` — Cloudflare & Apps Script health check.
+- `GET /api/health` — Cloudflare Pages Functions and configured Neon backend health check.
 - `POST /api/auth/google` — Verifies Google ID token cryptographically, creates session cookies.
 - `GET /api/auth/session` — Returns current session status & CSRF token.
 - `POST /api/auth/logout` — Revokes backend session & clears cookies.
@@ -33,4 +33,16 @@ All responses use a consistent JSON envelope:
 - `POST /api/webhooks/razorpay` — Raw-body HMAC-SHA256 verified Razorpay webhook.
 - `GET /api/admin/dashboard`, `/users`, `/payments`, `/subscriptions`, `/email-queue`, `/reports`, `/audit-logs`, `/administrators`, `/settings`
 - `GET/POST/PUT /api/admin/organisations`, `/notifications`, `/jobs`, `/updates`, `/upload-pdf`, `/eligibility/preview`
+
+## Score & Rank Analyzer
+- `GET /api/exams` and `GET /api/exams/:slug` — Published exam configurations and supported options. Answer-key contents are not returned publicly.
+- `GET /api/exams/:id/shifts` and `GET /api/exams/:id/disciplines` — Public options for an exam cycle.
+- `POST /api/exam-analysis/analyze` — Retrieves an administrator-approved response-sheet URL from the POST body and returns a private, no-store analysis.
+- `POST /api/exam-analysis/save`, `GET /api/exam-analysis/:id`, `DELETE /api/exam-analysis/:id` — Save, retrieve, and delete a result after owner authorization.
+- `GET /api/exam-analysis/:id/rank`, `/sections`, and `/statistics` — Private ranking and score details. Ranking requires separate candidate consent.
+- `POST /api/exam-analysis/:id/withdraw` — Removes ranking consent.
+- `GET/POST /api/exam-analysis/subscriptions` — View and change answer-key email subscriptions.
+- `GET/POST /api/admin/exams`, `PUT /api/admin/exams/:id`, `POST /api/admin/exams/:id/publish`, and `GET /api/admin/exams/analytics` — Admin-only exam setup and monitoring.
+
+See [Score & Rank Analyzer setup](EXAM-ANALYZER-SETUP.md) for provider allowlists, rate limits, and database setup.
 - `POST /api/admin/notifications/:id/publish`, `/archive`

@@ -47,6 +47,12 @@ async function boot() {
   } else if (page === 'dashboard') {
     const { initDashboard } = await import('./dashboard.js?v=20261217h');
     await initDashboard();
+  } else if (page === 'score-analyzer') {
+    const { initScoreAnalyzer } = await import('./score-analyzer.js?v=20261217h');
+    await initScoreAnalyzer();
+  } else if (page === 'my-exam-scores') {
+    const { initMyExamScores } = await import('./score-analyzer.js?v=20261217h');
+    await initMyExamScores();
   } else if (page === 'eligible-jobs') {
     const { initEligibleJobsPage } = await import('./dashboard.js?v=20261217h');
     await initEligibleJobsPage();

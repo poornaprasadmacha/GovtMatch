@@ -1,10 +1,12 @@
 # Security Architecture
 
-1. **Zero Direct Browser-to-Apps-Script Access**: The browser talks strictly to same-origin Cloudflare Pages Functions (`/api/*`). `APPS_SCRIPT_URL` and `APPS_SCRIPT_SHARED_SECRET` stay exclusively in server environment secrets.
-2. **Signed Server-to-Server Envelope**: Cloudflare signs `timestamp.nonce.action.payloadJson` with HMAC-SHA256. Apps Script validates the signature in constant time, enforces a +/- 300s timestamp window, and checks `RequestNonces` under `LockService` to block replay attacks.
-3. **Cryptographic Google ID Token Verification**: `verifyGoogleIdToken()` fetches Google's JWKS and verifies RS256 signatures, `iss`, `aud`, `exp`, `sub`, and `email_verified`.
-4. **HttpOnly Sessions & CSRF Protection**: Sessions use HMAC-signed `HttpOnly`, `SameSite=Lax` cookies backed by `Sessions` sheet revocation checks. State-changing requests require matching `Origin` and `X-CSRF-Token` double-submit validation.
-5. **Spreadsheet Formula Injection Protection**: Both Cloudflare and Apps Script sanitize strings starting with `=`, `+`, `-`, `@`, or `\t` by prefixing `'`.
-6. **Payment Integrity**: Order amounts are loaded exclusively from `Plans` (`4900` paise). Membership activates only after signature verification + direct Razorpay payment capture check (`status === 'captured'`) or raw-body signed webhook.
-7. **Server-Side RBAC**: Admin routes require `admin_role` verified against `Admins` + `SUPER_ADMIN_EMAIL` Script Property on both Cloudflare and Apps Script.
-8. **Strict CSP & Security Headers**: Configured in `public/_headers` with `noindex` on private/admin pages.
+- Browser requests use same-origin Cloudflare Pages Functions. The database is Neon PostgreSQL; credentials stay in server environment secrets.
+- Authentication and session checks run on the server. State-changing requests use the application's origin and CSRF checks, and admin APIs require server-side administrator authorization.
+- SQL queries use parameters. User-owned exam results require the account owner or a secret guest access token; private responses use `private, no-store` and `noindex` headers.
+- Response-sheet retrieval requires HTTPS, an exact administrator-approved hostname and path, approved redirects, HTML content, a size cap, timeout, and rate limit. External HTML is converted to text and is never rendered in the application. The app does not request passwords, OTPs, CAPTCHA solutions, or session cookies.
+- Candidate IDs are used only to produce a keyed HMAC fingerprint for opted-in duplicate prevention. Raw IDs, response URLs, and fetched HTML are not stored in result records or analytics.
+- Ranking participation is opt-in and can be withdrawn. Answer-key email updates use a separate subscription and the account's email preference.
+- Payment orders and webhooks retain their Razorpay signature verification. Email delivery uses the existing queued Resend integration.
+- Content Security Policy and other response headers are configured in `public/_headers`.
+
+Review provider terms and the approved hostname/path before enabling automated access to a real response-sheet service. Do not enable an unreviewed provider.

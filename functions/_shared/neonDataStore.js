@@ -381,7 +381,17 @@ export async function processEmailQueueNeon(env, limit = 25) {
     let jobIds = [];
     try { jobIds = JSON.parse(item.job_ids_json || '[]'); } catch {}
     let jobs = [];
-    if (Array.isArray(jobIds) && jobIds.length > 0) {
+    if (item.email_type === 'EXAM_ANSWER_KEY_UPDATE') {
+      const exam = Array.isArray(jobIds) ? jobIds[0] : null;
+      const subscription = exam?.exam_instance_id ? await neonOne(env,
+        'SELECT subscription_id FROM exam_update_subscriptions WHERE user_id=$1 AND exam_instance_id=$2 AND active=TRUE LIMIT 1',
+        [user.user_id,exam.exam_instance_id]) : null;
+      if (!subscription) {
+        await neonQuery(env, `UPDATE email_queue SET processing_status = 'SKIPPED', processed_at = $1 WHERE queue_id = $2`, [nowIso(), item.queue_id]);
+        continue;
+      }
+      jobs = exam ? [exam] : [];
+    } else if (Array.isArray(jobIds) && jobIds.length > 0) {
       const jr = await neonQuery(
         env,
         `SELECT j.*, COALESCE(o.organisation_name, '') AS organisation_name
@@ -851,6 +861,12 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
          ),
          deleted_email_logs AS (
            DELETE FROM email_logs USING target_user WHERE email_logs.user_id = target_user.user_id RETURNING email_logs.user_id
+         ),
+         deleted_exam_subscriptions AS (
+           DELETE FROM exam_update_subscriptions USING target_user WHERE exam_update_subscriptions.user_id = target_user.user_id RETURNING exam_update_subscriptions.user_id
+         ),
+         deleted_exam_submissions AS (
+           DELETE FROM exam_submissions USING target_user WHERE exam_submissions.user_id = target_user.user_id RETURNING exam_submissions.submission_id
          ),
          revoked_sessions AS (
            UPDATE sessions SET revoked_at = $2

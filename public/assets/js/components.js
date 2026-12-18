@@ -43,17 +43,18 @@ export function mountBottomNav(activePage, { authenticated = true } = {}) {
     ? [
         { key: 'dashboard', href: '/dashboard', label: 'Home', icon: 'icon-home' },
         { key: 'jobs', href: '/jobs', label: 'Jobs', icon: 'icon-briefcase' },
-        { key: 'saved', href: '/saved-jobs', label: 'Saved', icon: 'icon-bookmark' },
+        { key: 'score', href: '/marks-calculator/', label: 'Score', icon: 'icon-file' },
         { key: 'updates', href: '/updates', label: 'Updates', icon: 'icon-bell' },
         { key: 'profile', href: '/profile', label: 'Profile', icon: 'icon-user' },
       ]
     : [
         { key: 'home', href: '/', label: 'Home', icon: 'icon-home' },
         { key: 'jobs', href: '/jobs', label: 'Jobs', icon: 'icon-briefcase' },
+        { key: 'score', href: '/marks-calculator/', label: 'Score', icon: 'icon-file' },
         { key: 'updates', href: '/updates', label: 'Updates', icon: 'icon-bell' },
-        { key: 'pricing', href: '/pricing', label: 'Premium', icon: 'icon-shield' },
         { key: 'login', href: '/login', label: 'Sign In', icon: 'icon-user' },
       ];
+  bNav.classList.toggle('mobile-bottom-nav--six', bottomItems.length === 6);
   bNav.innerHTML = `
     <div class="mobile-bottom-nav__list">
       ${bottomItems.map((it) => `
@@ -82,6 +83,7 @@ export function mountPublicShell({ activePath = window.location.pathname, user =
     const navLinks = [
       { href: '/', label: 'Home' },
       { href: '/jobs', label: 'Jobs' },
+      { href: '/marks-calculator/', label: 'Score & Rank' },
       { href: '/updates', label: 'Updates' },
       { href: '/pricing', label: 'Premium' },
     ];
@@ -90,10 +92,11 @@ export function mountPublicShell({ activePath = window.location.pathname, user =
       <div class="container site-header__inner">
         ${renderLogo({ href: user ? '/dashboard' : '/' })}
         <nav class="site-nav" aria-label="Primary Navigation">
-          ${navLinks.map((l) => `<a class="site-nav__link" href="${l.href}" ${activePath === l.href ? 'aria-current="page"' : ''}>${esc(l.label)}</a>`).join('')}
+          ${navLinks.map((l) => `<a class="site-nav__link" href="${l.href}" ${activePath.replace(/\/$/, '') === l.href.replace(/\/$/, '') ? 'aria-current="page"' : ''}>${esc(l.label)}</a>`).join('')}
         </nav>
         <div class="site-header__actions">
           <a href="/jobs" class="icon-btn" aria-label="Search jobs">${iconSvg('icon-search')}</a>
+          <a href="/marks-calculator/" class="icon-btn" aria-label="Score and rank calculator">${iconSvg('icon-file')}</a>
           <a href="/updates" class="icon-btn" aria-label="Recruitment updates">${iconSvg('icon-bell')}</a>
           ${user
             ? `<a href="/profile" class="avatar-pill" aria-label="Profile">${esc(getUserInitials(user))}</a>`
@@ -105,11 +108,11 @@ export function mountPublicShell({ activePath = window.location.pathname, user =
   }
 
   if (user) {
-    const pathMap = { '/jobs': 'jobs', '/updates': 'updates', '/saved-jobs': 'saved', '/profile': 'profile', '/dashboard': 'dashboard' };
-    mountBottomNav(pathMap[activePath] || (activePath.startsWith('/jobs') ? 'jobs' : 'dashboard'), { authenticated: true });
+    const pathMap = { '/jobs': 'jobs', '/updates': 'updates', '/saved-jobs': 'saved', '/profile': 'profile', '/dashboard': 'dashboard', '/marks-calculator': 'score', '/marks-calculator/': 'score' };
+    mountBottomNav(pathMap[activePath] || (activePath.startsWith('/marks-calculator/') ? 'score' : activePath.startsWith('/jobs') ? 'jobs' : 'dashboard'), { authenticated: true });
   } else {
-    const guestMap = { '/': 'home', '/jobs': 'jobs', '/job': 'jobs', '/updates': 'updates', '/pricing': 'pricing', '/login': 'login' };
-    mountBottomNav(guestMap[activePath] || (activePath.startsWith('/jobs') ? 'jobs' : ''), { authenticated: false });
+    const guestMap = { '/': 'home', '/jobs': 'jobs', '/job': 'jobs', '/updates': 'updates', '/pricing': 'pricing', '/login': 'login', '/marks-calculator': 'score', '/marks-calculator/': 'score' };
+    mountBottomNav(guestMap[activePath] || (activePath.startsWith('/marks-calculator/') ? 'score' : activePath.startsWith('/jobs') ? 'jobs' : ''), { authenticated: false });
   }
 
   const footerEl = document.getElementById('site-footer');
@@ -179,6 +182,7 @@ export function mountUserShell({ activePage = 'dashboard', user = null, onLogout
   showDemoBannerIfNeeded(demoMode);
   const sidebarItems = [
     { key: 'dashboard', href: '/dashboard', label: 'Home', icon: 'icon-home' },
+    { key: 'exam-scores', href: '/my-exam-scores', label: 'My Exam Scores', icon: 'icon-file' },
     { key: 'eligible', href: '/eligible-jobs', label: 'Eligible Jobs', icon: 'icon-check-circle' },
     { key: 'jobs', href: '/jobs', label: 'All Jobs', icon: 'icon-briefcase' },
     { key: 'saved', href: '/saved-jobs', label: 'Saved', icon: 'icon-bookmark' },
@@ -233,13 +237,14 @@ export function mountUserShell({ activePage = 'dashboard', user = null, onLogout
   }
 
   // Exact 5 primary mobile bottom navigation destinations: Home, Jobs, Saved, Updates, Profile
-  mountBottomNav(['dashboard', 'eligible'].includes(activePage) ? 'dashboard' : activePage);
+  mountBottomNav(['dashboard', 'eligible'].includes(activePage) ? 'dashboard' : activePage === 'exam-scores' ? 'score' : activePage);
 }
 
 export function mountAdminShell({ activePage = 'overview', user = null, pageTitle = 'Admin', onLogout = null, demoMode = false } = {}) {
   showDemoBannerIfNeeded(demoMode);
   const adminNav = [
     { key: 'overview', href: '/admin', label: 'Overview', icon: 'icon-home' },
+    { key: 'exam-analytics', href: '/admin/exam-analytics', label: 'Exam Analytics', icon: 'icon-file' },
     { key: 'notifications', href: '/admin/notifications', label: 'Notifications', icon: 'icon-file' },
     { key: 'add-notification', href: '/admin/add-notification', label: 'Publish Job', icon: 'icon-briefcase' },
     { key: 'job-posts', href: '/admin/job-posts', label: 'Posts', icon: 'icon-check-circle' },

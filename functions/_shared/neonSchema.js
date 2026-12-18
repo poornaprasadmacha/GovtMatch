@@ -4,6 +4,8 @@
  * never get stuck running manual migrations.
  */
 
+import { EXAM_ANALYZER_DDL_STATEMENTS } from './examAnalyzer/schema.js';
+
 export const NEON_DDL_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS users (
     user_id TEXT PRIMARY KEY,
@@ -510,4 +512,5 @@ export const NEON_DDL_STATEMENTS = [
   )`,
   `CREATE INDEX IF NOT EXISTS idx_jobs_fts ON job_posts USING GIN (to_tsvector('english', COALESCE(job_title,'') || ' ' || COALESCE(department,'') || ' ' || COALESCE(qualification_summary,'') || ' ' || COALESCE(recruitment_category,'') || ' ' || COALESCE(experience_summary,'') || ' ' || COALESCE(locations_json,'')))`,
   `CREATE INDEX IF NOT EXISTS idx_orgs_abbr ON organisations (LOWER(abbreviation))`,
+  ...EXAM_ANALYZER_DDL_STATEMENTS,
 ];

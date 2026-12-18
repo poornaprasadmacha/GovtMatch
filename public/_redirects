@@ -1,1 +1,4 @@
 # Permanent redirects managed dynamically by Cloudflare Pages Functions for SEO slugs & canonicalization
+/rank-predictor /marks-calculator/?tab=rank 301
+/answer-key-analyzer /marks-calculator/?tab=analysis 301
+/exam-analysis /marks-calculator/ 301

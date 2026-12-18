@@ -58,7 +58,7 @@ test('signed Apps Script canonical payload produces deterministic HMAC', async (
   assert.equal(sig.length, 64);
 });
 
-test('strict design, branding & CSP compliance: zero shadows, zero emojis, zero inline scripts', () => {
+test('strict design, branding & CSP compliance: zero shadows, zero emojis, zero inline executable scripts', () => {
   const root = path.resolve('.');
   const scanDirs = ['public', 'templates'];
   const emojiRegex = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
@@ -77,10 +77,11 @@ test('strict design, branding & CSP compliance: zero shadows, zero emojis, zero 
           assert.equal(/CEERAS/i.test(content), false, `Found CEERAS branding in email template ${full}`);
         }
         if (dir.startsWith(path.join(root, 'public')) && /\.html$/i.test(ent.name)) {
-          // Every <script> tag in public HTML must load an external src that exists on disk (required by strict CSP)
+          // Executable scripts must load from disk; inert JSON-LD data blocks are allowed for structured metadata.
           const scriptTags = content.match(/<script\b[^>]*>/gi) || [];
           for (const tag of scriptTags) {
-            assert.equal(/\bsrc\s*=/i.test(tag), true, `Found inline <script> in ${full}: ${tag}`);
+            const isJsonLd = /\btype\s*=\s*(["'])application\/ld\+json\1/i.test(tag);
+            assert.equal(/\bsrc\s*=/i.test(tag) || isJsonLd, true, `Found inline executable <script> in ${full}: ${tag}`);
             const srcMatch = /\bsrc\s*=\s*"([^"]+)"/i.exec(tag);
             if (srcMatch && srcMatch[1].startsWith('/')) {
               const cleanSrc = srcMatch[1].split('?')[0].split('#')[0];

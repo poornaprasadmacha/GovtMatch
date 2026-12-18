@@ -15,6 +15,7 @@ GovtMatch is a government recruitment discovery and eligibility matching applica
 - Deterministic eligibility checks for age, category rules, education, experience, domicile, and certifications.
 - Public job search, candidate profiles, saved jobs, and application tracking.
 - Admin tools for recruitment notices, multiple posts, vacancy category breakdowns, eligibility rules, and alert matching.
+- Score & Rank Analyzer with response-sheet parsing, exact marking, opted-in participant ranking, and answer-key update subscriptions.
 - Membership checkout and email notifications.
 
 ## Local Development
@@ -36,6 +37,7 @@ Open `http://localhost:8788`. Database-backed routes require a valid `DATABASE_U
 - [Admin guide](docs/ADMIN-GUIDE.md)
 - [API documentation](docs/API-DOCUMENTATION.md)
 - [Database schema](docs/DATABASE-SCHEMA.md)
+- [Score & Rank Analyzer setup](docs/EXAM-ANALYZER-SETUP.md)
 
 ## Useful Commands
 

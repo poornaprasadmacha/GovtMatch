@@ -24,6 +24,10 @@ export async function initAdminPage(pageKey, pageTitle) {
 
   try {
     if (pageKey === 'overview') await renderOverview(root);
+    else if (pageKey === 'exam-analytics') {
+      const { renderExamAnalytics } = await import('./exam-admin.js?v=20261217h');
+      await renderExamAnalytics(root);
+    }
     else if (pageKey === 'notifications') await renderNotifications(root);
     else if (pageKey === 'add-notification' || pageKey === 'edit-notification') await renderNotificationWizard(root, config);
     else if (pageKey === 'job-posts') await renderJobPosts(root);

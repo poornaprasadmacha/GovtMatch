@@ -15,4 +15,4 @@
 4. Copy the generated **Client ID** (`...apps.googleusercontent.com`) and configure it as `GOOGLE_CLIENT_ID` in `.dev.vars` (local) and Cloudflare Pages environment variables (production).
 
 ## Verification Flow
-The browser sends the Google ID token credential to `POST /api/auth/google`. Cloudflare verifies the RS256 signature against Google's public JWKS (`https://www.googleapis.com/oauth2/v3/certs`), checks `iss`, `aud`, `exp`, `sub`, and `email_verified`, creates/updates the user via Apps Script, and issues an `HttpOnly`, `SameSite=Lax` signed session cookie (`gm_session`) plus CSRF cookie (`gm_csrf`).
+The browser sends the Google ID token credential to `POST /api/auth/google`. Cloudflare verifies the RS256 signature against Google's public JWKS (`https://www.googleapis.com/oauth2/v3/certs`), checks `iss`, `aud`, `exp`, `sub`, and `email_verified`, creates or updates the user in Neon PostgreSQL, and issues an `HttpOnly`, `SameSite=Lax` signed session cookie (`gm_session`) plus CSRF cookie (`gm_csrf`).

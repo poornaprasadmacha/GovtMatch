@@ -8,6 +8,7 @@ const order = [
   'components.css',
   'layout.css',
   'dashboard.css',
+  'exam-analyzer.css',
   'admin.css',
   'responsive.css',
 ];

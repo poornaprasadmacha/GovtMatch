@@ -77,6 +77,22 @@ export function buildBrandedEmailHtml({ preheader = '', heading, bodyHtml, ctaTe
 
 export function renderEmailTemplate({ emailType, user, jobs = [], appUrl = 'https://govtmatch.ceeras.in' }) {
   const name = escHtml(user?.full_name || 'Candidate');
+  if (emailType === 'EXAM_ANSWER_KEY_UPDATE') {
+    const exam = jobs[0] || {};
+    const examPath = typeof exam.exam_url === 'string' && exam.exam_url.startsWith('/') ? exam.exam_url : '/marks-calculator/';
+    return {
+      subject: `Answer key update: ${exam.exam_name || 'Your exam'}`,
+      html: buildBrandedEmailHtml({
+        appUrl,
+        preheader: `A ${String(exam.key_status || 'provisional').toLowerCase()} answer key was published for ${exam.exam_name || 'your exam'}.`,
+        heading: 'Answer key updated',
+        bodyHtml: `<p style="margin:0 0 8px;">Hello ${name},</p><p style="margin:0;">A ${escHtml(String(exam.key_status || 'provisional').toLowerCase())} answer key (${escHtml(exam.version_label || 'new version')}) is available for <strong>${escHtml(exam.exam_name || 'your exam')}</strong>${exam.recruitment_year ? `, ${escHtml(exam.recruitment_year)}` : ''}${exam.stage ? `, ${escHtml(exam.stage)}` : ''}. Scores from different answer-key versions are compared separately.</p>`,
+        ctaText: 'Open Score & Rank Analyzer',
+        ctaUrl: `${appUrl}${examPath}`,
+        unsubscribeUrl: `${appUrl}/my-exam-scores`,
+      }),
+    };
+  }
   if (emailType === 'WELCOME') {
     return {
       subject: 'Welcome to GovtMatch',

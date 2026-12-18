@@ -104,6 +104,8 @@ export async function initDashboard() {
       ` : ''}
 
       <div class="chip-bar" style="margin-bottom:14px;">
+        <a href="/my-exam-scores" class="filter-chip">My Exam Scores</a>
+        <a href="/marks-calculator/" class="filter-chip">Score &amp; Rank Analyzer</a>
         <a href="/applications" class="filter-chip">Applications (${esc(s.applied_jobs)})</a>
         <a href="/calendar" class="filter-chip">Calendar</a>
         <a href="/membership" class="filter-chip">${d.is_premium ? 'Premium Active' : 'Membership'}</a>

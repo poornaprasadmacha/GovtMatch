@@ -75,4 +75,11 @@ test('Neon configuration validation and Resend branded email template formatting
   assert.match(tpl.html, /#027F81/);
   assert.ok(!/box-shadow/i.test(tpl.html));
   assert.ok(!/by CEERAS/i.test(tpl.html));
+
+  const keyUpdate = renderEmailTemplate({
+    emailType: 'EXAM_ANSWER_KEY_UPDATE', user: { full_name: 'Candidate' }, appUrl: 'https://govtmatch.ceeras.in',
+    jobs: [{ exam_name: 'CIL MT', key_status: 'FINAL', version_label: 'v2' }],
+  });
+  assert.match(keyUpdate.html, /href="https:\/\/govtmatch\.ceeras\.in\/marks-calculator\/"/);
+  assert.doesNotMatch(keyUpdate.html, /undefined/);
 });
