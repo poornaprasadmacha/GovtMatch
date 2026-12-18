@@ -3,7 +3,7 @@ import { getCachedUserHint } from './auth.js?v=20261217h';
 import { mountPublicShell, mountUserShell } from './components.js?v=20261217h';
 import { logoutUser, requireUserSession } from './auth.js?v=20261217h';
 import { esc, showToast } from './utils.js?v=20261217h';
-import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261218a';
+import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261219a';
 
 const ACCESS_KEY = 'gm_exam_access_v1';
 let session = { authenticated: false, user: null };
@@ -28,7 +28,17 @@ export async function initScoreAnalyzer() {
     if (file) { $('ranking-consent').checked = false; $('response-url').value = ''; $('analyzer-form-status').textContent = 'Ready to analyze privately in this browser. Offline results do not include rank.'; }
   });
   $('response-url').addEventListener('input', () => {
-    if ($('response-url').value.trim()) { $('response-file').value = ''; $('response-file-name').textContent = 'Private, on-device analysis'; $('ranking-consent').disabled = false; }
+    if ($('response-url').value.trim()) {
+      $('response-file').value = '';
+      $('response-file-name').textContent = 'Private, on-device analysis';
+      let publicDigiAlm = false;
+      try { publicDigiAlm = new URL($('response-url').value).hostname === 'cdn.digialm.com'; } catch {}
+      $('ranking-consent').disabled = publicDigiAlm;
+      if (publicDigiAlm) {
+        $('ranking-consent').checked = false;
+        $('analyzer-form-status').textContent = 'DigiAlm links show answer counts in your browser. Marks and rank need an exam setup and participant data.';
+      }
+    }
   });
   bindAnalyzerForm();
   bindResultTabs();
@@ -45,9 +55,9 @@ function bindAnalyzerForm() {
     try {
       if (!navigator.clipboard?.readText) throw new Error('Clipboard access is unavailable. Paste the link into the field.');
       $('response-url').value = await navigator.clipboard.readText();
+      $('response-url').dispatchEvent(new Event('input'));
       $('response-file').value = '';
       $('response-file-name').textContent = 'Private, on-device analysis';
-      $('ranking-consent').disabled = false;
       $('response-url').focus();
     } catch (err) { showToast(err.message || 'Could not read the clipboard.', 'error'); }
   });
@@ -68,11 +78,23 @@ function bindAnalyzerForm() {
         data.metadata.category = $('category-select').value;
         $('analyzer-form-status').textContent = 'Offline answer breakdown ready. Your file was not uploaded.';
       } else {
-        const response = await apiRequest('/api/exam-analysis/analyze-auto', {
-          method: 'POST',
-          body: JSON.stringify({ response_sheet_url: responseUrl, category: $('category-select').value, ranking_consent: $('ranking-consent').checked }),
-        });
-        data = response.data;
+        let isDigiAlm = false;
+        try { const url = new URL(responseUrl); isDigiAlm = url.hostname === 'cdn.digialm.com' && /^\/+per\/g\d+\/pub\/\d+\/touchstone\/AssessmentQPHTMLMode1\//i.test(url.pathname); } catch {}
+        if (isDigiAlm) {
+          const response = await fetch('/api/exam-analysis/sheet-preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ response_sheet_url: responseUrl }) });
+          if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            throw new Error(error.message || `DigiAlm preview returned HTTP ${response.status}.`);
+          }
+          const html = await response.text();
+          data = await analyzeLocalResponseSheet(new File([html], 'DigiAlm-response.html', { type: 'text/html' }));
+        } else {
+          const response = await apiRequest('/api/exam-analysis/analyze-auto', {
+            method: 'POST',
+            body: JSON.stringify({ response_sheet_url: responseUrl, category: $('category-select').value, ranking_consent: $('ranking-consent').checked }),
+          });
+          data = response.data;
+        }
         data.metadata = { ...(data.metadata || {}), category: $('category-select').value };
         $('analyzer-form-status').textContent = 'Response sheet analyzed.';
       }

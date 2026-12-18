@@ -9,8 +9,9 @@ function fieldValue(text, label) {
 }
 
 function parseQuestion(table, index) {
-  const menu = table.nextElementSibling?.matches('table.menu-tbl') ? table.nextElementSibling : null;
-  const text = [textOf(table), menu ? Array.from(menu.querySelectorAll('tr')).map(textOf).join(' ') : ''].join(' ');
+  const menu = table.closest('.question-pnl')?.querySelector('table.menu-tbl')
+    || (table.nextElementSibling?.matches('table.menu-tbl') ? table.nextElementSibling : null);
+  const text = menu ? Array.from(menu.querySelectorAll('tr')).map(textOf).join(' ') : textOf(table);
   const questionId = fieldValue(text, 'Question ID') || `question-${index + 1}`;
   const questionNumber = fieldValue(text, 'Question No\\.?') || fieldValue(text, 'Q\\.? No\\.?') || String(index + 1);
   const labels = Array.from(table.ownerDocument.querySelectorAll('.section-lbl')).filter((label) => label.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -58,7 +59,8 @@ export async function analyzeLocalResponseSheet(file) {
   if (!/\.(?:html?|xhtml)$/i.test(file.name) && !/^(?:text\/html|application\/xhtml\+xml)$/i.test(file.type)) {
     throw new Error('For offline analysis, choose the response sheet saved as an HTML file.');
   }
-  const source = await file.text();
+  const source = (await file.text()).replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
+    .replace(/\s(?:src|srcset|href|poster|data)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
   const document = new DOMParser().parseFromString(source, 'text/html');
   const tables = Array.from(document.querySelectorAll('table.questionRowTbl'));
   if (!tables.length) throw new Error('This file is not a supported DigiAlm HTML response sheet.');
