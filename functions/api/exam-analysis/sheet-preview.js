@@ -36,15 +36,9 @@ export async function onRequestPost({ request, env }) {
     if (!response.ok || !response.body) return jsonResponse({ error: 'SHEET_UNAVAILABLE', message: 'DigiAlm could not provide this sheet. Try a downloaded HTML file.' }, 502);
     if (!String(response.headers.get('content-type') || '').toLowerCase().includes('text/html')) return jsonResponse({ error: 'INVALID_CONTENT_TYPE', message: 'DigiAlm did not return an HTML sheet.' }, 415);
     if (Number(response.headers.get('content-length') || 0) > MAX_BYTES) return jsonResponse({ error: 'SHEET_TOO_LARGE', message: 'The sheet exceeds 3 MB.' }, 413);
-    let size = 0;
-    const limited = response.body.pipeThrough(new TransformStream({
-      transform(chunk, controller) {
-        size += chunk.byteLength;
-        if (size > MAX_BYTES) { controller.error(new Error('Sheet exceeds 3 MB.')); return; }
-        controller.enqueue(chunk);
-      },
-    }));
-    return new Response(limited, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow' } });
+    // Pass the upstream stream directly through the runtime. Processing each chunk
+    // in JavaScript consumes the Free plan's CPU budget on larger sheets.
+    return new Response(response.body, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow' } });
   }
   return jsonResponse({ error: 'REDIRECT_LIMIT', message: 'DigiAlm redirected too many times.' }, 400);
 }
