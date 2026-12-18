@@ -1,3 +1,8 @@
+import { getScorecardDetails, getExamHeaderImage, imageBlobToDataUrl, downloadScorecardPng } from './cbt-scorecard-image.js?v=20261226b';
+import { parseMarkInput, formatMarkInput, scorePoints, maximumPoints } from './cbt-marking.js?v=20261225a';
+
+let scorecardSequence = 0;
+
 const element = (tag, className, text) => {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -5,8 +10,13 @@ const element = (tag, className, text) => {
   return node;
 };
 
-export function renderCbtScorecard(root, score, category, examHeader = {}) {
+export function renderCbtScorecard(root, score, category, examHeader = {}, scheme = { positive: 1, negative: 0 }) {
+  const id = 'cbt-marking-' + (++scorecardSequence);
+  let activeScheme = { ...scheme };
+  let valid = true;
+  let exporting = false;
   root.replaceChildren();
+
   const banner = element('div', 'cbt-score-banner');
   const brand = element('div', 'cbt-score-banner__brand');
   const logo = element('img');
@@ -14,38 +24,61 @@ export function renderCbtScorecard(root, score, category, examHeader = {}) {
   logo.alt = '';
   brand.append(logo, element('strong', '', 'GovtMatch'));
   banner.append(brand);
-  if (examHeader.image_url) {
+  const headerImage = getExamHeaderImage(examHeader);
+  if (examHeader.image_url) headerImage.then(async ({ blob }) => {
+    if (!blob) return;
+    const image = element('img', 'cbt-score-banner__image');
+    image.alt = 'Exam header';
+    image.addEventListener('load', () => { brand.hidden = true; });
+    image.addEventListener('error', () => { image.remove(); brand.hidden = false; });
     try {
-      const url = new URL(examHeader.image_url);
-      if (url.protocol === 'https:' && url.hostname === 'cdn.digialm.com' && !url.username && !url.password && !url.port) {
-        const image = element('img', 'cbt-score-banner__image');
-        image.alt = 'Exam header';
-        image.referrerPolicy = 'no-referrer';
-        image.addEventListener('error', () => { image.remove(); brand.hidden = false; });
-        image.src = url.toString();
-        brand.hidden = true;
-        banner.append(image);
-      }
+      image.src = await imageBlobToDataUrl(blob);
+      banner.append(image);
     } catch {}
-  }
+  });
   root.append(banner);
   const details = element('dl', 'cbt-score-details');
-  for (const [label, key] of [
-    ['Candidate name', 'candidate_name'], ['Exam', 'exam_name'], ['Exam center', 'center'],
-    ['Exam date', 'exam_date'], ['Shift', 'shift'], ['Exam time', 'exam_time'], ['Subject', 'subject'],
-  ]) {
-    if (!examHeader[key]) continue;
+  for (const [label, value] of getScorecardDetails(examHeader, category)) {
     const item = element('div', 'cbt-score-details__item');
-    item.append(element('dt', '', label), element('dd', '', examHeader[key]));
+    item.append(element('dt', '', label), element('dd', '', value));
     details.append(item);
   }
   if (details.childElementCount) root.append(details);
+
   const heading = element('div', 'cbt-score-heading');
-  const title = element('div');
-  title.append(element('h2', '', 'Your scorecard'), element('p', '', `Category: ${category} · +1 correct, 0 wrong`));
-  heading.append(title, element('strong', 'cbt-score-heading__score', `${score.correct_count} / ${score.total_questions}`));
+  const scoreDisplay = element('strong', 'cbt-score-heading__score');
+  heading.append(element('h2', '', 'Your scorecard'), scoreDisplay);
   root.append(heading);
-  if (score.unresolved_count) root.append(element('p', 'cbt-calculator__status', `${score.unresolved_count} answers need checking. The score includes confirmed correct answers only.`));
+
+  const marking = element('fieldset', 'cbt-marking');
+  marking.append(element('legend', '', 'Marking scheme'));
+  const fields = element('div', 'cbt-marking__fields');
+  const inputs = [];
+  for (const [label, value] of [['Marks per correct answer (+)', scheme.positive], ['Marks per wrong answer (?)', scheme.negative]]) {
+    const field = element('label', 'cbt-marking__field');
+    const input = element('input', 'form-control');
+    input.type = 'text';
+    input.inputMode = 'decimal';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.maxLength = 32;
+    input.value = formatMarkInput(value);
+    input.setAttribute('aria-describedby', id + '-help ' + id + '-status');
+    field.append(element('span', '', label), input);
+    fields.append(field);
+    inputs.push(input);
+  }
+  const help = element('p', 'cbt-marking__help', 'Enter the amount deducted for a wrong answer. Decimals and fractions are accepted.');
+  help.id = id + '-help';
+  const markingStatus = element('p', 'cbt-marking__status');
+  markingStatus.id = id + '-status';
+  markingStatus.setAttribute('role', 'status');
+  const reset = element('button', 'cbt-marking__reset', 'Reset marks');
+  reset.type = 'button';
+  marking.append(fields, help, markingStatus, reset);
+  root.append(marking);
+  if (score.unresolved_count) root.append(element('p', 'cbt-calculator__status', score.unresolved_count + ' answers need checking. The score includes confirmed correct answers only.'));
+
   const tableWrap = element('div', 'cbt-score-table-wrap');
   const table = element('table', 'cbt-score-table');
   const head = element('thead');
@@ -59,23 +92,31 @@ export function renderCbtScorecard(root, score, category, examHeader = {}) {
   head.append(header);
   const body = element('tbody');
   const rows = score.sections || [];
+  const scoreCells = [];
+  function appendCells(row, values) {
+    values.forEach((value, index) => {
+      const cell = element('td', '', value);
+      cell.dataset.label = columns[index];
+      row.append(cell);
+    });
+    scoreCells.push(row.lastElementChild);
+  }
   for (const section of rows) {
     const row = element('tr');
-    for (const value of [section.section_name, section.total_questions, section.correct_count, section.incorrect_count, section.unattempted_count, ...(score.unresolved_count ? [section.unresolved_count] : []), section.correct_count]) {
-      row.append(element('td', '', value));
-    }
+    appendCells(row, [section.section_name, section.total_questions, section.correct_count, section.incorrect_count, section.unattempted_count, ...(score.unresolved_count ? [section.unresolved_count] : []), '']);
     body.append(row);
   }
   const total = element('tr', 'cbt-score-table__total');
-  for (const value of ['Grand total', score.total_questions, score.correct_count, score.incorrect_count, score.unattempted_count, ...(score.unresolved_count ? [score.unresolved_count] : []), score.correct_count]) total.append(element('td', '', value));
+  appendCells(total, ['Grand total', score.total_questions, score.correct_count, score.incorrect_count, score.unattempted_count, ...(score.unresolved_count ? [score.unresolved_count] : []), '']);
   body.append(total);
   table.append(head, body);
   tableWrap.append(table);
   root.append(tableWrap);
+
   const actions = element('div', 'cbt-score-actions');
   const review = element('button', 'btn btn--secondary', 'Review answers');
   review.type = 'button';
-  const download = element('button', 'btn btn--secondary', 'Download scorecard (CSV)');
+  const download = element('button', 'btn btn--secondary', 'Download scorecard (PNG)');
   download.type = 'button';
   const panel = element('section', 'cbt-review');
   panel.hidden = true;
@@ -87,9 +128,75 @@ export function renderCbtScorecard(root, score, category, examHeader = {}) {
     if (!panel.hidden) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
   review.setAttribute('aria-expanded', 'false');
-  download.addEventListener('click', () => downloadScorecard(score));
+  const downloadStatus = element('p', 'cbt-score-download-status');
+  downloadStatus.setAttribute('role', 'status');
+  function updateScores() {
+    scoreDisplay.textContent = scorePoints(score.correct_count, score.incorrect_count, activeScheme) + ' / ' + maximumPoints(score.total_questions, activeScheme);
+    [...rows, score].forEach((row, index) => {
+      scoreCells[index].textContent = scorePoints(row.correct_count, row.incorrect_count, activeScheme);
+    });
+  }
+  function updateMarking() {
+    const positive = parseMarkInput(inputs[0].value);
+    const negative = parseMarkInput(inputs[1].value, { deduction: true });
+    valid = positive !== null && negative !== null &&
+      Math.max(positive, negative) * Math.max(1, score.total_questions) <= Number.MAX_SAFE_INTEGER;
+    inputs[0].setAttribute('aria-invalid', String(positive === null));
+    inputs[1].setAttribute('aria-invalid', String(negative === null));
+    download.disabled = !valid || exporting;
+    downloadStatus.textContent = '';
+    if (!valid) {
+      markingStatus.textContent = 'Enter valid marks in both fields to update the score and download.';
+      markingStatus.classList.add('cbt-marking__status--error');
+      reset.hidden = false;
+      return;
+    }
+    const changed = positive !== scheme.positive || negative !== scheme.negative;
+    activeScheme = changed ? { positive, negative, custom: true } : { ...scheme };
+    markingStatus.classList.remove('cbt-marking__status--error');
+    markingStatus.textContent = changed ? 'Custom marks applied to the scorecard and PNG.'
+      : scheme.name ? 'Using the ' + scheme.year + ' ' + scheme.name + ' notice. Check that it applies to your sheet.'
+      : 'Provisional default marks. Check your official notice.';
+    reset.hidden = !changed;
+    updateScores();
+  }
+  inputs.forEach((input, index) => {
+    input.addEventListener('input', updateMarking);
+    input.addEventListener('blur', () => {
+      const value = parseMarkInput(input.value, { deduction: index === 1 });
+      if (value !== null && !String(value).includes('e')) input.value = formatMarkInput(value);
+    });
+  });
+  reset.addEventListener('click', () => {
+    inputs[0].value = formatMarkInput(scheme.positive);
+    inputs[1].value = formatMarkInput(scheme.negative);
+    updateMarking();
+  });
+  updateMarking();
+  download.addEventListener('click', async () => {
+    if (!valid || exporting) return;
+    const exportScheme = { ...activeScheme };
+    exporting = true;
+    download.disabled = true;
+    inputs.forEach((input) => { input.disabled = true; });
+    reset.disabled = true;
+    downloadStatus.textContent = 'Preparing your PNG?';
+    try {
+      const result = await downloadScorecardPng(score, examHeader, category, exportScheme, { headerImage });
+      downloadStatus.textContent = result.headerMissing
+        ? 'PNG downloaded. The exam header image could not be included.'
+        : 'PNG downloaded.';
+    } catch (error) {
+      downloadStatus.textContent = error.message || 'The PNG could not be created. Please try again.';
+    } finally {
+      exporting = false;
+      download.disabled = !valid;
+      inputs.forEach((input) => { input.disabled = false; });
+      reset.disabled = false;
+    }
+  });
   actions.append(review, download);
-  root.append(actions, panel);
+  root.append(actions, downloadStatus, panel);
 }
 
 export function renderCbtRanking(root, ranking, onWithdraw) {
@@ -180,21 +287,4 @@ function renderReview(panel, questions) {
   layout.append(detail, sidebar);
   panel.append(layout);
   show();
-}
-
-function downloadScorecard(score) {
-  const rows = [['Section', 'Total', 'Right', 'Wrong', 'Skip', 'Unverified', 'Score'],
-    ...(score.sections || []).map((s) => [s.section_name, s.total_questions, s.correct_count, s.incorrect_count, s.unattempted_count, s.unresolved_count, s.correct_count]),
-    ['Grand total', score.total_questions, score.correct_count, score.incorrect_count, score.unattempted_count, score.unresolved_count, score.correct_count]];
-  const csv = rows.map((row) => row.map((value) => {
-    const text = String(value);
-    const safe = /^[=+@\-\t\r]/.test(text) ? `'${text}` : text;
-    return `"${safe.replaceAll('"', '""')}"`;
-  }).join(',')).join('\r\n');
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  const link = element('a');
-  link.href = url;
-  link.download = 'govtmatch-scorecard.csv';
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

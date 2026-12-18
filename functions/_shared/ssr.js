@@ -73,7 +73,7 @@ export function securityHeadersForHtml(extraHeaders = {}) {
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(self "https://checkout.razorpay.com")',
     'Content-Security-Policy':
-      "default-src 'self'; script-src 'self' https://*.clerk.accounts.dev https://clerk.govtmatch.ceeras.in https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://accounts.google.com https://checkout.razorpay.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://img.clerk.com https://images.clerk.dev https://*.googleusercontent.com https://*.gstatic.com; connect-src 'self' https://*.clerk.accounts.dev https://clerk.govtmatch.ceeras.in https://api.clerk.com https://accounts.google.com https://*.googleapis.com https://api.razorpay.com https://lumberjack.razorpay.com; frame-src https://*.clerk.accounts.dev https://clerk.govtmatch.ceeras.in https://accounts.google.com https://api.razorpay.com https://checkout.razorpay.com; worker-src 'self' blob:; base-uri 'self'; form-action 'self';",
+      "default-src 'self'; script-src 'self' https://*.clerk.accounts.dev https://clerk.govtmatch.ceeras.in https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://accounts.google.com https://checkout.razorpay.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://cdn.digialm.com https://ssc.digialm.com https://rrb.digialm.com https://img.clerk.com https://images.clerk.dev https://*.googleusercontent.com https://*.gstatic.com; connect-src 'self' https://*.clerk.accounts.dev https://clerk.govtmatch.ceeras.in https://api.clerk.com https://accounts.google.com https://*.googleapis.com https://api.razorpay.com https://lumberjack.razorpay.com; frame-src https://*.clerk.accounts.dev https://clerk.govtmatch.ceeras.in https://accounts.google.com https://api.razorpay.com https://checkout.razorpay.com; worker-src 'self' blob:; base-uri 'self'; form-action 'self';",
     ...extraHeaders,
   };
 }
@@ -152,7 +152,44 @@ export function renderEmptyStateHtml(title, description, ctaHref = '/jobs', ctaL
   </div>`;
 }
 
-function renderDocument({
+function publicShellLogo() {
+  return `<a class="brand-logo" href="/" aria-label="GovtMatch Home">
+    <span class="brand-logo__shield" aria-hidden="true"><img src="/assets/images/shield.webp" alt="" width="37" height="42" class="brand-logo__shield-img" decoding="async"></span>
+    <span class="brand-logo__text"><span class="brand-logo__name"><span class="brand-logo__govt">Govt</span><span class="brand-logo__match">Match</span></span>
+    <span class="brand-logo__sub">by <span class="brand-logo__ceeras">CEERAS</span></span></span></a>`;
+}
+
+function publicShellHeader(path) {
+  const icon = (id) => `<svg class="icon" aria-hidden="true"><use href="/assets/svg/icons.svg#${id}"></use></svg>`;
+  const links = [['/', 'Home'], ['/jobs', 'Jobs'], ['/answer-key-calculator', 'Answer Key Calculator'], ['/updates', 'Updates'], ['/pricing', 'Premium']];
+  return `<div class="container site-header__inner">${publicShellLogo()}
+    <nav class="site-nav" aria-label="Primary Navigation">${links.map(([href, label]) =>
+      `<a class="site-nav__link" href="${href}" ${path === href ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
+    <div class="site-header__actions"><a href="/jobs" class="icon-btn" aria-label="Search jobs">${icon('icon-search')}</a>
+    <a href="/answer-key-calculator" class="icon-btn" aria-label="Answer key calculator">${icon('icon-file')}</a>
+    <a href="/updates" class="icon-btn" aria-label="Recruitment updates">${icon('icon-bell')}</a>
+    <a href="/login" class="icon-btn mobile-only-flex" aria-label="Sign in">${icon('icon-user')}</a>
+    <a href="/login" class="btn btn--primary btn--sm mobile-hidden-btn" style="margin-left:4px;">Sign In</a></div></div>`;
+}
+
+function publicShellFooter() {
+  const groups = [
+    ['Platform', [['/jobs', 'Government Jobs'], ['/updates', 'Updates'], ['/pricing', 'Premium (&#8377;49/yr)'], ['/help', 'Help']]],
+    ['GovtMatch', [['/about', 'About'], ['/contact', 'Contact'], ['/disclaimer', 'Disclaimer'], ['/admin/login', 'Admin']]],
+    ['Legal', [['/privacy', 'Privacy Policy'], ['/terms', 'Terms'], ['/refund', 'Refund Policy']]],
+  ];
+  return `<div class="site-footer__art" aria-hidden="true"><picture>
+    <source media="(max-width: 767.98px)" srcset="/assets/images/footer-mobile-v2.webp" type="image/webp">
+    <source media="(min-width: 768px)" srcset="/assets/images/footer-desktop-v2.webp" type="image/webp">
+    <img src="/assets/images/footer-desktop-v2.webp" alt="" width="1920" height="597" loading="lazy" decoding="async" class="site-footer__img"></picture></div>
+    <div class="site-footer__body"><div class="container"><div class="site-footer__grid">
+    <div class="site-footer__brand">${publicShellLogo()}<p class="site-footer__tagline">Right Jobs. Right Eligibility.</p></div>
+    ${groups.map(([title, links]) => `<div><div class="site-footer__heading">${title}</div><ul class="site-footer__list">${links.map(([href, label]) =>
+      `<li><a href="${href}">${label}</a></li>`).join('')}</ul></div>`).join('')}</div>
+    <div class="site-footer__bottom"><span>&copy; ${new Date().getFullYear()} GovtMatch. All rights reserved.</span><span>govtmatch.ceeras.in</span></div></div></div>`;
+}
+
+export function renderDocument({
   env,
   title,
   description,
@@ -160,6 +197,7 @@ function renderDocument({
   ogTitle = '',
   ogDescription = '',
   ogImage = '',
+  imageAlt = SITE_NAME,
   robots = 'index, follow',
   schemas = [],
   bodyHtml = '',
@@ -168,6 +206,10 @@ function renderDocument({
   extraPreloads = '',
   extraScript = '',
   hreflangs = [],
+  assetVersion = ASSET_VERSION,
+  scriptSrc = '',
+  staticShell = false,
+  deferFonts = false,
 }) {
   const base = getCanonicalBase(env);
   const canonicalUrl = canonicalPath.startsWith('http') ? canonicalPath : `${base}${canonicalPath === '/' ? '/' : canonicalPath}`;
@@ -198,9 +240,12 @@ function renderDocument({
   <meta property="og:description" content="${escapeHtml(resolvedOgDesc)}">
   <meta property="og:url" content="${escapeHtml(canonicalUrl)}">
   <meta property="og:image" content="${escapeHtml(resolvedOgImg)}">
+  <meta property="og:image:alt" content="${escapeHtml(imageAlt)}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${escapeHtml(resolvedOgTitle)}">
   <meta name="twitter:description" content="${escapeHtml(resolvedOgDesc)}">
+  <meta name="twitter:image" content="${escapeHtml(resolvedOgImg)}">
+  <meta name="twitter:image:alt" content="${escapeHtml(imageAlt)}">
   <meta name="theme-color" content="#027F81">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="${SITE_NAME}">
@@ -211,19 +256,19 @@ function renderDocument({
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=${ASSET_VERSION}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Aboreto&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/app.min.css?v=${ASSET_VERSION}">
+  ${deferFonts ? '<noscript><link href="https://fonts.googleapis.com/css2?family=Aboreto&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"></noscript>' : '<link href="https://fonts.googleapis.com/css2?family=Aboreto&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">'}
+  <link rel="stylesheet" href="/assets/css/app.min.css?v=${escapeHtml(assetVersion)}">
   ${extraPreloads}
-  <link rel="modulepreload" href="/assets/js/boot.js?v=${ASSET_VERSION}">
+  <link rel="modulepreload" href="${escapeHtml(scriptSrc || '/assets/js/boot.js?v=' + ASSET_VERSION)}">
   <link rel="modulepreload" href="/assets/js/components.js?v=${ASSET_VERSION}">
   ${schemaTags}
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to main content</a>
-  <header id="site-header"></header>
+  <header id="site-header"${staticShell ? ' class="site-header"' : ''}>${staticShell ? publicShellHeader(canonicalPath) : ''}</header>
   ${bodyHtml}
-  <footer id="site-footer"></footer>
-  <script type="module" src="/assets/js/boot.js?v=${ASSET_VERSION}" data-page="${escapeHtml(bootPage)}"></script>
+  <footer id="site-footer"${staticShell ? ' class="site-footer"' : ''}>${staticShell ? publicShellFooter() : ''}</footer>
+  <script type="module" src="${escapeHtml(scriptSrc || '/assets/js/boot.js?v=' + assetVersion)}" data-page="${escapeHtml(bootPage)}"></script>
   ${extraScript}
 </body>
 </html>`;
@@ -268,7 +313,7 @@ export function renderHomeSsrPage({ jobs = [], stats = null, env = {} }) {
             <div class="hero__cta" style="margin-bottom:12px;">
               <a href="/login?intent=start" class="btn btn--primary">Find Eligible Jobs</a>
               <a href="/jobs" class="btn btn--secondary">Browse Jobs</a>
-              <a href="/marks-calculator/" class="btn btn--secondary">Check CBT Score</a>
+              <a href="/answer-key-calculator" class="btn btn--secondary">Check CBT Score</a>
             </div>
             <form id="hero-search-form" class="hero__search-bar" action="/jobs" method="get" role="search">
               <label for="hero-search-input" class="sr-only">Search jobs</label>
@@ -404,7 +449,7 @@ export function renderHomeSsrPage({ jobs = [], stats = null, env = {} }) {
           <a href="/tools/cutoff-age-calculator" class="filter-chip">Cut-off Age</a>
           <a href="/tools/salary-calculator" class="filter-chip">Salary Calculator</a>
           <a href="/tools/negative-marking-calculator" class="filter-chip">Negative Marking</a>
-          <a href="/marks-calculator/" class="filter-chip">Score &amp; Rank Analyzer</a>
+          <a href="/answer-key-calculator" class="filter-chip">Answer Key Calculator</a>
           <a href="/guides" class="filter-chip">Guides</a>
         </div>
       </div>
@@ -855,7 +900,7 @@ export function renderJobDetailSsrPage({ job, relatedJobs = [], relatedUpdates =
         ${internalBranchLinks.map((b) => `<a href="/jobs/branch/${escapeHtml(b.slug)}" class="filter-chip">${escapeHtml(b.label)}</a>`).join('')}
         ${internalStateLinks.map((s) => `<a href="/jobs/state/${escapeHtml(s.slug)}" class="filter-chip">${escapeHtml(s.name)} Jobs</a>`).join('')}
         <a href="/tools/eligibility-checker" class="filter-chip">Eligibility Checker</a>
-        ${/CBT|computer-based|written examination/i.test(String(job.selection_process_json || '') + ' ' + String(job.recruitment_category || '')) ? '<a href="/marks-calculator/" class="filter-chip">CBT Score &amp; Rank Analyzer</a>' : ''}
+        ${/CBT|computer-based|written examination/i.test(String(job.selection_process_json || '') + ' ' + String(job.recruitment_category || '')) ? '<a href="/answer-key-calculator" class="filter-chip">CBT Answer Key Calculator</a>' : ''}
       </div>
     </section>
 
@@ -1225,9 +1270,9 @@ export function renderToolsDirectorySsrPage({ env = {} }) {
     ${renderBreadcrumbs(breadcrumbs)}
     <h1 style="font-size:1.25rem;font-weight:700;color:var(--navy);margin-bottom:14px;">Tools</h1>
     <div class="tools-grid">
-      <a href="/marks-calculator/" class="tool-card">
+      <a href="/answer-key-calculator" class="tool-card">
         <span class="sector-row__icon"><svg class="icon icon--sm" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-file"></use></svg></span>
-        <div class="tool-card__body"><div class="tool-card__title">Score &amp; Rank Analyzer</div><div class="tool-card__desc">Calculate CBT marks and compare scores with anonymous participants.</div></div>
+        <div class="tool-card__body"><div class="tool-card__title">Answer Key Calculator</div><div class="tool-card__desc">Calculate CBT marks from an official response sheet.</div></div>
         <svg class="icon icon--sm" style="color:var(--text-secondary);flex-shrink:0;" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-chevron-right"></use></svg>
       </a>
       ${Object.values(TOOLS_CATALOG)
@@ -1378,7 +1423,7 @@ export function renderUpdateDetailSsrPage({ update, relatedJob = null, env = {} 
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;">
       ${update.official_url ? `<a href="${escapeHtml(update.official_url)}" target="_blank" rel="noopener noreferrer" class="btn btn--primary btn--sm">Official Notice Link</a>` : ''}
       ${relatedJob ? `<a href="/jobs/${escapeHtml(relatedJob.slug)}" class="btn btn--secondary btn--sm">View Linked Job: ${escapeHtml(relatedJob.job_title)}</a>` : ''}
-      ${/answer\s*key|response\s*sheet/i.test(`${update.update_type||''} ${update.update_title||''}`) ? '<a href="/marks-calculator/" class="btn btn--secondary btn--sm">Calculate CBT Score</a>' : ''}
+      ${/answer\s*key|response\s*sheet/i.test(`${update.update_type||''} ${update.update_title||''}`) ? '<a href="/answer-key-calculator" class="btn btn--secondary btn--sm">Calculate CBT Score</a>' : ''}
     </div>
   </main>`;
 

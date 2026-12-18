@@ -43,14 +43,14 @@ export function mountBottomNav(activePage, { authenticated = true } = {}) {
     ? [
         { key: 'dashboard', href: '/dashboard', label: 'Home', icon: 'icon-home' },
         { key: 'jobs', href: '/jobs', label: 'Jobs', icon: 'icon-briefcase' },
-        { key: 'score', href: '/marks-calculator/', label: 'Score', icon: 'icon-file' },
+        { key: 'score', href: '/answer-key-calculator', label: 'Score', icon: 'icon-file' },
         { key: 'updates', href: '/updates', label: 'Updates', icon: 'icon-bell' },
         { key: 'profile', href: '/profile', label: 'Profile', icon: 'icon-user' },
       ]
     : [
         { key: 'home', href: '/', label: 'Home', icon: 'icon-home' },
         { key: 'jobs', href: '/jobs', label: 'Jobs', icon: 'icon-briefcase' },
-        { key: 'score', href: '/marks-calculator/', label: 'Score', icon: 'icon-file' },
+        { key: 'score', href: '/answer-key-calculator', label: 'Score', icon: 'icon-file' },
         { key: 'updates', href: '/updates', label: 'Updates', icon: 'icon-bell' },
         { key: 'login', href: '/login', label: 'Sign In', icon: 'icon-user' },
       ];
@@ -83,7 +83,7 @@ export function mountPublicShell({ activePath = window.location.pathname, user =
     const navLinks = [
       { href: '/', label: 'Home' },
       { href: '/jobs', label: 'Jobs' },
-      { href: '/marks-calculator/', label: 'Score & Rank' },
+      { href: '/answer-key-calculator', label: 'Answer Key Calculator' },
       { href: '/updates', label: 'Updates' },
       { href: '/pricing', label: 'Premium' },
     ];
@@ -96,7 +96,7 @@ export function mountPublicShell({ activePath = window.location.pathname, user =
         </nav>
         <div class="site-header__actions">
           <a href="/jobs" class="icon-btn" aria-label="Search jobs">${iconSvg('icon-search')}</a>
-          <a href="/marks-calculator/" class="icon-btn" aria-label="Score and rank calculator">${iconSvg('icon-file')}</a>
+          <a href="/answer-key-calculator" class="icon-btn" aria-label="Answer key calculator">${iconSvg('icon-file')}</a>
           <a href="/updates" class="icon-btn" aria-label="Recruitment updates">${iconSvg('icon-bell')}</a>
           ${user
             ? `<a href="/profile" class="avatar-pill" aria-label="Profile">${esc(getUserInitials(user))}</a>`
@@ -109,10 +109,10 @@ export function mountPublicShell({ activePath = window.location.pathname, user =
 
   if (user) {
     const pathMap = { '/jobs': 'jobs', '/updates': 'updates', '/saved-jobs': 'saved', '/profile': 'profile', '/dashboard': 'dashboard', '/marks-calculator': 'score', '/marks-calculator/': 'score' };
-    mountBottomNav(pathMap[activePath] || (activePath.startsWith('/marks-calculator/') ? 'score' : activePath.startsWith('/jobs') ? 'jobs' : 'dashboard'), { authenticated: true });
+    mountBottomNav(pathMap[activePath] || ((activePath.startsWith('/marks-calculator/') || activePath.startsWith('/answer-key-calculator')) ? 'score' : activePath.startsWith('/jobs') ? 'jobs' : 'dashboard'), { authenticated: true });
   } else {
     const guestMap = { '/': 'home', '/jobs': 'jobs', '/job': 'jobs', '/updates': 'updates', '/pricing': 'pricing', '/login': 'login', '/marks-calculator': 'score', '/marks-calculator/': 'score' };
-    mountBottomNav(guestMap[activePath] || (activePath.startsWith('/marks-calculator/') ? 'score' : activePath.startsWith('/jobs') ? 'jobs' : ''), { authenticated: false });
+    mountBottomNav(guestMap[activePath] || ((activePath.startsWith('/marks-calculator/') || activePath.startsWith('/answer-key-calculator')) ? 'score' : activePath.startsWith('/jobs') ? 'jobs' : ''), { authenticated: false });
   }
 
   const footerEl = document.getElementById('site-footer');

@@ -789,6 +789,31 @@
 }
 
 /* Legal & Content Pages */
+body:has(> main.prose-page) {
+  background-color: #DCE9EA;
+}
+
+body:has(> main.prose-page) #site-header {
+  --bg-card: #E5F0F0;
+  --bg-subtle: #D8E7E8;
+  --border: #B9D1D4;
+  background-color: #E5F0F0;
+}
+
+main.prose-page.card {
+  background-color: #E5F0F0;
+  border-color: #B9D1D4;
+}
+
+.prose-page .form-control {
+  background-color: #D8E7E8;
+  border-color: #A6C2C6;
+}
+
+.prose-page a {
+  color: var(--primary-dark);
+}
+
 .prose-page {
   max-width: var(--container-prose);
   margin: var(--space-5) auto;

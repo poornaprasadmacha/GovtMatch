@@ -1,3 +1,5 @@
+import { isDigiAlmImageUrl } from './response-sheet-providers.js?v=20261226b';
+
 const MAX_FILE_SIZE = 3 * 1024 * 1024;
 
 const textOf = (node) => String(node?.textContent || '').replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
@@ -12,7 +14,6 @@ function displayText(node) {
 }
 
 function findHeaderImage(source, sourceUrl) {
-  if (!sourceUrl) return '';
   const header = source.split(/<table\b[^>]*class=["'][^"']*\bquestionRowTbl\b/i)[0];
   const candidates = [];
   for (const [tag] of header.matchAll(/<img\b[^>]*>/gi)) {
@@ -20,9 +21,9 @@ function findHeaderImage(source, sourceUrl) {
     if (!src) continue;
     try {
       const path = (src[1] || src[2] || src[3]).replace(/&amp;/gi, '&').replace(/^\/\/per\//i, '/per/');
-      const url = new URL(path, sourceUrl);
-      if (url.protocol !== 'https:' || url.hostname !== 'cdn.digialm.com' || url.username || url.password || url.port ||
-          !/^\/+per\/g\d+\/pub\/\d+\//i.test(url.pathname)) continue;
+      if (!sourceUrl && !/^https:\/\//i.test(path) && !/^\/\/(?:cdn|ssc|rrb)\.digialm\.com\//i.test(path)) continue;
+      const url = new URL(path, sourceUrl || 'https://cdn.digialm.com/');
+      if (!isDigiAlmImageUrl(url)) continue;
       const width = Number(tag.match(/\swidth\s*=\s*["']?(\d+)/i)?.[1] || 0);
       const height = Number(tag.match(/\sheight\s*=\s*["']?(\d+)/i)?.[1] || 0);
       const described = /banner|header|logo|masthead|organisation|organization/i.test(tag);
@@ -37,26 +38,53 @@ function readSheetHeader(document) {
   const firstQuestion = document.querySelector('table.questionRowTbl');
   if (!firstQuestion) return {};
   const labels = {
-    candidate_name: /^(?:participant|candidate) name$/i,
-    exam_name: /^(?:examination|exam name|test name|examination name)$/i,
-    center: /^(?:(?:test|exam|examination) cent(?:er|re)(?: name)?|cent(?:er|re) name)$/i,
+    candidate_name: /^(?:name|(?:participant|candidate|applicant)(?:'s)? name|name of (?:the )?(?:participant|candidate|applicant))$/i,
+    roll_number: /^(?:(?:candidate|examination|exam) )?roll (?:no|number|id)$/i,
+    participant_id: /^(?:participant|candidate|candidate registration) id$/i,
+    registration_number: /^(?:registration|reg) (?:no|number|id)$/i,
+    application_number: /^application (?:no|number|id)$/i,
+    exam_name: /^(?:examination|exam name|test name|examination name|exam level)$/i,
+    center: /^(?:(?:test|exam|examination) cent(?:er|re)(?: name)?|cent(?:er|re) name|(?:test|exam) venue|venue name)$/i,
     exam_date: /^(?:test date|exam date|date of exam|examination date)$/i,
-    exam_time: /^(?:test time|exam time|time of exam|examination time)$/i,
+    exam_time: /^(?:test time|test time and shift|exam time|time of exam|examination time)$/i,
+    reporting_time: /^(?:reporting time|test reporting time)$/i,
     shift: /^(?:shift|shift name|exam shift|test shift)$/i,
     subject: /^(?:subject|discipline|post|branch)$/i,
+    category: /^(?:(?:candidate|social|vertical) )?category$/i,
+    horizontal_category: /^horizontal category$/i,
+    gender: /^(?:gender|sex)$/i,
+    state: /^(?:state|state\s*\/\s*ut|state or ut|domicile state)$/i,
+    paper_language: /^(?:paper language|question paper language|language)$/i,
   };
   const values = {};
+  const cleanLabel = (text) => text.replace(/[.:]+$/g, '').trim();
+  const assign = (label, value) => {
+    if (!value || value.length > 160) return;
+    for (const [key, pattern] of Object.entries(labels)) {
+      if (!values[key] && pattern.test(cleanLabel(label))) values[key] = value.trim();
+    }
+  };
   for (const row of document.querySelectorAll('tr')) {
     if (!(row.compareDocumentPosition(firstQuestion) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
     const cells = Array.from(row.children).filter((cell) => /^(TD|TH)$/.test(cell.tagName));
     for (let i = 0; i < cells.length; i++) {
+      if (cells[i].querySelector('table')) continue;
       const text = displayText(cells[i]);
-      const match = text.match(/^([^:]{2,45}?)\s*:\s*(.*)$/);
+      const match = text.match(/^([^:]{2,55}?)\s*:\s*(.*)$/);
       const label = (match ? match[1] : text).trim();
-      const value = (match?.[2] || (match && match[2] ? '' : displayText(cells[i + 1])) || '').trim();
-      if (!value || value.length > 160) continue;
-      for (const [key, pattern] of Object.entries(labels)) if (!values[key] && pattern.test(label)) values[key] = value;
+      const value = (match?.[2] || displayText(cells[i + 1]) || '').trim();
+      assign(label, value);
     }
+  }
+  // Some sheets use definition lists or inline labels above the question table.
+  for (const node of document.querySelectorAll('dt, p, div, li')) {
+    if (node.contains(firstQuestion) || !(node.compareDocumentPosition(firstQuestion) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+    if (node.querySelector('table, p, div, li, dt')) continue;
+    const text = displayText(node);
+    if (text.length > 220) continue;
+    const inline = text.match(/^([^:]{2,55}?)\s*:\s*(.+)$/);
+    if (inline) assign(inline[1], inline[2]);
+    else if (node.tagName === 'DT' && node.nextElementSibling?.tagName === 'DD') assign(text, displayText(node.nextElementSibling));
   }
   return values;
 }

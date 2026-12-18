@@ -3,7 +3,8 @@ import { getCachedUserHint } from './auth.js?v=20261217h';
 import { mountPublicShell, mountUserShell } from './components.js?v=20261217h';
 import { logoutUser, requireUserSession } from './auth.js?v=20261217h';
 import { esc, showToast } from './utils.js?v=20261217h';
-import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261219a';
+import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261226b';
+import { downloadScorecardPng } from './cbt-scorecard-image.js?v=20261226b';
 
 const ACCESS_KEY = 'gm_exam_access_v1';
 let session = { authenticated: false, user: null };
@@ -275,7 +276,7 @@ function renderAnalysis(score, rank) {
 
 function bindScorecardActions() {
   $('print-scorecard').addEventListener('click', () => window.print());
-  $('download-scorecard').addEventListener('click', downloadPdfScorecard);
+  $('download-scorecard').addEventListener('click', downloadImageScorecard);
   $('share-scorecard')?.addEventListener('click', async () => {
     if (!currentResult) return;
     const summary = currentResult.offline
@@ -335,56 +336,36 @@ async function openSavedResult(id) {
   } catch (err) { showToast(err.message || 'Could not open this saved score.', 'error'); }
 }
 
-function downloadPdfScorecard() {
+async function downloadImageScorecard() {
   if (!currentResult) return;
   const score = currentResult.score || {};
-  const lines = [
-    'Unofficial CBT scorecard',
-    currentResult.exam?.exam_name || 'Exam analysis',
-    `Cycle: ${currentResult.exam?.recruitment_year || 'Not specified'}  Stage: ${currentResult.exam?.stage || 'Not specified'}`,
-    `Post / discipline: ${currentResult.metadata?.discipline_name || 'Not specified'}`,
-    `Exam date: ${currentResult.metadata?.exam_date || 'Not specified'}`,
-    `Exam shift: ${currentResult.metadata?.shift_name || currentResult.metadata?.exam_time || 'Not specified'}`,
-    currentResult.offline ? 'Raw marks: Not calculated offline; no marking scheme was available.' : `Raw marks: ${showNumber(score.raw_score)} / ${showNumber(score.maximum_score)}`,
-    `Correct: ${score.correct_count ?? 0}  Incorrect: ${score.incorrect_count ?? 0}  Unattempted: ${score.unattempted_count ?? 0}`,
-    `Positive: ${showNumber(score.positive_marks)}  Negative: ${showNumber(score.negative_marks)}  Bonus: ${showNumber(score.bonus_marks)}`,
-    `Accuracy: ${score.accuracy == null ? 'Not available' : `${showNumber(score.accuracy)}%`}`,
-    `Key status: ${currentResult.answer_key_version?.status || 'Not available'}  Verification: ${score.verification_status || 'Not verified'}`,
-    `Rank: ${currentRank?.available ? `${currentRank.overall_rank} / ${currentRank.participant_count}` : 'Not available'}`,
-    `Percentile: ${currentRank?.available ? `${showNumber(currentRank.percentile)}%` : 'Not available'}`,
-    `Analysis timestamp: ${new Date().toLocaleString()}`,
-    'This is an unofficial analysis. Verify official answer keys and results with the examination authority.',
-    ...(score.sections || []).flatMap((section) => [`Section: ${section.section_name}`, `Score ${showNumber(section.raw_score)} / ${showNumber(section.maximum_score)}; accuracy ${showNumber(section.accuracy)}%; correct ${section.correct_count}; incorrect ${section.incorrect_count}; unattempted ${section.unattempted_count}`]),
-  ];
-  const pdf = makeTextPdf(lines);
-  const blob = new Blob([pdf], { type: 'application/pdf' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.download = 'govtmatch-unofficial-scorecard.pdf'; a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-function makeTextPdf(lines) {
-  const safe = lines.map((line) => String(line).normalize('NFKD').replace(/[^\x20-\x7E]/g,'').replace(/([\\()])/g,'\\$1').slice(0, 110));
-  const textLines = safe.map((line,index) => `${index ? 'T*' : ''}(${line}) Tj`).join('\n');
-  const commands = [
-    'q','0.027 0.498 0.506 RG','2 w','50 780 m','545 780 l','S','Q',
-    'BT','/F1 20 Tf','0.063 0.165 0.263 rg','50 798 Td','(GovtMatch) Tj','/F1 9 Tf','0.392 0.455 0.545 rg','0 -16 Td','(Score and Rank Analyzer) Tj','ET',
-    '0.89 0.91 0.94 RG','1 w','50 50 495 720 re','S',
-    'BT','/F1 10 Tf','0.063 0.165 0.263 rg','62 752 Td','13 TL',textLines,'ET',
-  ].join('\n');
-  const objects = [
-    '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-    `<< /Length ${commands.length} >>\nstream\n${commands}\nendstream`,
-  ];
-  let output='%PDF-1.4\n'; const offsets=[0];
-  objects.forEach((object,index)=>{ offsets.push(output.length); output+=`${index+1} 0 obj\n${object}\nendobj\n`; });
-  const xref=output.length; output+=`xref\n0 ${objects.length+1}\n0000000000 65535 f \n`;
-  offsets.slice(1).forEach((offset)=>{ output+=`${String(offset).padStart(10,'0')} 00000 n \n`; });
-  output+=`trailer\n<< /Size ${objects.length+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
-  return output;
+  const metadata = currentResult.metadata || {};
+  const header = {
+    exam_name: currentResult.exam?.exam_name,
+    subject: metadata.discipline_name,
+    exam_date: metadata.exam_date,
+    shift: metadata.shift_name,
+    exam_time: metadata.exam_time,
+    ...currentResult.header,
+  };
+  const recorded = !currentResult.offline;
+  const scheme = recorded ? {
+    name: 'Configured marking',
+    positive: score.positive_marks == null ? null : Number(score.positive_marks),
+    negative: score.negative_marks == null ? null : Number(score.negative_marks),
+  } : { positive: 1, negative: 0 };
+  const notes = ['Unofficial analysis. Verify results with the examination authority.'];
+  if (score.accuracy != null) notes.push('Accuracy: ' + showNumber(score.accuracy) + '%');
+  if (recorded && score.bonus_marks != null) notes.push('Bonus marks: ' + showNumber(score.bonus_marks));
+  if (currentRank?.available) notes.push('GovtMatch participant rank: ' + currentRank.overall_rank + ' / ' + currentRank.participant_count);
+  const button = $('download-scorecard');
+  if (button) button.disabled = true;
+  try {
+    const result = await downloadScorecardPng(score, header, metadata.category || '', scheme, { recorded, notes });
+    if (result.headerMissing) showToast('PNG downloaded without the exam header image.', 'error');
+  } catch (error) {
+    showToast(error.message || 'The PNG could not be created. Please try again.', 'error');
+  } finally { if (button) button.disabled = false; }
 }
 
 // A saved result id is kept in session storage rather than a public URL.

@@ -1,6 +1,7 @@
 import { htmlResponse, escapeHtml } from '../_shared/ssr.js';
 import { neonQuery } from '../_shared/neonClient.js';
 import { getCanonicalBase } from '../_shared/seoCatalog.js';
+import { ANSWER_KEY_EXAMS, calculatorPath } from '../../public/assets/js/answer-key-catalog.js';
 
 function calculatorForm(exam) {
   return `<main id="main-content" class="cbt-calculator">
@@ -8,7 +9,7 @@ function calculatorForm(exam) {
     <section class="cbt-calculator__card">
       <form id="cbt-form" class="cbt-calculator__form">
         <div class="form-group"><label class="form-label" for="cbt-url">Response sheet link</label><input id="cbt-url" class="form-control" type="url" placeholder="Paste response sheet link" required></div>
-        <div class="form-group"><label class="form-label" for="cbt-category">Category</label><select id="cbt-category" class="form-control" required><option value="">Select category</option><option>UR</option><option>OBC-NCL</option><option>SC</option><option>ST</option><option>EWS</option><option>Other</option></select></div>
+        <div class="form-group"><label class="form-label" for="cbt-category">Category</label><select id="cbt-category" class="form-control"><option value="">Select category (optional)</option><option>UR</option><option>OBC-NCL</option><option>SC</option><option>ST</option><option>EWS</option><option>Other</option></select></div>
         <button id="cbt-submit" class="btn btn--primary btn--block" type="submit">Analyze</button><p id="cbt-status" class="cbt-calculator__status" role="status" aria-live="polite"></p>
       </form>
     </section>
@@ -17,6 +18,8 @@ function calculatorForm(exam) {
 }
 
 export async function onRequestGet({ request, env, params }) {
+  const replacement = ANSWER_KEY_EXAMS.find((exam) => exam.path.replaceAll('/', '-') === params.slug);
+  if (replacement) return new Response(null, { status: 301, headers: { Location: calculatorPath(replacement) } });
   let row;
   try {
     const result = await neonQuery(env,
@@ -50,6 +53,6 @@ export async function onRequestGet({ request, env, params }) {
       { '@type': 'ListItem', position: 3, name: row.exam_name, item: canonical },
     ],
   }).replace(/</g, '\\u003c');
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(baseTitle)}</title><meta name="description" content="${escapeHtml(description)}"><meta name="robots" content="index,follow"><link rel="canonical" href="${escapeHtml(canonical)}"><meta property="og:type" content="website"><meta property="og:site_name" content="GovtMatch"><meta property="og:title" content="${escapeHtml(baseTitle)}"><meta property="og:description" content="${escapeHtml(description)}"><meta property="og:url" content="${escapeHtml(canonical)}"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="${escapeHtml(baseTitle)}"><meta name="twitter:description" content="${escapeHtml(description)}"><script type="application/ld+json">${applicationJsonLd}</script><script type="application/ld+json">${breadcrumbJsonLd}</script><meta name="theme-color" content="#027F81"><link rel="manifest" href="/manifest.webmanifest?v=20261217h"><link rel="icon" href="/favicon.ico"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Aboreto&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/assets/css/app.min.css?v=20261222a"></head><body data-exam-slug="${escapeHtml(row.slug)}"><a href="#main-content" class="skip-link">Skip to main content</a><header id="site-header"></header>${calculatorForm(row)}<footer id="site-footer"></footer><script type="module" src="/assets/js/boot.js?v=20261222a" data-page="score-analyzer"></script></body></html>`;
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(baseTitle)}</title><meta name="description" content="${escapeHtml(description)}"><meta name="robots" content="noindex,follow"><link rel="canonical" href="${escapeHtml(canonical)}"><meta property="og:type" content="website"><meta property="og:site_name" content="GovtMatch"><meta property="og:title" content="${escapeHtml(baseTitle)}"><meta property="og:description" content="${escapeHtml(description)}"><meta property="og:url" content="${escapeHtml(canonical)}"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="${escapeHtml(baseTitle)}"><meta name="twitter:description" content="${escapeHtml(description)}"><script type="application/ld+json">${applicationJsonLd}</script><script type="application/ld+json">${breadcrumbJsonLd}</script><meta name="theme-color" content="#027F81"><link rel="manifest" href="/manifest.webmanifest?v=20261217h"><link rel="icon" href="/favicon.ico"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Aboreto&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/assets/css/app.min.css?v=20261222a"></head><body data-exam-slug="${escapeHtml(row.slug)}"><a href="#main-content" class="skip-link">Skip to main content</a><header id="site-header"></header>${calculatorForm(row)}<footer id="site-footer"></footer><script type="module" src="/assets/js/boot.js?v=20261223a" data-page="score-analyzer"></script></body></html>`;
   return htmlResponse(html, 200, { 'Cache-Control': 'public, max-age=600, stale-while-revalidate=1800' });
 }

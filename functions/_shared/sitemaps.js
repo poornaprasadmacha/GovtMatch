@@ -3,7 +3,7 @@
  */
 
 import { executeDbAction, isDatabaseConfigured } from './database.js';
-import { neonQuery } from './neonClient.js';
+import { ANSWER_KEY_EXAMS, calculatorPath } from '../../public/assets/js/answer-key-catalog.js';
 import {
   BRANCH_LANDINGS,
   CATEGORY_LANDINGS,
@@ -78,7 +78,6 @@ export function sitemapUnavailableResponse() {
 export async function generateSitemapIndex(env) {
   const base = getCanonicalBase(env);
   const today = todayIstDateStr();
-  // Verify DB connectivity when configured before emitting sitemap index
   if (isDatabaseConfigured(env)) {
     try {
       await executeDbAction(env, 'health', {});
@@ -95,7 +94,7 @@ export async function generateSitemapIndex(env) {
     { file: 'sitemap-updates.xml', lastmod: today },
     { file: 'sitemap-tools.xml', lastmod: today },
     { file: 'sitemap-guides.xml', lastmod: today },
-    { file: 'sitemap-exams.xml', lastmod: today },
+    { file: 'sitemap-answer-keys.xml' },
   ];
   return xmlResponse(renderSitemapIndex(files, base), 1800);
 }
@@ -122,7 +121,7 @@ export async function generateSubSitemap(name, env) {
       { path: '/updates', changefreq: 'daily', priority: '0.8' },
       { path: '/organisations', changefreq: 'weekly', priority: '0.8' },
       { path: '/tools', changefreq: 'weekly', priority: '0.8' },
-      { path: '/marks-calculator/', changefreq: 'weekly', priority: '0.8' },
+      { path: '/answer-key-calculator', changefreq: 'weekly', priority: '0.8' },
       { path: '/guides', changefreq: 'weekly', priority: '0.8' },
       { path: '/pricing', changefreq: 'monthly', priority: '0.7' },
       { path: '/about', changefreq: 'monthly', priority: '0.5' },
@@ -143,6 +142,10 @@ export async function generateSubSitemap(name, env) {
         ...categoryEntries,
       ])
     );
+  }
+
+  if (name === 'answer-keys') {
+    return xmlResponse(renderUrlset(ANSWER_KEY_EXAMS.map((exam) => ({ loc: base + calculatorPath(exam) }))));
   }
 
   if (name === 'jobs') {
@@ -243,24 +246,7 @@ export async function generateSubSitemap(name, env) {
   }
 
   if (name === 'exams') {
-    if (!dbReady) return xmlResponse([]);
-    try {
-      const result = await neonQuery(env,
-        `SELECT e.slug,MAX(i.updated_at)::date AS lastmod
-         FROM exams e JOIN exam_instances i ON i.exam_id=e.exam_id AND i.status='ACTIVE'
-         WHERE e.publication_status='PUBLISHED'
-           AND EXISTS (SELECT 1 FROM exam_marking_schemes m WHERE m.exam_instance_id=i.exam_instance_id AND m.status='ACTIVE')
-           AND EXISTS (SELECT 1 FROM exam_answer_key_versions k WHERE k.exam_instance_id=i.exam_instance_id AND (k.release_date IS NULL OR k.release_date<=CURRENT_DATE))
-           AND EXISTS (SELECT 1 FROM exam_parser_configs p WHERE p.exam_id=e.exam_id AND p.parser_key=e.parser_key AND p.enabled=TRUE AND p.usage_review_status='APPROVED')
-         GROUP BY e.slug ORDER BY e.slug`);
-      return xmlResponse((result.rows || []).map((row) => ({
-        loc: `${base}/marks-calculator/${row.slug}/`,
-        lastmod: isoDateOnly(row.lastmod) || today,
-        changefreq: 'weekly', priority: '0.8',
-      })));
-    } catch {
-      return sitemapUnavailableResponse();
-    }
+    return xmlResponse(renderUrlset([]));
   }
 
   if (name === 'guides') {

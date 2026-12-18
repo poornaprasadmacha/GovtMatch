@@ -49,6 +49,12 @@ const MIME_TYPES = {
  */
 function resolveFunctionRoute(pathname) {
   const lowerPath = pathname.toLowerCase();
+  if (lowerPath === '/answer-key-calculator' || lowerPath === '/answer-key-calculator/') {
+    return { file: path.join(FUNCTIONS_DIR, 'answer-key-calculator', 'index.js'), params: {} };
+  }
+  if (lowerPath.startsWith('/answer-key-calculator/')) {
+    return { file: path.join(FUNCTIONS_DIR, 'answer-key-calculator', '[[path]].js'), params: {} };
+  }
   if (lowerPath === '/') {
     const idx = path.join(FUNCTIONS_DIR, 'index.js');
     if (fs.existsSync(idx)) return { file: idx, params: {} };
@@ -118,6 +124,11 @@ export function createAppServer(customEnv = {}) {
   return http.createServer(async (req, res) => {
     const reqUrl = new URL(req.url, `http://${req.headers.host || 'localhost:8788'}`);
     const pathname = reqUrl.pathname;
+    if (/^\/marks-calculator\/?$/i.test(pathname) || /^\/(?:rank-predictor|answer-key-analyzer|exam-analysis)\/?$/i.test(pathname)) {
+      res.writeHead(301, { Location: '/answer-key-calculator' });
+      res.end();
+      return;
+    }
 
     // 1. Pages Function API / Sitemap
     const route = resolveFunctionRoute(pathname);
@@ -198,7 +209,7 @@ export function createAppServer(customEnv = {}) {
     const ext = path.extname(filePath).toLowerCase();
     const resHeaders = { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' };
     if (ext === '.html') {
-      resHeaders['Content-Security-Policy'] = "default-src 'self'; script-src 'self' https://accounts.google.com https://checkout.razorpay.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.googleusercontent.com https://*.gstatic.com; connect-src 'self' https://accounts.google.com https://*.googleapis.com https://api.razorpay.com https://lumberjack.razorpay.com; frame-src https://accounts.google.com https://api.razorpay.com https://checkout.razorpay.com; base-uri 'self'; form-action 'self';";
+      resHeaders['Content-Security-Policy'] = "default-src 'self'; script-src 'self' https://accounts.google.com https://checkout.razorpay.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://cdn.digialm.com https://ssc.digialm.com https://rrb.digialm.com https://*.googleusercontent.com https://*.gstatic.com; connect-src 'self' https://accounts.google.com https://*.googleapis.com https://api.razorpay.com https://lumberjack.razorpay.com; frame-src https://accounts.google.com https://api.razorpay.com https://checkout.razorpay.com; base-uri 'self'; form-action 'self';";
     }
     res.writeHead(200, resHeaders);
     fs.createReadStream(filePath).pipe(res);

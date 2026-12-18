@@ -4,8 +4,8 @@
  * Strictly NEVER caches auth, private profiles, payments, eligibility evaluations, or admin APIs.
  */
 
-const SHELL_CACHE = 'gm-shell-v27';
-const PUBLIC_API_CACHE = 'gm-public-api-v27';
+const SHELL_CACHE = 'gm-shell-v32';
+const PUBLIC_API_CACHE = 'gm-public-api-v32';
 
 const PRECACHE_URLS = [
   '/',
@@ -14,7 +14,10 @@ const PRECACHE_URLS = [
   '/organisations',
   '/tools',
   '/guides',
-  '/marks-calculator/',
+  '/answer-key-calculator',
+  '/assets/js/answer-key-calculator.js',
+  '/assets/js/answer-key-catalog.js',
+  '/assets/js/response-sheet-providers.js',
   '/pricing',
   '/manifest.webmanifest',
   '/favicon.ico',
@@ -23,6 +26,8 @@ const PRECACHE_URLS = [
   '/assets/js/score-analyzer.js',
   '/assets/js/cbt-calculator.js',
   '/assets/js/cbt-scorecard.js',
+  '/assets/js/cbt-scorecard-image.js',
+  '/assets/js/cbt-marking.js',
   '/assets/js/cbt-profile-options.js',
   '/assets/js/offline-response-sheet.js',
   '/assets/js/api.js',
