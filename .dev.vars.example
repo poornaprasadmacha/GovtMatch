@@ -5,6 +5,7 @@ APP_URL=http://localhost:8788
 
 # 1. Neon Serverless PostgreSQL (Copy pooled connection string from Neon Console)
 DATABASE_URL=postgres://user:password@ep-example-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require
+EXAM_ANALYSIS_HMAC_SECRET=replace-with-a-random-secret-of-at-least-32-characters
 
 # 2. Clerk Authentication (Copy from Clerk Dashboard -> API Keys)
 CLERK_PUBLISHABLE_KEY=pk_test_YOUR_CLERK_PUBLISHABLE_KEY

@@ -1,12 +1,76 @@
 import { mountPublicShell } from './components.js?v=20261217h';
 import { getCachedUserHint } from './auth.js?v=20261217h';
-import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261221a';
-import { renderCbtScorecard } from './cbt-scorecard.js?v=20261221a';
+import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261222a';
+import { renderCbtScorecard, renderCbtRanking } from './cbt-scorecard.js?v=20261222a';
+import { CBT_PROFILE_OPTIONS } from './cbt-profile-options.js?v=20261222a';
 
 const $ = (id) => document.getElementById(id);
 
+function mountProfileFields() {
+  const form = $('cbt-form');
+  const category = $('cbt-category').closest('.form-group');
+  const grid = document.createElement('div');
+  grid.className = 'cbt-profile-grid';
+  category.before(grid);
+  grid.append(category);
+  const fields = [
+    ['horizontal_category', 'Horizontal category', '', false],
+    ['gender', 'Gender', 'Select gender', true],
+    ['paper_language', 'Paper language', 'Select language (optional)', false],
+    ['state', 'State / UT', 'Select state / UT', true],
+  ];
+  for (const [key, label, placeholder, required] of fields) {
+    const group = document.createElement('div');
+    group.className = 'form-group' + (key === 'state' ? ' cbt-profile-grid__state' : '');
+    const caption = document.createElement('label');
+    caption.className = 'form-label';
+    caption.htmlFor = 'cbt-' + key;
+    caption.textContent = label;
+    const select = document.createElement('select');
+    select.className = 'form-control';
+    select.id = 'cbt-' + key;
+    select.required = required;
+    if (placeholder) select.append(new Option(placeholder, ''));
+    for (const value of CBT_PROFILE_OPTIONS[key]) select.append(new Option(value, value));
+    group.append(caption, select);
+    grid.append(group);
+  }
+  const consent = document.createElement('label');
+  consent.className = 'cbt-rank-consent';
+  consent.hidden = true;
+  const checkbox = document.createElement('input');
+  checkbox.type = 'checkbox';
+  checkbox.id = 'cbt-rank-consent';
+  const text = document.createElement('span');
+  text.textContent = 'Include my score and selections in community rankings';
+  consent.append(checkbox, text);
+  $('cbt-submit').before(consent);
+  fetch('/api/exam-analysis/community-rank', { cache: 'no-store' })
+    .then((response) => response.ok ? response.json() : null)
+    .then((data) => { if (data?.data?.available) consent.hidden = false; })
+    .catch(() => {});
+  return () => ({
+    category: $('cbt-category').value,
+    horizontal_category: $('cbt-horizontal_category').value,
+    gender: $('cbt-gender').value,
+    paper_language: $('cbt-paper_language').value,
+    state: $('cbt-state').value,
+    participate: checkbox.checked && !consent.hidden,
+  });
+}
+
+async function rankRequest(body) {
+  const response = await fetch('/api/exam-analysis/community-rank', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || 'Community rankings are currently unavailable.');
+  return data.data;
+}
+
 export function initCbtCalculator() {
   mountPublicShell({ activePath: '/marks-calculator/', user: getCachedUserHint() });
+  const getProfile = mountProfileFields();
   const input = $('cbt-url');
   const field = document.createElement('div');
   field.className = 'cbt-url-field';
@@ -51,12 +115,25 @@ export function initCbtCalculator() {
         throw new Error(error.message || 'The response sheet could not be retrieved. Please try again.');
       }
       const html = await response.text();
-      const analysis = await analyzeLocalResponseSheet(new File([html], 'response.html', { type: 'text/html' }));
+      const analysis = await analyzeLocalResponseSheet(new File([html], 'response.html', { type: 'text/html' }), { sourceUrl: link.toString() });
       const score = analysis.score;
-      renderCbtScorecard(result, score, $('cbt-category').value);
+      const profile = getProfile();
+      renderCbtScorecard(result, score, profile.category, analysis.header);
       result.hidden = false;
       status.textContent = 'Scorecard ready.';
       result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      const withdraw = () => rankRequest({ action: 'withdraw', response_sheet_url: link.toString() });
+      if (profile.participate) {
+        try {
+          const ranking = await rankRequest({ action: 'join', response_sheet_url: link.toString(), profile, expected_score: score.correct_count });
+          renderCbtRanking(result, ranking, withdraw);
+          $('cbt-rank-consent').checked = false;
+        } catch (error) {
+          renderCbtRanking(result, { message: error.message, canWithdraw: true }, withdraw);
+        }
+      } else if (!$('cbt-rank-consent').closest('label').hidden) {
+        renderCbtRanking(result, { canWithdraw: true }, withdraw);
+      }
     } catch (error) {
       status.textContent = error.message || 'Could not analyze this response sheet.';
     } finally {

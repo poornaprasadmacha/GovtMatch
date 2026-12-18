@@ -19,7 +19,7 @@ export function htmlToText(html) {
 }
 
 function labelValue(text, labels) {
-  const boundaries = 'Question ID|Question No\\.?|Q\\.? No\\.?|Option \\d+ ID|Status|Chosen Option|Selected Option|Section|Roll Number|Registration Number|Candidate ID|Application Number|Examination|Exam Name|Test Name|Test Date|Exam Date|Date of Exam|Test Time|Exam Time|Time of Exam|Shift(?: Name)?|Discipline|Post|Branch|Subject';
+  const boundaries = 'Question ID|Question No\\.?|Q\\.? No\\.?|Option \\d+ ID|Status|Chosen Option|Selected Option|Section|Roll Number|Registration Number|Candidate ID|Participant ID|Application Number|Participant Name|Candidate Name|Test Center Name|Test Centre Name|Examination|Exam Name|Test Name|Test Date|Exam Date|Date of Exam|Test Time|Exam Time|Time of Exam|Shift(?: Name)?|Discipline|Post|Branch|Subject';
   for (const label of labels) {
     const match = text.match(new RegExp(`(?:^|\\s)${label}\\s*:?\\s*([^|;]+?)(?=\\s+(?:${boundaries})\\s*:|$)`, 'i'));
     if (match?.[1]) return match[1].trim();
@@ -44,6 +44,10 @@ function normaliseDate(value) {
 
 function extractQuestionTables(html) {
   const tables = [];
+  const sectionLabels = Array.from(html.matchAll(/<div\b[^>]*class=["']section-lbl["'][^>]*>([\s\S]*?)<\/div>/gi),
+    (match) => ({ index: match.index, name: htmlToText(match[1]).replace(/^Section\s*:\s*/i, '') }));
+  let sectionIndex = 0;
+  let currentSection = '';
   const opens = /<table\b([^>]*)>/gi;
   let open;
   while ((open = opens.exec(html))) {
@@ -59,9 +63,10 @@ function extractQuestionTables(html) {
       if (depth === 0) {
         const after = html.slice(tags.lastIndex);
         const menu = after.match(/^\s*<table\b[^>]*class=["']menu-tbl["'][\s\S]*?<\/table>/i)?.[0] || '';
-        const sections = [...html.slice(0, open.index).matchAll(/<div\b[^>]*class=["']section-lbl["'][^>]*>([\s\S]*?)<\/div>/gi)];
-        const section = sections.length ? htmlToText(sections.at(-1)[1]).replace(/^Section\s*:\s*/i, '') : '';
-        tables.push({ html: html.slice(open.index, tags.lastIndex) + menu, section });
+        while (sectionIndex < sectionLabels.length && sectionLabels[sectionIndex].index < open.index) {
+          currentSection = sectionLabels[sectionIndex++].name;
+        }
+        tables.push({ html: html.slice(open.index, tags.lastIndex) + menu, section: currentSection });
         break;
       }
     }
@@ -78,9 +83,8 @@ function parseQuestion(chunk, index) {
   const status = labelValue(text, ['Status']);
   const chosen = labelValue(text, ['Chosen Option', 'Selected Option']);
   const optionIds = {};
-  for (let option = 1; option <= 10; option++) {
-    const id = labelValue(text, [`Option ${option} ID`]);
-    if (id) optionIds[String(option)] = id;
+  for (const match of text.matchAll(/\bOption (\d{1,2}) ID\s*:\s*([\w-]+)/gi)) {
+    if (Number(match[1]) <= 10) optionIds[match[1]] = match[2];
   }
 
   let correctOptionId = '';
@@ -135,7 +139,7 @@ export function parseDigialmResponseSheet(html) {
     throw Object.assign(new Error('Unsupported or unrecognised DigiAlm response sheet format.'), { code: 'UNSUPPORTED_FORMAT' });
   }
   const documentText = htmlToText(source.split(/<div\b[^>]*class=["']question-pnl["']/i)[0]);
-  const candidateId = labelValue(documentText, ['Roll Number', 'Registration Number', 'Candidate ID', 'Application Number']);
+  const candidateId = labelValue(documentText, ['Roll Number', 'Registration Number', 'Candidate ID', 'Participant ID', 'Application Number']);
   const questions = questionTables.map(parseQuestion);
   const sectionNames = Array.from(new Set(questions.map((q) => q.section_name)));
   const examDate = normaliseDate(labelValue(documentText, ['Test Date', 'Exam Date', 'Date of Exam']));

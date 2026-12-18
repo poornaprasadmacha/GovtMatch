@@ -178,3 +178,29 @@
 .cbt-review__legend{display:flex;gap:5px 10px;flex-wrap:wrap;margin:10px 0 0;color:var(--text-secondary);font-size:.7rem}
 @media(max-width:700px){.cbt-review__layout{grid-template-columns:1fr}.cbt-review__sidebar{order:-1}.cbt-review__grid{grid-template-columns:repeat(8,minmax(0,1fr));max-height:145px}.cbt-score-table th,.cbt-score-table td{padding:9px 8px}}
 @media(max-width:420px){.cbt-review__grid{grid-template-columns:repeat(6,minmax(0,1fr))}.cbt-review__option{align-items:flex-start;flex-direction:column}.cbt-score-heading__score{font-size:1rem;padding:8px}}
+
+.cbt-profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.cbt-profile-grid__state{grid-column:1/-1}
+.cbt-rank-consent{display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--border-teal);border-radius:var(--radius-card);background:var(--primary-light);color:var(--navy);font-size:.85rem;cursor:pointer}
+.cbt-rank-consent[hidden],.cbt-score-banner__brand[hidden]{display:none}
+.cbt-rank-consent input{accent-color:var(--primary);width:18px;height:18px;flex:none}
+.cbt-score-banner{display:flex;align-items:center;justify-content:center;min-height:78px;padding:12px 18px;margin-bottom:16px;border:1px solid var(--border-teal);border-radius:var(--radius-card);background:var(--gradient-soft);overflow:hidden}
+.cbt-score-banner__brand{display:flex;align-items:center;gap:10px;color:var(--navy);font-family:var(--font-brand)}
+.cbt-score-banner__brand img{width:34px;height:38px;object-fit:contain}
+.cbt-score-banner__image{display:block;max-width:100%;max-height:112px;object-fit:contain}
+.cbt-score-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin:0 0 22px;border:1px solid var(--border);border-radius:var(--radius-card);overflow:hidden}
+.cbt-score-details__item{padding:10px 14px;min-width:0;border-bottom:1px solid var(--border);background:var(--bg-subtle)}
+.cbt-score-details__item dt{font-size:.72rem;color:var(--text-secondary);font-weight:600}
+.cbt-score-details__item dd{margin:3px 0 0;font-size:.88rem;font-weight:600;color:var(--navy);overflow-wrap:anywhere}
+.cbt-score-table-wrap{border-color:var(--border);border-radius:var(--radius-card)}
+.cbt-score-table th{background:var(--primary-light);color:var(--primary-dark);border-bottom:1px solid var(--border-teal)}
+.cbt-score-table .cbt-score-table__total{background:var(--gradient-soft)}
+.cbt-review__detail,.cbt-review__sidebar{border-radius:var(--radius-card)}
+.cbt-review__option--correct,.cbt-review__number--correct{background:var(--primary-light);border-color:var(--border-teal);color:var(--primary-dark)}
+.cbt-ranking{margin:16px 0;padding:16px;border:1px solid var(--border-teal);border-radius:var(--radius-card);background:var(--bg-subtle)}
+.cbt-ranking h3{margin:0 0 8px;color:var(--navy);font-size:1rem}
+.cbt-ranking p{margin:8px 0;color:var(--text-secondary);font-size:.8rem;line-height:1.5}
+.cbt-ranking__row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:.85rem;color:var(--navy)}
+.cbt-ranking__row strong{color:var(--primary-dark)}
+.cbt-ranking .btn{margin-top:6px}
+@media(max-width:520px){.cbt-profile-grid,.cbt-score-details{grid-template-columns:1fr}.cbt-profile-grid__state{grid-column:auto}.cbt-score-details__item{padding:9px 12px}}

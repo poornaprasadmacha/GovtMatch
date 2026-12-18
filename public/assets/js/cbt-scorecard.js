@@ -5,8 +5,41 @@ const element = (tag, className, text) => {
   return node;
 };
 
-export function renderCbtScorecard(root, score, category) {
+export function renderCbtScorecard(root, score, category, examHeader = {}) {
   root.replaceChildren();
+  const banner = element('div', 'cbt-score-banner');
+  const brand = element('div', 'cbt-score-banner__brand');
+  const logo = element('img');
+  logo.src = '/assets/images/shield.webp';
+  logo.alt = '';
+  brand.append(logo, element('strong', '', 'GovtMatch'));
+  banner.append(brand);
+  if (examHeader.image_url) {
+    try {
+      const url = new URL(examHeader.image_url);
+      if (url.protocol === 'https:' && url.hostname === 'cdn.digialm.com' && !url.username && !url.password && !url.port) {
+        const image = element('img', 'cbt-score-banner__image');
+        image.alt = 'Exam header';
+        image.referrerPolicy = 'no-referrer';
+        image.addEventListener('error', () => { image.remove(); brand.hidden = false; });
+        image.src = url.toString();
+        brand.hidden = true;
+        banner.append(image);
+      }
+    } catch {}
+  }
+  root.append(banner);
+  const details = element('dl', 'cbt-score-details');
+  for (const [label, key] of [
+    ['Candidate name', 'candidate_name'], ['Exam', 'exam_name'], ['Exam center', 'center'],
+    ['Exam date', 'exam_date'], ['Shift', 'shift'], ['Exam time', 'exam_time'], ['Subject', 'subject'],
+  ]) {
+    if (!examHeader[key]) continue;
+    const item = element('div', 'cbt-score-details__item');
+    item.append(element('dt', '', label), element('dd', '', examHeader[key]));
+    details.append(item);
+  }
+  if (details.childElementCount) root.append(details);
   const heading = element('div', 'cbt-score-heading');
   const title = element('div');
   title.append(element('h2', '', 'Your scorecard'), element('p', '', `Category: ${category} · +1 correct, 0 wrong`));
@@ -59,6 +92,39 @@ export function renderCbtScorecard(root, score, category) {
   root.append(actions, panel);
 }
 
+export function renderCbtRanking(root, ranking, onWithdraw) {
+  const panel = element('section', 'cbt-ranking');
+  panel.append(element('h3', '', 'Community ranking'));
+  if (ranking.message) panel.append(element('p', '', ranking.message));
+  for (const group of ranking.groups || []) {
+    if (!group.available) continue;
+    const row = element('div', 'cbt-ranking__row');
+    row.append(element('span', '', group.label), element('strong', '', `#${group.rank} of ${group.participants}`));
+    panel.append(row);
+  }
+  if (ranking.joined) {
+    panel.append(element('p', '', `Rankings compare participating candidates with the same question set and answer key. At least ${ranking.minimum_sample_size} participants are needed for each rank.`));
+  }
+  if (ranking.joined || ranking.canWithdraw) {
+    const remove = element('button', 'btn btn--secondary', 'Remove my ranking entry');
+    remove.type = 'button';
+    remove.addEventListener('click', async () => {
+      remove.disabled = true;
+      try {
+        const result = await onWithdraw();
+        panel.replaceChildren(element('p', '', result?.removed ? 'Your ranking entry was removed.' : 'No ranking entry was found for this sheet.'));
+      } catch (error) {
+        panel.append(element('p', '', error.message || 'Could not remove your entry. Please try again.'));
+        remove.disabled = false;
+      }
+    });
+    panel.append(remove);
+  }
+  const actions = root.querySelector('.cbt-score-actions');
+  if (actions) actions.before(panel);
+  else root.append(panel);
+}
+
 function renderReview(panel, questions) {
   if (!questions.length) { panel.append(element('p', '', 'No answers are available to review.')); return; }
   let index = 0;
@@ -108,7 +174,7 @@ function renderReview(panel, questions) {
     buttons.forEach((button, i) => { button.hidden = !indices.includes(i); button.setAttribute('aria-current', String(i === index)); });
   }
   section.addEventListener('change', () => { index = visible()[0] ?? 0; show(); });
-  const legend = element('p', 'cbt-review__legend', 'Green · Correct   Red · Incorrect   Grey · Skipped');
+  const legend = element('p', 'cbt-review__legend', 'Teal · Correct   Red · Incorrect   Grey · Skipped');
   if (questions.some((q) => q.result === 'UNRESOLVED')) legend.append(element('span', '', 'Amber · Unverified'));
   sidebar.append(section, grid, legend);
   layout.append(detail, sidebar);

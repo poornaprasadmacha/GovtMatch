@@ -11,6 +11,56 @@ function displayText(node) {
   return textOf(copy);
 }
 
+function findHeaderImage(source, sourceUrl) {
+  if (!sourceUrl) return '';
+  const header = source.split(/<table\b[^>]*class=["'][^"']*\bquestionRowTbl\b/i)[0];
+  const candidates = [];
+  for (const [tag] of header.matchAll(/<img\b[^>]*>/gi)) {
+    const src = tag.match(/\ssrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/i);
+    if (!src) continue;
+    try {
+      const path = (src[1] || src[2] || src[3]).replace(/&amp;/gi, '&').replace(/^\/\/per\//i, '/per/');
+      const url = new URL(path, sourceUrl);
+      if (url.protocol !== 'https:' || url.hostname !== 'cdn.digialm.com' || url.username || url.password || url.port ||
+          !/^\/+per\/g\d+\/pub\/\d+\//i.test(url.pathname)) continue;
+      const width = Number(tag.match(/\swidth\s*=\s*["']?(\d+)/i)?.[1] || 0);
+      const height = Number(tag.match(/\sheight\s*=\s*["']?(\d+)/i)?.[1] || 0);
+      const described = /banner|header|logo|masthead|organisation|organization/i.test(tag);
+      if ((width && width < 100) || (height && height < 25) || (!described && width < 120)) continue;
+      candidates.push({ url: url.toString(), score: (described ? 1000 : 0) + width });
+    } catch {}
+  }
+  return candidates.sort((a, b) => b.score - a.score)[0]?.url || '';
+}
+
+function readSheetHeader(document) {
+  const firstQuestion = document.querySelector('table.questionRowTbl');
+  if (!firstQuestion) return {};
+  const labels = {
+    candidate_name: /^(?:participant|candidate) name$/i,
+    exam_name: /^(?:examination|exam name|test name|examination name)$/i,
+    center: /^(?:(?:test|exam|examination) cent(?:er|re)(?: name)?|cent(?:er|re) name)$/i,
+    exam_date: /^(?:test date|exam date|date of exam|examination date)$/i,
+    exam_time: /^(?:test time|exam time|time of exam|examination time)$/i,
+    shift: /^(?:shift|shift name|exam shift|test shift)$/i,
+    subject: /^(?:subject|discipline|post|branch)$/i,
+  };
+  const values = {};
+  for (const row of document.querySelectorAll('tr')) {
+    if (!(row.compareDocumentPosition(firstQuestion) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+    const cells = Array.from(row.children).filter((cell) => /^(TD|TH)$/.test(cell.tagName));
+    for (let i = 0; i < cells.length; i++) {
+      const text = displayText(cells[i]);
+      const match = text.match(/^([^:]{2,45}?)\s*:\s*(.*)$/);
+      const label = (match ? match[1] : text).trim();
+      const value = (match?.[2] || (match && match[2] ? '' : displayText(cells[i + 1])) || '').trim();
+      if (!value || value.length > 160) continue;
+      for (const [key, pattern] of Object.entries(labels)) if (!values[key] && pattern.test(label)) values[key] = value;
+    }
+  }
+  return values;
+}
+
 function fieldValue(text, label) {
   const boundaries = 'Question ID|Question No\\.?|Q\\.? No\\.?|Option \\d+ ID|Status|Chosen Option|Selected Option|Section|Roll Number|Registration Number|Candidate ID|Application Number|Examination|Exam Name|Test Name|Test Date|Exam Date|Date of Exam|Test Time|Exam Time|Time of Exam|Shift(?: Name)?|Discipline|Post|Branch|Subject';
   const match = text.match(new RegExp(`(?:^|\\s)${label}\\s*:?\\s*([^|;]+?)(?=\\s+(?:${boundaries})\\s*:|$)`, 'i'));
@@ -77,15 +127,18 @@ function parseQuestion(table, index) {
   };
 }
 
-export async function analyzeLocalResponseSheet(file) {
+export async function analyzeLocalResponseSheet(file, { sourceUrl = '' } = {}) {
   if (!(file instanceof File)) throw new Error('Choose a downloaded response sheet file.');
   if (file.size > MAX_FILE_SIZE) throw new Error('Response sheet files must be 3 MB or smaller.');
   if (!/\.(?:html?|xhtml)$/i.test(file.name) && !/^(?:text\/html|application\/xhtml\+xml)$/i.test(file.type)) {
     throw new Error('For offline analysis, choose the response sheet saved as an HTML file.');
   }
-  const source = (await file.text()).replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
+  const rawSource = await file.text();
+  const headerImage = findHeaderImage(rawSource, sourceUrl);
+  const source = rawSource.replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
     .replace(/\s(?:src|srcset|href|poster|data)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
   const document = new DOMParser().parseFromString(source, 'text/html');
+  const header = { ...readSheetHeader(document), image_url: headerImage };
   const tables = Array.from(document.querySelectorAll('table.questionRowTbl'));
   if (!tables.length) throw new Error('This file is not a supported DigiAlm HTML response sheet.');
   const questions = tables.map(parseQuestion);
@@ -131,6 +184,7 @@ export async function analyzeLocalResponseSheet(file) {
   };
   return {
     offline: true,
+    header,
     exam: { exam_name: examName },
     metadata: { discipline_name: discipline, category: '' },
     score,
