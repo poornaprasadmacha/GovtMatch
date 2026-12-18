@@ -2,6 +2,15 @@ const MAX_FILE_SIZE = 3 * 1024 * 1024;
 
 const textOf = (node) => String(node?.textContent || '').replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
 
+function displayText(node) {
+  if (!node) return '';
+  const copy = node.cloneNode(true);
+  for (const image of copy.querySelectorAll('img')) image.replaceWith(document.createTextNode(image.alt || ''));
+  for (const lineBreak of copy.querySelectorAll('br')) lineBreak.replaceWith(document.createTextNode(' '));
+  for (const block of copy.querySelectorAll('p, div, li')) block.append(document.createTextNode(' '));
+  return textOf(copy);
+}
+
 function fieldValue(text, label) {
   const boundaries = 'Question ID|Question No\\.?|Q\\.? No\\.?|Option \\d+ ID|Status|Chosen Option|Selected Option|Section|Roll Number|Registration Number|Candidate ID|Application Number|Examination|Exam Name|Test Name|Test Date|Exam Date|Date of Exam|Test Time|Exam Time|Time of Exam|Shift(?: Name)?|Discipline|Post|Branch|Subject';
   const match = text.match(new RegExp(`(?:^|\\s)${label}\\s*:?\\s*([^|;]+?)(?=\\s+(?:${boundaries})\\s*:|$)`, 'i'));
@@ -42,6 +51,15 @@ function parseQuestion(table, index) {
   const letter = chosen.match(/^([A-J])$/i)?.[1]?.toUpperCase();
   const chosenOptionId = optionIds[optionNumber] || (letter ? optionIds[String(letter.charCodeAt(0) - 64)] : '') || (Object.values(optionIds).includes(chosen) ? chosen : '');
   const needsVerification = !status || (!unanswered && (!chosenOptionId || !correctOptionId));
+  const cells = Array.from(table.querySelectorAll('td'));
+  const numberCell = cells.findIndex((cell) => /^Q\.\d+$/i.test(textOf(cell)));
+  const questionText = numberCell >= 0 ? displayText(cells[numberCell + 1]) : '';
+  const options = Array.from(table.querySelectorAll('.rightAns, .wrngAns')).map((cell) => {
+    const label = textOf(cell);
+    const optionLetter = label.match(/^([A-J])[.)]/i)?.[1]?.toUpperCase() || '';
+    const id = optionLetter ? optionIds[String(optionLetter.charCodeAt(0) - 64)] : '';
+    return { text: displayText(cell), correct: cell.classList.contains('rightAns'), selected: Boolean(!unanswered && id && id === chosenOptionId) };
+  });
   return {
     question_number: questionNumber,
     question_id: questionId,
@@ -50,6 +68,8 @@ function parseQuestion(table, index) {
     correct_option_id: correctOptionId,
     response_status: unanswered ? 'UNANSWERED' : !chosenOptionId ? 'UNKNOWN' : 'ANSWERED',
     parse_status: needsVerification ? 'NEEDS_VERIFICATION' : 'PARSED',
+    question_text: questionText,
+    options,
   };
 }
 
@@ -86,7 +106,7 @@ export async function analyzeLocalResponseSheet(file) {
   const examName = fieldValue(parsedText, 'Examination') || fieldValue(parsedText, 'Exam Name') || fieldValue(parsedText, 'Test Name') || file.name.replace(/\.[^.]+$/, '');
   const discipline = fieldValue(parsedText, 'Discipline') || fieldValue(parsedText, 'Post') || fieldValue(parsedText, 'Branch') || fieldValue(parsedText, 'Subject');
   const hasAnswerKey = questions.some((question) => question.correct_option_id);
-  if (!hasAnswerKey) throw new Error('This response sheet does not show correct-answer markers. Connect to the exam setup to check answers.');
+  if (!hasAnswerKey) throw new Error('This response sheet does not include a visible answer key, so marks cannot be calculated.');
   const score = {
     total_questions: questions.length,
     correct_count: counts.correct,
@@ -103,7 +123,7 @@ export async function analyzeLocalResponseSheet(file) {
     bonus_marks: null,
     verification_status: counts.unresolved ? 'NEEDS_VERIFICATION' : 'OFFLINE_ANALYSIS',
     sections: Array.from(sections.values()),
-    question_results: questions.map((question) => ({ question_number: question.question_number, section_name: question.section_name, result: question.response_status === 'UNANSWERED' ? 'UNATTEMPTED' : question.parse_status !== 'PARSED' ? 'UNRESOLVED' : question.chosen_option_id.trim().toUpperCase() === question.correct_option_id.trim().toUpperCase() ? 'CORRECT' : 'INCORRECT' })),
+    question_results: questions.map((question) => ({ question_number: question.question_number, section_name: question.section_name, question_text: question.question_text, options: question.options, result: question.response_status === 'UNANSWERED' ? 'UNATTEMPTED' : question.parse_status !== 'PARSED' ? 'UNRESOLVED' : question.chosen_option_id.trim().toUpperCase() === question.correct_option_id.trim().toUpperCase() ? 'CORRECT' : 'INCORRECT' })),
   };
   return {
     offline: true,

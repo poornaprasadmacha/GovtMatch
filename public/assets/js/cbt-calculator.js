@@ -1,11 +1,33 @@
 import { mountPublicShell } from './components.js?v=20261217h';
 import { getCachedUserHint } from './auth.js?v=20261217h';
-import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261220a';
+import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261221a';
+import { renderCbtScorecard } from './cbt-scorecard.js?v=20261221a';
 
 const $ = (id) => document.getElementById(id);
 
 export function initCbtCalculator() {
   mountPublicShell({ activePath: '/marks-calculator/', user: getCachedUserHint() });
+  const input = $('cbt-url');
+  const field = document.createElement('div');
+  field.className = 'cbt-url-field';
+  input.before(field);
+  const paste = document.createElement('button');
+  paste.type = 'button';
+  paste.className = 'cbt-url-field__paste';
+  paste.setAttribute('aria-label', 'Paste response sheet link');
+  paste.title = 'Paste response sheet link';
+  paste.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1" fill="var(--bg-card)"/></svg>';
+  field.append(input, paste);
+  paste.addEventListener('click', async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text.trim()) input.value = text.trim();
+      input.focus();
+    } catch {
+      input.focus();
+      $('cbt-status').textContent = 'Paste the link into the field using your device’s paste command.';
+    }
+  });
   $('cbt-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     const button = $('cbt-submit');
@@ -31,28 +53,9 @@ export function initCbtCalculator() {
       const html = await response.text();
       const analysis = await analyzeLocalResponseSheet(new File([html], 'response.html', { type: 'text/html' }));
       const score = analysis.score;
-      const metrics = [
-        ['Total questions', score.total_questions],
-        ['Attempted', score.attempted_count],
-        ['Unanswered', score.unattempted_count],
-        ['Correct', score.correct_count],
-        ['Incorrect', score.incorrect_count],
-        ['Total score', `${score.correct_count} / ${score.total_questions}`],
-      ];
-      if (score.unresolved_count) metrics.push(['Needs checking', score.unresolved_count]);
-      $('cbt-metrics').replaceChildren(...metrics.map(([label, value]) => {
-        const item = document.createElement('div');
-        item.className = 'cbt-calculator__metric';
-        const name = document.createElement('span');
-        name.textContent = label;
-        const number = document.createElement('strong');
-        number.textContent = String(value);
-        item.append(name, number);
-        return item;
-      }));
-      result.querySelector('h2').textContent = `Your score · ${$('cbt-category').value}`;
+      renderCbtScorecard(result, score, $('cbt-category').value);
       result.hidden = false;
-      status.textContent = score.unresolved_count ? 'Some answers could not be checked. The score includes confirmed correct answers only.' : '';
+      status.textContent = 'Scorecard ready.';
       result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } catch (error) {
       status.textContent = error.message || 'Could not analyze this response sheet.';
