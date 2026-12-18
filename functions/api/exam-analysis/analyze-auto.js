@@ -4,6 +4,8 @@ import { jsonResponse } from '../../_shared/security.js';
 import { allowExamRequest } from '../../_shared/examAnalyzer/rateLimit.js';
 import { getResponseSheetParser } from '../../_shared/examAnalyzer/parserRegistry.js';
 import { validateResponseSheetUrl, fetchApprovedResponseSheet } from '../../_shared/examAnalyzer/secureFetch.js';
+import { parseDigialmResponseSheet } from '../../_shared/examAnalyzer/parsers/digialm.js';
+import { publicSheetSummary } from '../../_shared/examAnalyzer/publicSheetSummary.js';
 
 const asArray = (value) => Array.isArray(value) ? value : typeof value === 'string' ? JSON.parse(value || '[]') : [];
 const normalize = (value) => String(value || '').toLowerCase()
@@ -89,6 +91,25 @@ export async function onRequestPost({ request, env }) {
   try { body = await request.clone().json(); } catch { return jsonResponse({ error: 'BAD_REQUEST', message: 'Send valid JSON.' }, 400); }
   const responseUrl = String(body.response_sheet_url || '').trim();
   if (!responseUrl) return jsonResponse({ error: 'BAD_REQUEST', message: 'Paste a response sheet link.' }, 400);
+
+  // Public DigiAlm sheets can provide answer counts directly from their embedded key.
+  // Keep this path independent of database configuration and never persist candidate data.
+  try {
+    const url = new URL(responseUrl);
+    if (url.hostname === 'cdn.digialm.com' && /^\/+per\/g\d+\/pub\/\d+\/touchstone\/AssessmentQPHTMLMode1\//i.test(url.pathname)) {
+      const html = await fetchApprovedResponseSheet(responseUrl, {
+        allowedHostnames: ['cdn.digialm.com'],
+        allowedUrlPrefixes: ['/per/', '//per/'],
+      });
+      const parsed = parseDigialmResponseSheet(html);
+      if (!parsed.questions.some((question) => question.correct_option_id)) {
+        return jsonResponse({ error: 'ANSWER_KEY_MISSING', message: 'This sheet does not show correct answers.' }, 422);
+      }
+      return jsonResponse({ data: publicSheetSummary(parsed) }, 200, { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow' });
+    }
+  } catch (err) {
+    if (err.code) return jsonResponse({ error: err.code, message: err.message }, err.status || 422, { 'Cache-Control': 'no-store' });
+  }
 
   let candidates;
   try {

@@ -106,7 +106,7 @@ function setCurrentResult(result) {
   const status = result.verification?.status || result.score?.verification_status || 'NEEDS_VERIFICATION';
   $('result-verification').textContent = status === 'VERIFIED'
     ? `Verified against a ${result.answer_key_version?.status || 'published'} answer key and configured marking scheme.`
-    : status === 'OFFLINE_ANALYSIS' ? 'Correct, incorrect and unanswered counts were read from the response sheet. CBT marks and rank need the exam marking scheme and participant data.'
+    : status === 'OFFLINE_ANALYSIS' ? 'Answer counts were read from the response sheet. CBT marks need the exam marking scheme and rank needs participant data.'
     : status === 'MANUAL_UNVERIFIED' ? 'Personal estimate only. Manual results are not verified or ranked.'
       : status === 'NEEDS_ANSWER_KEY' ? 'Response data parsed, but an approved answer key is not available. No final score is shown.'
         : 'Some response data needs verification. Unresolved answers are not counted as wrong.';

@@ -57,7 +57,11 @@ function extractQuestionTables(html) {
       if (/^<\s*\/table/i.test(tag[0])) depth--;
       else depth++;
       if (depth === 0) {
-        tables.push(html.slice(open.index, tags.lastIndex));
+        const after = html.slice(tags.lastIndex);
+        const menu = after.match(/^\s*<table\b[^>]*class=["']menu-tbl["'][\s\S]*?<\/table>/i)?.[0] || '';
+        const sections = [...html.slice(0, open.index).matchAll(/<div\b[^>]*class=["']section-lbl["'][^>]*>([\s\S]*?)<\/div>/gi)];
+        const section = sections.length ? htmlToText(sections.at(-1)[1]).replace(/^Section\s*:\s*/i, '') : '';
+        tables.push({ html: html.slice(open.index, tags.lastIndex) + menu, section });
         break;
       }
     }
@@ -65,11 +69,12 @@ function extractQuestionTables(html) {
   return tables;
 }
 
-function parseQuestion(table, index) {
+function parseQuestion(chunk, index) {
+  const table = typeof chunk === 'string' ? chunk : chunk.html;
   const text = htmlToText(table);
   const qid = labelValue(text, ['Question ID']) || `question-${index + 1}`;
-  const questionNumber = labelValue(text, ['Question No\\.?', 'Q\\.? No\\.?']) || String(index + 1);
-  const section = labelValue(text, ['Section']) || 'Uncategorised';
+  const questionNumber = labelValue(text, ['Question No\\.?', 'Q\\.? No\\.?']) || text.match(/^Q\.(\d+)/i)?.[1] || String(index + 1);
+  const section = labelValue(text, ['Section']) || chunk.section || 'Uncategorised';
   const status = labelValue(text, ['Status']);
   const chosen = labelValue(text, ['Chosen Option', 'Selected Option']);
   const optionIds = {};
@@ -85,6 +90,8 @@ function parseQuestion(table, index) {
     const classes = cell[2].match(/\bclass\s*=\s*(["'])(.*?)\1/i)?.[2] || '';
     if (!classes.split(/\s+/).includes('rightAns')) continue;
     const cellText = htmlToText(cell[3]);
+    const letter = cellText.match(/^([A-J])[.)]\s*/i)?.[1]?.toUpperCase();
+    if (letter) { correctOptionId = optionIds[String(letter.charCodeAt(0) - 64)] || ''; if (correctOptionId) break; }
     const optionNumber = cellText.match(/(?:option|answer)\s*(?:no\.?\s*)?[:#-]?\s*(\d+)/i)?.[1];
     if (optionNumber && optionIds[optionNumber]) {
       correctOptionId = optionIds[optionNumber];
@@ -102,7 +109,8 @@ function parseQuestion(table, index) {
   const chosenInputValue = chosenInput.match(/\bvalue\s*=\s*(["'])(.*?)\1/i)?.[2] || '';
   const selected = chosen || chosenInputValue;
   const optionIndex = selected.match(/^(?:OPTION\s*)?(\d+)$/i)?.[1] || '';
-  const selectedId = optionIds[optionIndex] || (Object.values(optionIds).includes(selected) ? selected : '');
+  const optionLetter = selected.match(/^([A-J])$/i)?.[1]?.toUpperCase();
+  const selectedId = optionIds[optionIndex] || (optionLetter ? optionIds[String(optionLetter.charCodeAt(0) - 64)] : '') || (Object.values(optionIds).includes(selected) ? selected : '');
   const lowerStatus = status.toLowerCase();
   const isUnattempted = /not answered|unanswered|not attempted|unattempted/.test(lowerStatus);
   const isReview = /review/.test(lowerStatus);
@@ -126,7 +134,7 @@ export function parseDigialmResponseSheet(html) {
   if (!questionTables.length) {
     throw Object.assign(new Error('Unsupported or unrecognised DigiAlm response sheet format.'), { code: 'UNSUPPORTED_FORMAT' });
   }
-  const documentText = htmlToText(source);
+  const documentText = htmlToText(source.split(/<div\b[^>]*class=["']question-pnl["']/i)[0]);
   const candidateId = labelValue(documentText, ['Roll Number', 'Registration Number', 'Candidate ID', 'Application Number']);
   const questions = questionTables.map(parseQuestion);
   const sectionNames = Array.from(new Set(questions.map((q) => q.section_name)));

@@ -9,10 +9,12 @@ function fieldValue(text, label) {
 }
 
 function parseQuestion(table, index) {
-  const text = Array.from(table.querySelectorAll('tr, p, div')).map(textOf).filter(Boolean).join(' ');
+  const menu = table.nextElementSibling?.matches('table.menu-tbl') ? table.nextElementSibling : null;
+  const text = [textOf(table), menu ? Array.from(menu.querySelectorAll('tr')).map(textOf).join(' ') : ''].join(' ');
   const questionId = fieldValue(text, 'Question ID') || `question-${index + 1}`;
   const questionNumber = fieldValue(text, 'Question No\\.?') || fieldValue(text, 'Q\\.? No\\.?') || String(index + 1);
-  const sectionName = fieldValue(text, 'Section') || 'Uncategorised';
+  const labels = Array.from(table.ownerDocument.querySelectorAll('.section-lbl')).filter((label) => label.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING);
+  const sectionName = fieldValue(text, 'Section') || (labels.length ? textOf(labels.at(-1)).replace(/^Section\s*:\s*/i, '') : '') || 'Uncategorised';
   const status = fieldValue(text, 'Status');
   const chosen = fieldValue(text, 'Chosen Option') || fieldValue(text, 'Selected Option');
   const optionIds = {};
@@ -24,6 +26,8 @@ function parseQuestion(table, index) {
   let correctOptionId = '';
   for (const cell of table.querySelectorAll('.rightAns')) {
     const cellText = textOf(cell);
+    const letter = cellText.match(/^([A-J])[.)]/i)?.[1]?.toUpperCase();
+    if (letter && optionIds[String(letter.charCodeAt(0) - 64)]) { correctOptionId = optionIds[String(letter.charCodeAt(0) - 64)]; break; }
     const optionNumber = cellText.match(/(?:option|answer)\s*(?:no\.?\s*)?[:#-]?\s*(\d+)/i)?.[1];
     if (optionNumber && optionIds[optionNumber]) { correctOptionId = optionIds[optionNumber]; break; }
     const optionId = cellText.match(/(?:option\s*)?id\s*[:#-]\s*([\w-]+)/i)?.[1];
@@ -34,7 +38,8 @@ function parseQuestion(table, index) {
   const lowerStatus = status.toLowerCase();
   const unanswered = /not answered|unanswered|not attempted|unattempted/.test(lowerStatus);
   const optionNumber = chosen.match(/^(?:OPTION\s*)?(\d+)$/i)?.[1] || '';
-  const chosenOptionId = optionIds[optionNumber] || (Object.values(optionIds).includes(chosen) ? chosen : '');
+  const letter = chosen.match(/^([A-J])$/i)?.[1]?.toUpperCase();
+  const chosenOptionId = optionIds[optionNumber] || (letter ? optionIds[String(letter.charCodeAt(0) - 64)] : '') || (Object.values(optionIds).includes(chosen) ? chosen : '');
   const needsVerification = !status || (!unanswered && (!chosenOptionId || !correctOptionId));
   return {
     question_number: questionNumber,
