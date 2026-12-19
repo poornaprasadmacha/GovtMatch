@@ -7,7 +7,15 @@
 
 /admin/*
   X-Robots-Tag: noindex, nofollow
-  Cache-Control: no-store
+  Cache-Control: private, no-store
+
+/my-exam-scores
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: private, no-store
+
+/login
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: private, no-store
 
 /dashboard
   X-Robots-Tag: noindex, nofollow

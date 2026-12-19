@@ -1,8 +1,8 @@
-import { mountPublicShell } from './components.js?v=20261217h';
+import { mountPublicShell } from './components.js?v=20261226e';
 import { getCachedUserHint } from './auth.js?v=20261217h';
 import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261226b';
-import { renderCbtScorecard } from './cbt-scorecard.js?v=20261226b';
-import { findCalculator, isCompatibleCalculator, matchCalculator } from './answer-key-catalog.js?v=20261223a';
+import { renderCbtScorecard } from './cbt-scorecard.js?v=20261226d';
+import { findCalculator, isCompatibleCalculator, matchCalculator } from './answer-key-catalog.js?v=20261226f';
 import { isDigiAlmSheetUrl } from './response-sheet-providers.js?v=20261226b';
 
 async function readSheet(response) {

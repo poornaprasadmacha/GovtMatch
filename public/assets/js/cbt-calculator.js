@@ -1,4 +1,4 @@
-import { mountPublicShell } from './components.js?v=20261217h';
+import { mountPublicShell } from './components.js?v=20261226e';
 import { getCachedUserHint } from './auth.js?v=20261217h';
 import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261226b';
 import { renderCbtScorecard, renderCbtRanking } from './cbt-scorecard.js?v=20261226b';

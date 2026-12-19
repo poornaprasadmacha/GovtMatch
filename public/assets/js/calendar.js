@@ -4,7 +4,7 @@
 
 import { apiRequest, getConfig } from './api.js?v=20261217h';
 import { requireUserSession, logoutUser } from './auth.js?v=20261217h';
-import { mountUserShell, renderEmptyState } from './components.js?v=20261217h';
+import { mountUserShell, renderEmptyState } from './components.js?v=20261226e';
 import { esc, formatDate, downloadIcsEvent } from './utils.js?v=20261217h';
 
 export async function initCalendarPage() {

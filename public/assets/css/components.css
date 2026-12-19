@@ -1106,7 +1106,7 @@ textarea.form-control {
 }
 
 .seo-breadcrumbs a:hover {
-  text-decoration: underline;
+  text-decoration: none;
 }
 
 .sticky-bottom-actions {

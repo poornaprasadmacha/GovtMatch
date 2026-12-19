@@ -1,7 +1,7 @@
 import { executeDbAction, isDatabaseConfigured } from '../_shared/database.js';
 import { CATEGORY_LANDINGS, QUALIFICATION_LANDINGS, BRANCH_LANDINGS, getCanonicalBase } from '../_shared/seoCatalog.js';
 import { enrichJobForSeo, filterJobsByCategory, todayIstDateStr } from '../_shared/jobMatcher.js';
-import { renderJobDetailSsrPage, renderJobsDirectorySsrPage } from '../_shared/ssr.js';
+import { htmlResponse, renderJobDetailSsrPage, renderJobsDirectorySsrPage } from '../_shared/ssr.js';
 import {
   cachedHtmlResponse,
   checkCanonicalUrlRedirect,
@@ -33,7 +33,7 @@ export async function onRequestGet({ request, env, params, waitUntil }) {
         </div>`;
 
       // Index category pages only when verified jobs exist (or 'latest' canonical anchor)
-      const isIndexable = matched.length > 0 || slug === 'latest';
+      const isIndexable = matched.length > 0;
       const html = renderJobsDirectorySsrPage({
         env,
         jobs: matched,
@@ -56,11 +56,10 @@ export async function onRequestGet({ request, env, params, waitUntil }) {
   }
 
   // 2. Individual Job Detail Page (/jobs/{job-slug})
-  if (!isDatabaseConfigured(env)) {
-    return temporaryDbUnavailableResponse(env);
-  }
+  if (!isDatabaseConfigured(env)) return notFoundResponse(env, 'Recruitment Notification Not Found');
 
-  return serveCachedSsr(request, `job/${encodeURIComponent(slug)}`, 180, waitUntil, async () => {
+  // Read the current vacancy on each request so closing and cancellation take effect immediately.
+  {
     const url = new URL(request.url);
     const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
     const base = getCanonicalBase(env);
@@ -85,7 +84,7 @@ export async function onRequestGet({ request, env, params, waitUntil }) {
     }
 
     const enriched = enrichJobForSeo(jobData, env);
-    if (enriched.publication_status === 'DRAFT' || enriched.publication_status === 'UNDER_REVIEW') {
+    if (enriched.publication_status !== 'PUBLISHED') {
       return notFoundResponse(env, 'Recruitment Notification Not Found');
     }
 
@@ -106,6 +105,10 @@ export async function onRequestGet({ request, env, params, waitUntil }) {
       relatedUpdates: enriched.updates || [],
       env,
     });
-    return cachedHtmlResponse(html, 180, enriched.indexable !== false);
-  });
+    const indexable = enriched.indexable !== false && !['CLOSED', 'CANCELLED', 'ARCHIVED'].includes(enriched.computed_application_status);
+    return htmlResponse(html, 200, {
+      'Cache-Control': 'public, max-age=0, must-revalidate',
+      ...(indexable ? {} : { 'X-Robots-Tag': 'noindex, follow' }),
+    });
+  }
 }

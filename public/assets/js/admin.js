@@ -4,7 +4,7 @@
 
 import { apiRequest, getConfig } from './api.js?v=20261217h';
 import { requireAdminSession, logoutUser } from './auth.js?v=20261217h';
-import { mountAdminShell, renderEligibilityBadge } from './components.js?v=20261217h';
+import { mountAdminShell, renderEligibilityBadge } from './components.js?v=20261226e';
 import { esc, formatDate, showToast, confirmAction, safeJson } from './utils.js?v=20261217h';
 
 export async function initAdminPage(pageKey, pageTitle) {
@@ -281,6 +281,8 @@ async function renderNotificationWizard(root, config) {
         <div class="form-group"><label class="form-label">Scope</label><select class="form-control p-scope" required><option value="">Select scope</option><option value="CENTRAL">CENTRAL</option><option value="STATE">STATE</option><option value="PSU">PSU</option><option value="AUTONOMOUS">AUTONOMOUS</option></select></div>
         <div class="form-group"><label class="form-label">Employment Type</label><select class="form-control p-employment-type" required><option value="">Select from notice</option>${employmentTypes.map((type) => `<option>${esc(type)}</option>`).join('')}</select></div>
       </div>
+      <div class="form-group"><label class="form-label">Job description from the official notice</label>
+        <textarea class="form-control p-description" rows="3" maxlength="12000" placeholder="Optional. Enter the stated duties and requirements."></textarea></div>
       <div class="form-row">
         <div class="form-group"><label class="form-label">Total Vacancies</label><input type="number" min="0" step="1" class="form-control p-vac" required></div>
         <div class="form-group"><label class="form-label">Min Age</label><input type="number" min="0" class="form-control p-min-age" required></div>
@@ -537,6 +539,7 @@ async function renderNotificationWizard(root, config) {
 
     return {
       job_title: jobTitle,
+      job_description: block.querySelector('.p-description').value.trim(),
       recruitment_category: recruitmentCategory,
       recruitment_scope: recruitmentScope,
       employment_type: employmentType,
@@ -726,7 +729,38 @@ async function renderJobPosts(root) {
         </tbody>
       </table>
     </div>
+    ${jobs.length ? `<details class="card" style="margin-top:16px;padding:16px;">
+      <summary>Official job description</summary>
+      <form id="job-description-form" style="margin-top:12px;">
+        <div class="form-group"><label class="form-label" for="job-description-id">Job post</label>
+          <select id="job-description-id" class="form-control">${jobs.map((j) => `<option value="${esc(j.job_id)}">${esc(j.job_title)} (${esc(j.job_id)})</option>`).join('')}</select></div>
+        <div class="form-group"><label class="form-label" for="job-description-text">Duties and requirements from the official notice</label>
+          <textarea id="job-description-text" class="form-control" rows="5" maxlength="12000"></textarea></div>
+        <button type="submit" class="btn btn--primary btn--sm">Save description</button>
+      </form>
+    </details>` : ''}
   `;
+  const descriptionForm = root.querySelector('#job-description-form');
+  if (descriptionForm) {
+    const select = descriptionForm.querySelector('#job-description-id');
+    const input = descriptionForm.querySelector('#job-description-text');
+    const loadDescription = () => { input.value = jobs.find((j) => j.job_id === select.value)?.job_description || ''; };
+    select.addEventListener('change', loadDescription);
+    loadDescription();
+    descriptionForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      try {
+        await apiRequest('/api/admin/jobs/' + encodeURIComponent(select.value), {
+          method: 'PATCH', body: JSON.stringify({ job_description: input.value }),
+        });
+        const job = jobs.find((j) => j.job_id === select.value);
+        if (job) job.job_description = input.value;
+        showToast('Job description saved.', 'success');
+      } catch (error) {
+        showToast(error.message, 'error');
+      }
+    });
+  }
 }
 
 async function renderEligibilityRulesTool(root) {

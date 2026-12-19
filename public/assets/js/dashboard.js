@@ -4,7 +4,7 @@
 
 import { apiRequest, getConfig } from './api.js?v=20261217h';
 import { requireUserSession, logoutUser } from './auth.js?v=20261217h';
-import { mountUserShell, renderJobCard, renderEmptyState, renderEligibilityBadge } from './components.js?v=20261217h';
+import { mountUserShell, renderJobCard, renderEmptyState, renderEligibilityBadge } from './components.js?v=20261226e';
 import { esc, formatDate, showToast } from './utils.js?v=20261217h';
 
 function bindDashboardBookmarks(container, savedSet) {
@@ -105,7 +105,6 @@ export async function initDashboard() {
 
       <div class="chip-bar" style="margin-bottom:14px;">
         <a href="/my-exam-scores" class="filter-chip">My Exam Scores</a>
-        <a href="/answer-key-calculator" class="filter-chip">Answer Key Calculator</a>
         <a href="/applications" class="filter-chip">Applications (${esc(s.applied_jobs)})</a>
         <a href="/calendar" class="filter-chip">Calendar</a>
         <a href="/membership" class="filter-chip">${d.is_premium ? 'Premium Active' : 'Membership'}</a>

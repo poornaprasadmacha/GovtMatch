@@ -392,6 +392,7 @@ export const NEON_DDL_STATEMENTS = [
   `ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS indexable BOOLEAN NOT NULL DEFAULT TRUE`,
   `ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS published_at TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS source_verified_at TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS job_description TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS official_source_url TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS accepted_qualifications_json TEXT NOT NULL DEFAULT '[]'`,
   `ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS accepted_branches_json TEXT NOT NULL DEFAULT '[]'`,

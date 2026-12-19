@@ -11,6 +11,13 @@ import {
   temporaryDbUnavailableResponse,
 } from '../_shared/ssrRouteHelper.js';
 
+const recruitmentPortals = {
+  ssc: 'https://ssc.gov.in/',
+  upsc: 'https://www.upsc.gov.in/exam-notification/',
+  rrb: 'https://rrb.indianrailways.gov.in/',
+  'coal-india': 'https://www.coalindia.in/career-cil/jobs-coal-india/',
+};
+
 export async function onRequestGet({ request, env, params, waitUntil }) {
   const redir = checkCanonicalUrlRedirect(request, env);
   if (redir) return redir;
@@ -32,7 +39,9 @@ export async function onRequestGet({ request, env, params, waitUntil }) {
         ]);
         dbOrgs = oRes.data || [];
         updates = uRes.data || [];
-      } catch {}
+      } catch {
+        return temporaryDbUnavailableResponse(env);
+      }
     }
 
     const dbOrg = dbOrgs.find((o) => buildOrgSlug(o) === slug);
@@ -46,6 +55,7 @@ export async function onRequestGet({ request, env, params, waitUntil }) {
           ...dbOrg,
           slug: buildOrgSlug(dbOrg),
           logo: resolvedLogo,
+          official_recruitment_url: dbOrg.recruitment_page_url || dbOrg.official_recruitment_url || dbOrg.recruitment_portal || recruitmentPortals[slug],
         }
       : {
           slug: seedOrg.slug,
@@ -53,6 +63,7 @@ export async function onRequestGet({ request, env, params, waitUntil }) {
           abbreviation: seedOrg.abbr,
           recruitment_category: seedOrg.category,
           official_website: seedOrg.website,
+          official_recruitment_url: recruitmentPortals[slug],
           logo: resolvedLogo,
         };
 

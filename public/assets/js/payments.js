@@ -4,7 +4,7 @@
 
 import { apiRequest, getConfig } from './api.js?v=20261217h';
 import { getSessionState, requireUserSession, logoutUser, getCachedUserHint } from './auth.js?v=20261217h';
-import { mountPublicShell, mountUserShell } from './components.js?v=20261217h';
+import { mountPublicShell, mountUserShell } from './components.js?v=20261226e';
 import { esc, formatDate, showToast } from './utils.js?v=20261217h';
 
 function loadRazorpaySdk() {

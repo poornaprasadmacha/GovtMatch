@@ -14,7 +14,7 @@ export async function onRequestGet({ request, env, params }) {
 
   const slug = String(params.slug || '').trim().toLowerCase();
   if (!slug) return notFoundResponse(env);
-  if (!isDatabaseConfigured(env)) return temporaryDbUnavailableResponse(env);
+  if (!isDatabaseConfigured(env)) return notFoundResponse(env, 'Recruitment Update Not Found');
 
   try {
     const updates = (await executeDbAction(env, 'listUpdates', {})).data || [];

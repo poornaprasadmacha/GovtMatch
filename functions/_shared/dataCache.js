@@ -20,28 +20,12 @@ export async function getCachedPublicJobs(env, requestUrl, waitUntil) {
 }
 
 export async function getCachedUserProfileBundle(env, requestUrl, actor, waitUntil) {
-  const key = new URL(`/__edge_cache/data/profile/${encodeURIComponent(actor.user_id)}`, requestUrl).toString();
-  const cached = await getEdgeCachedResponse(key);
-  if (cached) {
-    try {
-      return await cached.json();
-    } catch {}
-  }
   const res = await executeDbAction(env, 'getUserFullProfile', {}, actor);
-  await putEdgeCachedResponse(key, new Response(JSON.stringify(res.data)), 120, waitUntil);
   return res.data;
 }
 
 export async function getCachedDashboardSummary(env, requestUrl, actor, waitUntil) {
-  const key = new URL(`/__edge_cache/data/dash/${encodeURIComponent(actor.user_id)}`, requestUrl).toString();
-  const cached = await getEdgeCachedResponse(key);
-  if (cached) {
-    try {
-      return await cached.json();
-    } catch {}
-  }
   const res = await executeDbAction(env, 'getDashboardSummary', {}, actor);
-  await putEdgeCachedResponse(key, new Response(JSON.stringify(res.data)), 60, waitUntil);
   return res.data;
 }
 
@@ -59,12 +43,12 @@ export async function invalidatePublicJobsEdgeCache(requestUrl, slug = '') {
     deleteEdgeCachedResponse(new URL('/__edge_cache/data/public_jobs', requestUrl).toString()),
     deleteEdgeCachedResponse(new URL('/__edge_cache/api/config', requestUrl).toString()),
     deleteEdgeCachedResponse(new URL('/__edge_cache/api/jobs/updates', requestUrl).toString()),
-    deleteEdgeCachedResponse(new URL('/__edge_cache/ssr/home', requestUrl).toString()),
-    deleteEdgeCachedResponse(new URL('/__edge_cache/ssr/jobs', requestUrl).toString()),
-    deleteEdgeCachedResponse(new URL('/__edge_cache/ssr/updates/index', requestUrl).toString()),
+    deleteEdgeCachedResponse(new URL('/__edge_cache/ssr/v2/home', requestUrl).toString()),
+    deleteEdgeCachedResponse(new URL('/__edge_cache/ssr/v2/jobs', requestUrl).toString()),
+    deleteEdgeCachedResponse(new URL('/__edge_cache/ssr/v2/updates/index', requestUrl).toString()),
   ];
   if (slug) {
-    tasks.push(deleteEdgeCachedResponse(new URL(`/__edge_cache/ssr/job/${encodeURIComponent(slug)}`, requestUrl).toString()));
+    tasks.push(deleteEdgeCachedResponse(new URL(`/__edge_cache/ssr/v2/job/${encodeURIComponent(slug)}`, requestUrl).toString()));
     tasks.push(deleteEdgeCachedResponse(new URL(`/__edge_cache/api/jobs/${encodeURIComponent(slug)}`, requestUrl).toString()));
   }
   await Promise.all(tasks);

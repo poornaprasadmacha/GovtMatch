@@ -1,7 +1,7 @@
 import { executeDbAction, isDatabaseConfigured } from '../_shared/database.js';
 import { GUIDES_CATALOG } from '../_shared/seoCatalog.js';
 import { renderGuideSsrPage } from '../_shared/ssr.js';
-import { cachedHtmlResponse, checkCanonicalUrlRedirect, notFoundResponse } from '../_shared/ssrRouteHelper.js';
+import { cachedHtmlResponse, checkCanonicalUrlRedirect, notFoundResponse, temporaryDbUnavailableResponse } from '../_shared/ssrRouteHelper.js';
 
 export async function onRequestGet({ request, env, params }) {
   const redir = checkCanonicalUrlRedirect(request, env);
@@ -12,10 +12,11 @@ export async function onRequestGet({ request, env, params }) {
 
   if (isDatabaseConfigured(env)) {
     try {
-      const dbGuides = (await executeDbAction(env, 'listPublicGuides', {})).data || [];
+      const dbGuides = (await executeDbAction(env, 'listGuideRecordsForRouting', {})).data || [];
       const found = dbGuides.find((g) => g.slug === slug);
+      if (found?.indexable === false) return notFoundResponse(env, 'Guide Not Found');
       if (found) guide = { ...guide, ...found };
-    } catch {}
+    } catch { return temporaryDbUnavailableResponse(env); }
   }
 
   if (!guide) return notFoundResponse(env, 'Guide Not Found');

@@ -54,7 +54,7 @@ export async function loadAllPublicJobsSafe(env, requestUrl, waitUntil) {
 }
 
 export async function serveCachedSsr(request, cacheKeySuffix, ttlSeconds, waitUntil, producerFn) {
-  const cacheKey = new URL(`/__edge_cache/ssr/${cacheKeySuffix}`, request.url).toString();
+  const cacheKey = new URL(`/__edge_cache/ssr/v2/${cacheKeySuffix}`, request.url).toString();
   const cached = await getEdgeCachedResponse(cacheKey);
   if (cached) return cached;
 

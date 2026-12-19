@@ -37,6 +37,7 @@ const FIXTURE_JOBS = [
     organisation_website: 'https://bel-india.in',
     advertisement_number: 'BEL/2027/01',
     job_title: 'Probationary Engineer (CSE)',
+    job_description: 'Develop and test software for Bharat Electronics Limited.',
     slug: 'bel-probationary-engineer-cse-2027-bel1',
     department: 'Software Engineering',
     recruitment_category: 'PSU',

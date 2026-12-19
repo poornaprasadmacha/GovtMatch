@@ -16,23 +16,8 @@ Allow: /disclaimer
 Allow: /help
 Allow: /assets/
 
-Disallow: /admin/
+# Private pages return noindex and private data requires authentication.
+# Allow crawlers to see the noindex response for public page shells.
 Disallow: /api/
-Disallow: /dashboard
-Disallow: /eligible-jobs
-Disallow: /onboarding
-Disallow: /profile
-Disallow: /saved-jobs
-Disallow: /applications
-Disallow: /calendar
-Disallow: /preferences
-Disallow: /membership
-Disallow: /payments
-Disallow: /payment-success
-Disallow: /payment-failed
-Disallow: /*?q=
-Disallow: /*?sort=
-Disallow: /*?page=
-Disallow: /*&sort=
 
 Sitemap: https://govtmatch.ceeras.in/sitemap.xml

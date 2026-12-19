@@ -11,6 +11,7 @@ const order = [
   'exam-analyzer.css',
   'admin.css',
   'responsive.css',
+  'links.css',
 ];
 
 const combined = order

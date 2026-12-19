@@ -80,6 +80,9 @@ export function computeApplicationStatus(job, todayStr = todayIstDateStr()) {
   if (job.publication_status === 'CANCELLED') return 'CANCELLED';
   if (job.publication_status === 'ARCHIVED') return 'ARCHIVED';
   if (job.application_end_date && job.application_end_date < todayStr) return 'CLOSED';
+  if (job.application_end_date === todayStr && todayStr === todayIstDateStr() &&
+      /^([01]\d|2[0-3]):[0-5]\d$/.test(job.application_end_time || '') &&
+      Date.now() > new Date(todayStr + 'T' + job.application_end_time + ':00+05:30').getTime()) return 'CLOSED';
   if (job.application_start_date && job.application_start_date > todayStr) return 'OPENING_SOON';
   if (job.application_end_date) {
     const diff = daysUntilIst(job.application_end_date);
@@ -91,7 +94,7 @@ export function computeApplicationStatus(job, todayStr = todayIstDateStr()) {
 export function enrichJobForSeo(job, env = {}, todayStr = todayIstDateStr()) {
   const baseUrl = getCanonicalBase(env);
   const slug = buildJobSlug(job);
-  const locations = safeJson(job.locations_json, ['All India']);
+  const locations = safeJson(job.locations_json, []);
   const selectionProcess = safeJson(job.selection_process_json, []);
   const acceptedQuals = safeJson(job.accepted_qualifications_json, []);
   const acceptedBranches = safeJson(job.accepted_branches_json, []);
@@ -111,14 +114,14 @@ export function enrichJobForSeo(job, env = {}, todayStr = todayIstDateStr()) {
       organisation_id: job.organisation_id,
     }),
     computed_application_status: status,
-    locations_list: Array.isArray(locations) ? locations : ['All India'],
+    locations_list: Array.isArray(locations) ? locations : [],
     selection_process_list: Array.isArray(selectionProcess) ? selectionProcess : [],
     accepted_qualifications_list: Array.isArray(acceptedQuals) ? acceptedQuals : [],
     accepted_branches_list: Array.isArray(acceptedBranches) ? acceptedBranches : [],
     is_cbt_only: Boolean(job.cbt_only) || (selText.includes('cbt') && !selText.includes('interview')),
-    is_without_interview: job.interview_required === false ? !selText.includes('interview') : !selText.includes('interview'),
+    is_without_interview: job.interview_required === false && !selText.includes('interview'),
     is_gate_required: Boolean(job.gate_required) || selText.includes('gate') || addCond.includes('gate score'),
-    is_fresher_eligible: !job.experience_summary || /fresher|no prior experience|0 year/i.test(job.experience_summary),
+    is_fresher_eligible: Boolean(job.experience_summary && /fresher|no prior experience|0 year/i.test(job.experience_summary)),
   };
 }
 
@@ -158,10 +161,10 @@ export function filterJobsByCategory(jobs, categorySlug, todayStr = todayIstDate
   if (!cat) return [];
   const f = cat.filter || {};
   return jobs
-    .filter((j) => j.publication_status === 'PUBLISHED')
+    .filter((j) => j.publication_status === 'PUBLISHED' && j.indexable !== false)
     .filter((j) => {
       const ej = enrichJobForSeo(j, {}, todayStr);
-      if (ej.computed_application_status === 'CLOSED' || ej.computed_application_status === 'CANCELLED') return false;
+      if (!['OPEN', 'CLOSING_SOON'].includes(ej.computed_application_status)) return false;
       if (f.scope && String(ej.recruitment_scope || '').toUpperCase() !== f.scope) return false;
       if (f.category) {
         const catHay = `${ej.recruitment_category || ''} ${ej.organisation_name || ''} ${ej.job_title || ''}`.toLowerCase();
@@ -170,7 +173,7 @@ export function filterJobsByCategory(jobs, categorySlug, todayStr = todayIstDate
       }
       if (f.fresher && !ej.is_fresher_eligible) return false;
       if (f.no_interview && !ej.is_without_interview) return false;
-      if (f.no_gate && ej.is_gate_required) return false;
+      if (f.no_gate && (ej.is_gate_required || ej.gate_required !== false)) return false;
       if (f.cbt_only && !ej.is_cbt_only) return false;
       if (f.closing_soon && ej.computed_application_status !== 'CLOSING_SOON') return false;
       return true;
@@ -181,10 +184,10 @@ export function filterJobsByQualification(jobs, qualSlug, todayStr = todayIstDat
   const qCfg = QUALIFICATION_LANDINGS[qualSlug];
   if (!qCfg) return [];
   return jobs
-    .filter((j) => j.publication_status === 'PUBLISHED')
+    .filter((j) => j.publication_status === 'PUBLISHED' && j.indexable !== false)
     .filter((j) => {
       const ej = enrichJobForSeo(j, {}, todayStr);
-      if (ej.computed_application_status === 'CLOSED' || ej.computed_application_status === 'CANCELLED') return false;
+      if (!['OPEN', 'CLOSING_SOON'].includes(ej.computed_application_status)) return false;
       const explicitList = ej.accepted_qualifications_list.map((x) => String(x).toLowerCase());
       const rulesHay = JSON.stringify(ej.eligibility_rules || []).toLowerCase();
       const hay = `${ej.qualification_summary || ''} ${rulesHay} ${explicitList.join(' ')}`.toLowerCase();
@@ -196,10 +199,10 @@ export function filterJobsByBranch(jobs, branchSlug, todayStr = todayIstDateStr(
   const bCfg = BRANCH_LANDINGS[branchSlug];
   if (!bCfg) return [];
   return jobs
-    .filter((j) => j.publication_status === 'PUBLISHED')
+    .filter((j) => j.publication_status === 'PUBLISHED' && j.indexable !== false)
     .filter((j) => {
       const ej = enrichJobForSeo(j, {}, todayStr);
-      if (ej.computed_application_status === 'CLOSED' || ej.computed_application_status === 'CANCELLED') return false;
+      if (!['OPEN', 'CLOSING_SOON'].includes(ej.computed_application_status)) return false;
       const explicitList = ej.accepted_branches_list.map((x) => String(x).toLowerCase());
       const rulesHay = JSON.stringify(ej.eligibility_rules || []).toLowerCase();
       const hay = `${ej.qualification_summary || ''} ${ej.department || ''} ${rulesHay} ${explicitList.join(' ')}`.toLowerCase();
@@ -211,9 +214,9 @@ export function filterJobsByState(jobs, stateSlug, todayStr = todayIstDateStr())
   const sCfg = STATE_LANDINGS[stateSlug];
   if (!sCfg) return { stateJobs: [], centralPostedHere: [] };
   const active = jobs
-    .filter((j) => j.publication_status === 'PUBLISHED')
+    .filter((j) => j.publication_status === 'PUBLISHED' && j.indexable !== false)
     .map((j) => enrichJobForSeo(j, {}, todayStr))
-    .filter((ej) => ej.computed_application_status !== 'CLOSED' && ej.computed_application_status !== 'CANCELLED');
+    .filter((ej) => ['OPEN', 'CLOSING_SOON'].includes(ej.computed_application_status));
 
   const stateNameLower = sCfg.name.toLowerCase();
   const stateJobs = [];

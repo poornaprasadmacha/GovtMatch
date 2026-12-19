@@ -1,5 +1,6 @@
 import { jsonResponse, checkRateLimit } from '../_shared/security.js';
 import { executeDbAction, isDatabaseConfigured } from '../_shared/database.js';
+import { safeAnalyticsPayload } from '../_shared/analyticsPrivacy.js';
 
 export async function onRequestPost({ request, env }) {
   const ip = request.headers.get('CF-Connecting-IP') || 'local';
@@ -15,18 +16,13 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ error: 'BAD_REQUEST', message: 'Invalid JSON payload.' }, 400);
   }
 
-  if (!isDatabaseConfigured(env)) {
+  const safe = safeAnalyticsPayload(body);
+  if (!safe || !isDatabaseConfigured(env)) {
     return jsonResponse({ data: { recorded: false } }, 200);
   }
 
   try {
-    const res = await executeDbAction(env, 'recordAnalyticsEvent', {
-      event_type: body.event_type,
-      path: body.path,
-      entity_type: body.entity_type,
-      entity_id: body.entity_id,
-      metadata: body.metadata || {},
-    });
+    const res = await executeDbAction(env, 'recordAnalyticsEvent', safe);
     return jsonResponse({ data: res.data }, 200);
   } catch {
     return jsonResponse({ data: { recorded: false } }, 200);

@@ -15,15 +15,16 @@ export async function getEdgeCachedResponse(cacheKeyUrl) {
 
 export async function putEdgeCachedResponse(cacheKeyUrl, response, ttlSeconds = 120, waitUntilFn = null) {
   if (typeof caches === 'undefined' || !caches.default) return;
+  if (response.status !== 200 || /(?:private|no-store)/i.test(response.headers.get('Cache-Control') || '') ||
+      response.headers.has('Set-Cookie')) return;
   try {
     const req = new Request(cacheKeyUrl, { method: 'GET' });
-    const contentType = response.headers.get('Content-Type') || 'application/json; charset=utf-8';
+    const headers = new Headers(response.headers);
+    if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json; charset=utf-8');
+    headers.set('Cache-Control', `public, max-age=${ttlSeconds}, stale-while-revalidate=${ttlSeconds * 2}`);
     const cloned = new Response(response.clone().body, {
       status: response.status,
-      headers: {
-        'Content-Type': contentType,
-        'Cache-Control': `public, max-age=${ttlSeconds}, stale-while-revalidate=${ttlSeconds * 2}`,
-      },
+      headers,
     });
     const op = caches.default.put(req, cloned);
     if (typeof waitUntilFn === 'function') waitUntilFn(op);

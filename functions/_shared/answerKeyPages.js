@@ -4,7 +4,7 @@ import { getCanonicalBase } from './seoCatalog.js';
 import { buildBreadcrumbSchema, buildOrganizationSchema, buildWebSiteSchema } from './structuredData.js';
 
 const ROOT = '/answer-key-calculator';
-const VERSION = '20261226b';
+const VERSION = '20261226f';
 const esc = escapeHtml;
 const authorities = {
   'Staff Selection Commission': { url: 'https://ssc.gov.in', slug: 'ssc' },
@@ -21,12 +21,13 @@ function calculator(exam) {
   return `<section class="cbt-calculator__card" aria-label="Answer key calculator">
     <form id="cbt-form" class="cbt-calculator__form" data-exam="${esc(exam?.path || '')}">
       <div class="form-group"><label class="form-label" for="cbt-url">Answer Key URL</label>
+        <p class="cbt-form-help">Paste your response sheet link to check your marks.</p>
         <div class="cbt-url-field"><input id="cbt-url" class="form-control" type="url" placeholder="Paste official response sheet link" required autocomplete="off" spellcheck="false">
-        <button id="cbt-paste" type="button" class="cbt-url-field__paste" aria-label="Paste response sheet link" title="Paste response sheet link"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1" fill="var(--bg-card)"/></svg></button></div></div>
+        <button id="cbt-paste" type="button" class="cbt-url-field__paste" aria-label="Paste response sheet link" title="Paste response sheet link"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 4H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"/><rect x="9" y="2" width="6" height="4" rx="1"/></svg></button></div></div>
       <div class="form-group"><label class="form-label" for="cbt-category">Category <span class="answer-key-optional">(optional)</span></label>
         <select id="cbt-category" class="form-control"><option value="">Select category</option>
         <option>UR</option><option>OBC-NCL</option><option>SC</option><option>ST</option><option>EWS</option><option>Other</option></select></div>
-      <button id="cbt-submit" class="btn btn--primary btn--block" type="submit">Calculate marks</button>
+      <button id="cbt-submit" class="btn btn--primary btn--block" type="submit">Check my marks</button>
       <p id="cbt-status" class="cbt-calculator__status" role="status" aria-live="polite"></p>
     </form></section>
     <section id="cbt-result" class="cbt-calculator__card" hidden></section>`;
@@ -36,27 +37,18 @@ function guide(exam) {
   const scheme = exam ? `<h2>Marking scheme</h2><p>For the ${exam.year} notice, each correct objective answer earns ${exam.positive} marks and each wrong answer loses ${formatPenalty(exam.negative)} marks. ${esc(exam.note)}</p>
     <p>For 10 correct and 3 wrong answers, the raw score is 10 × ${exam.positive} − 3 × ${formatPenalty(exam.negative)} = ${Number((10 * exam.positive - 3 * exam.negative).toFixed(2))}.</p>
     <p><a href="${esc(exam.source)}" rel="noopener">Read the official ${exam.year} notice</a> · <a href="${authorities[exam.authority].url}">Visit the official authority</a></p>` :
-    '<h2>How marks are calculated</h2><p>Supported exam pages use their linked notice’s marking rules. When a sheet cannot be matched to a verified rule, the calculator shows a provisional +1 per correct answer and 0 per wrong answer. Check the applicable notice before relying on the score.</p>';
+    '<p>Use a public DigiAlm response sheet with visible answer markers. When no verified rule matches, the calculator uses +1 per correct answer and 0 per wrong answer. Check your exam notice for the applicable rules.</p>';
   return `<section class="answer-key-guide">
-    <h2>How to calculate ${exam ? esc(exam.name) + ' marks' : 'marks from an answer key link'}</h2>
-    <ol><li>Open the response sheet through the examination authority’s official notice or candidate portal.</li>
-    <li>Copy the public DigiAlm response sheet URL where questions and correct-answer markers are visible.</li>
-    <li>Paste it above and select Calculate marks. Category is optional.</li></ol>
-    <p>Only supported DigiAlm HTML response sheets can be read. A login page, expired link or a sheet without a visible answer key cannot be calculated.</p>
     ${scheme}
-    <h2>Raw score and normalized score</h2><p>The raw score is the sum of marks for correct answers minus applicable penalties. An authority may normalize scores across shifts using its own method. This calculator does not estimate normalized marks or official ranks.</p>
-    <h2>Frequently asked questions</h2>
-    <details><summary>Do I need to log in?</summary><p>GovtMatch does not require a login for this calculator. The examination authority may require a login to obtain your response sheet.</p></details>
-    <details><summary>Are unattempted questions penalized?</summary><p>Unattempted questions receive zero in the calculation. Check the official notice for exceptions and changes.</p></details>
-    <details><summary>Can I use a provisional answer key?</summary><p>Yes, if the sheet contains correct-answer markers. Your score may change after the authority publishes its final key.</p></details>
+    <p>Unattempted questions receive zero. The calculator shows raw marks. Normalised marks and official ranks depend on the examination authority.</p>
   </section>`;
 }
 
 export function renderAnswerKeyPage({ request, env, exam = null }) {
   const canonicalPath = exam ? calculatorPath(exam) : ROOT;
   const base = getCanonicalBase(env);
-  const title = exam ? `${exam.name} ${exam.year} Marks Calculator | GovtMatch` : 'Answer Key Calculator – CBT Marks Calculator | GovtMatch';
-  const heading = exam ? `${exam.name} ${exam.year} Answer Key Marks Calculator` : 'Answer Key Marks Calculator';
+  const title = exam ? `${exam.name} ${exam.year} CBT Marks Calculator | GovtMatch` : 'CBT Marks Calculator for Government Exams | GovtMatch';
+  const heading = exam ? `${exam.name} ${exam.year} CBT Marks Calculator` : 'CBT Marks Calculator';
   const description = exam
     ? `Calculate ${exam.name} marks using a supported response sheet. Review correct, wrong and unattempted answers using the ${exam.year} notice’s marking rules. No GovtMatch login required.`
     : 'Calculate exam marks from your official answer key link. Check correct, wrong and unattempted answers for supported SSC, RRB and government exams. Free, no login required.';
@@ -70,8 +62,8 @@ export function renderAnswerKeyPage({ request, env, exam = null }) {
     ${guide(exam)}
     <section class="answer-key-guide"><h2>${exam ? 'Related calculators' : 'Supported exam calculators'}</h2>${examLinks(related)}
     ${exam ? `<p><a href="${ROOT}">Open the general answer key calculator</a></p>` : ''}</section>
-    <section class="answer-key-guide"><h2>More from GovtMatch</h2><p><a href="/jobs">Government job notifications</a> · <a href="/updates">Answer key and result updates</a>
-    ${exam ? ` · <a href="/organisations/${authorities[exam.authority].slug}">Examination authority details</a>` : ''}</p></section>
+    <nav class="answer-key-guide" aria-label="Related pages"><p><a href="/jobs">Government job notifications</a> · <a href="/updates">Answer key and result updates</a>
+    ${exam ? ` · <a href="/organisations/${authorities[exam.authority].slug}">Examination authority details</a>` : ''}</p></nav>
   </main>`;
   const schemas = [
     buildOrganizationSchema(env), ...(!exam ? [buildWebSiteSchema(env)] : []),

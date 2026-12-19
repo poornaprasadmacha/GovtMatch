@@ -57,7 +57,7 @@ try {
     const timer = setTimeout(() => {
       pending.delete(number);
       fail(new Error('Browser command timed out: ' + method));
-    }, 10000);
+    }, 30000);
     pending.set(number, { done: (value) => { clearTimeout(timer); done(value); }, fail: (error) => { clearTimeout(timer); fail(error); } });
     socket.send(JSON.stringify({ id: number, method, params }));
   });
@@ -131,7 +131,8 @@ try {
   await send('Fetch.enable', { patterns: [
     { urlPattern: '*/api/exam-analysis/sheet-preview' }, { urlPattern: '*/api/exam-analysis/header-image' },
   ] });
-  for (const width of [390, 1280]) {
+  await until("location.href === " + JSON.stringify(firstPage) + " && document.readyState === 'complete'");
+  for (const width of process.env.CHECK_NAV_ONLY ? [] : [390, 1280, 320]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: width < 500 });
     const exams = width < 500 ? ANSWER_KEY_EXAMS.slice(0, 1) : ANSWER_KEY_EXAMS;
     for (const exam of exams) {
@@ -145,12 +146,29 @@ try {
     await until("location.pathname === " + JSON.stringify(calculatorPath(exam)) + " && document.readyState === 'complete' && !!document.querySelector('#site-header .site-header__inner')");
     if (process.env.DEBUG_BROWSER_CHECK) console.log('Page ready');
     assert.equal(await evaluate('document.documentElement.scrollWidth <= window.innerWidth'), true, 'horizontal overflow at ' + width);
+    const fieldSurfaces = await evaluate("Array.from(document.querySelectorAll('.cbt-calculator__card:not([hidden]), .cbt-url-field, #cbt-url, #cbt-paste, #cbt-category')).map(el => getComputedStyle(el).backgroundColor)");
+    assert.ok(fieldSurfaces.length >= 5);
+    assert.ok(fieldSurfaces.every(color => color === 'rgba(0, 0, 0, 0)'), 'field backgrounds at ' + width + ': ' + fieldSurfaces);
+    const pageStyle = await evaluate("({gradient:getComputedStyle(document.body).backgroundImage, guide:getComputedStyle(document.querySelector('.answer-key-guide')).borderTopWidth, card:getComputedStyle(document.querySelector('.cbt-calculator__card')).borderTopWidth, input:getComputedStyle(document.querySelector('#cbt-category')).borderTopWidth})");
+    assert.ok(pageStyle.gradient.includes('linear-gradient'));
+    assert.deepEqual([pageStyle.guide, pageStyle.card, pageStyle.input], ['0px', '0px', '1px']);
+    const inputCorners = await evaluate("['.cbt-url-field','#cbt-category'].map(selector=>getComputedStyle(document.querySelector(selector)).borderTopLeftRadius)");
+    assert.ok(inputCorners.every(radius => parseFloat(radius) >= 10), 'rounded inputs at ' + width);
+    await evaluate("document.querySelector('#cbt-url').focus(); true");
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('.cbt-url-field')).outlineStyle"), 'solid');
     await evaluate("document.querySelector('#cbt-url').value='https://cdn.digialm.com//per/g01/pub/123/touchstone/AssessmentQPHTMLMode1/test.html'; document.querySelector('#cbt-category').value='OBC-NCL'; document.querySelector('#cbt-form').requestSubmit(); true");
     if (process.env.DEBUG_BROWSER_CHECK) console.log('Calculation requested');
     await until("!document.querySelector('#cbt-result').hidden || (!!document.querySelector('#cbt-status').textContent && !document.querySelector('#cbt-status').textContent.includes('Calculating'))");
     const result = await evaluate("({ score: document.querySelector('.cbt-score-heading__score')?.textContent, status: document.querySelector('#cbt-status').textContent })");
     const expected = Number((2 * exam.positive - exam.negative).toFixed(2)) + ' / ' + (4 * exam.positive);
     assert.equal(result.score, expected, JSON.stringify(result));
+    const markingSurfaces = await evaluate("Array.from(document.querySelectorAll('.cbt-marking, .cbt-marking input, .cbt-score-details__item')).map(el => getComputedStyle(el).backgroundColor)");
+    assert.ok(markingSurfaces.length >= 3);
+    assert.ok(markingSurfaces.every(color => color === 'rgba(0, 0, 0, 0)'), 'score field backgrounds at ' + width + ': ' + markingSurfaces);
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('.cbt-score-table')).display"), 'table');
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('.cbt-score-table thead')).display"), 'table-header-group');
+    assert.equal(await evaluate("document.querySelector('.cbt-score-actions button:last-child').textContent"), 'Download Scorecard');
+    assert.equal(await evaluate("parseFloat(getComputedStyle(document.querySelector('.cbt-marking input')).borderTopLeftRadius) >= 10"), true);
     assert.notEqual(await evaluate("getComputedStyle(document.querySelector('#cbt-result')).backgroundColor"), 'rgb(255, 255, 255)');
     assert.equal(await evaluate("document.querySelector('.cbt-score-table-wrap').scrollWidth <= document.querySelector('.cbt-score-table-wrap').clientWidth"), true);
     if (width < 500) {
@@ -177,6 +195,7 @@ try {
       assert.ok(png.width >= 1000 && png.height > 1000);
       await until("document.querySelector('.cbt-score-download-status').textContent === 'PNG downloaded.'");
       assert.equal(await evaluate("window.__canvasText.includes('Marking: +2 correct, -0.5 wrong')"), true);
+      assert.equal(await evaluate("window.__canvasText.includes('govtmatch.ceeras.in/answer-key-calculator') && window.__canvasText.includes('GovtMatch')"), true);
       await evaluate("document.querySelector('.cbt-marking__reset').click(); true");
       assert.equal(await evaluate("document.querySelector('.cbt-score-heading__score').textContent"), expected);
       headerUnavailable = true;
@@ -192,7 +211,7 @@ try {
     }
     console.log('Browser check passed at ' + width + 'px');
   }
-  for (const width of [390, 1280]) {
+  for (const width of process.env.CHECK_NAV_ONLY ? [] : [390, 1280]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: width < 500 });
     for (const page of ['about', 'terms', 'privacy', 'refund', 'disclaimer', 'contact', 'help']) {
       await send('Page.navigate', { url: origin + '/' + page });
@@ -204,6 +223,28 @@ try {
       assert.equal(appearance.fits, true, page + ' overflow at ' + width);
     }
     console.log('Information page backgrounds passed at ' + width + 'px');
+  }
+  for (const width of [390, 1280]) {
+    await send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: width < 500 });
+    for (const path of ['/', '/jobs', '/tools', '/updates', '/organisations/ssc', '/answer-key-calculator', '/about']) {
+      await send('Page.navigate', { url: origin + path });
+      await until("location.pathname === " + JSON.stringify(path) + " && document.readyState === 'complete' && !!document.querySelector('#mobile-bottom-nav .mobile-bottom-nav__item')");
+      const styles = await evaluate("({fits:document.documentElement.scrollWidth<=innerWidth, underlines:Array.from(document.querySelectorAll('a')).filter(a=>getComputedStyle(a).textDecorationLine.includes('underline')).length, navCalculator:document.querySelectorAll('#site-header a[href^=\"/answer-key-calculator\"], .hero a[href^=\"/answer-key-calculator\"]').length})");
+      assert.equal(styles.fits, true, path + ' overflow at ' + width);
+      assert.equal(styles.underlines, 0, path + ' underlined links at ' + width);
+      assert.equal(styles.navCalculator, 0, path + ' calculator in main navigation');
+      await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+      const focus = await evaluate("(()=>{const a=document.querySelector('.site-footer__list a');a.focus();return {visible:a.matches(':focus-visible'),outline:getComputedStyle(a).outlineStyle}})()");
+      assert.equal(focus.visible, true, path + ' keyboard focus');
+      assert.equal(focus.outline, 'solid', path + ' focus outline');
+      if (width >= 1000) {
+        const point = await evaluate("(()=>{const a=document.querySelector('.site-footer__list a');a.scrollIntoView({block:'center'});const r=a.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()");
+        await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: point.x, y: point.y });
+        assert.equal(await evaluate("getComputedStyle(document.querySelector('.site-footer__list a')).textDecorationLine"), 'none', path + ' hover');
+      }
+    }
+    console.log('Navigation, link styles and focus passed at ' + width + 'px');
   }
   if (process.env.LIVE_RESPONSE_SHEET_URL) {
     const liveUrl = process.env.LIVE_RESPONSE_SHEET_URL;

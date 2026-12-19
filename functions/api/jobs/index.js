@@ -36,7 +36,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
   const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit') || 15)));
 
   const actor = await getAuthenticatedActor(request, env);
-  const publicCacheKey = !actor ? new URL(`/__edge_cache${url.pathname}${url.search}`, request.url).toString() : null;
+  const publicCacheKey = !actor && !url.search ? new URL(`/__edge_cache${url.pathname}`, request.url).toString() : null;
   if (publicCacheKey) {
     const cached = await getEdgeCachedResponse(publicCacheKey);
     if (cached) return cached;
@@ -132,7 +132,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
   const totalPages = Math.max(1, Math.ceil(total / limit));
   const paged = jobs.slice((page - 1) * limit, page * limit);
 
-  const cacheHeader = actor ? 'private, no-store' : 'public, max-age=120, stale-while-revalidate=240';
+  const cacheHeader = actor || url.search ? 'private, no-store' : 'public, max-age=120, stale-while-revalidate=240';
   const resp = jsonResponse({
     data: { items: paged, is_demo: jobsRes.is_demo },
     pagination: { page, limit, total, total_pages: totalPages },

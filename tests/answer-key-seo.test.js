@@ -7,6 +7,14 @@ import { isDigiAlmSheetUrl } from '../public/assets/js/response-sheet-providers.
 import { onRequestPost as previewSheet } from '../functions/api/exam-analysis/sheet-preview.js';
 import { handleAnswerKeyPage } from '../functions/_shared/answerKeyPages.js';
 
+test('static pages reference the versioned site stylesheet and bootstrap', async () => {
+  for (const path of ['../public/index.html', '../public/about.html', '../public/privacy.html']) {
+    const html = await readFile(new URL(path, import.meta.url), 'utf8');
+    assert.match(html, /href="\/assets\/css\/app\.min\.css\?v=[a-z0-9]+"/, path);
+    assert.match(html, /src="\/assets\/js\/boot\.js\?v=[a-z0-9]+"/, path);
+  }
+});
+
 test('catalog matches exam, year and stage without confusing graduate and undergraduate', () => {
   assert.equal(matchCalculator({ exam_name: 'SSC CGL 2026 Tier 1' })?.path, 'ssc/cgl/tier-1');
   assert.equal(matchCalculator({ exam_name: 'SSC CGL 2026 Tier 2 Paper 1' })?.path, 'ssc/cgl/tier-2');

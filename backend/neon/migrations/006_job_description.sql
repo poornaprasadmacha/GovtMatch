@@ -1,0 +1,1 @@
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS job_description TEXT NOT NULL DEFAULT '';

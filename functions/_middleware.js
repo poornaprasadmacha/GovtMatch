@@ -5,16 +5,33 @@ import { jsonResponse } from './_shared/security.js';
  * Ensures unhandled backend errors always return clean JSON instead of Cloudflare Error 1101 HTML.
  */
 export async function onRequest(context) {
+  const url = new URL(context.request.url);
+  const path = url.pathname;
+  const publicApi = context.request.method === 'GET' && !url.search &&
+    ['/api/config', '/api/jobs', '/api/jobs/updates', '/api/plans'].includes(path);
+  const privatePage = /^\/(?:admin|dashboard|eligible-jobs|onboarding|profile|saved-jobs|applications|calendar|preferences|membership|payments|payment-success|payment-failed|my-exam-scores|login)(?:\/|\.html$|$)/i.test(path) ||
+    (path.startsWith('/api/') && !publicApi);
+  let response;
   try {
-    return await context.next();
+    response = await context.next();
   } catch (err) {
     const status = Number(err?.status) >= 400 && Number(err?.status) < 600 ? Number(err.status) : 500;
-    return jsonResponse(
+    response = jsonResponse(
       {
         error: err?.code || 'INTERNAL_ERROR',
-        message: err?.message || 'An unexpected server error occurred.',
+        message: status >= 500 ? 'An unexpected server error occurred.' : err?.message || 'Request failed.',
       },
       status
     );
   }
+  if (publicApi) {
+    const apiResponse = new Response(response.body, response);
+    apiResponse.headers.set('X-Robots-Tag', 'noindex, nofollow');
+    return apiResponse;
+  }
+  if (!privatePage) return response;
+  const protectedResponse = new Response(response.body, response);
+  protectedResponse.headers.set('Cache-Control', 'private, no-store');
+  protectedResponse.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  return protectedResponse;
 }

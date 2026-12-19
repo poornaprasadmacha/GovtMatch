@@ -1,4 +1,4 @@
-import { getScorecardDetails, getExamHeaderImage, imageBlobToDataUrl, downloadScorecardPng } from './cbt-scorecard-image.js?v=20261226b';
+import { getScorecardDetails, getExamHeaderImage, imageBlobToDataUrl, downloadScorecardPng } from './cbt-scorecard-image.js?v=20261226d';
 import { parseMarkInput, formatMarkInput, scorePoints, maximumPoints } from './cbt-marking.js?v=20261225a';
 
 let scorecardSequence = 0;
@@ -54,7 +54,7 @@ export function renderCbtScorecard(root, score, category, examHeader = {}, schem
   marking.append(element('legend', '', 'Marking scheme'));
   const fields = element('div', 'cbt-marking__fields');
   const inputs = [];
-  for (const [label, value] of [['Marks per correct answer (+)', scheme.positive], ['Marks per wrong answer (?)', scheme.negative]]) {
+  for (const [label, value] of [['Marks per correct answer (+)', scheme.positive], ['Marks per wrong answer (−)', scheme.negative]]) {
     const field = element('label', 'cbt-marking__field');
     const input = element('input', 'form-control');
     input.type = 'text';
@@ -116,7 +116,7 @@ export function renderCbtScorecard(root, score, category, examHeader = {}, schem
   const actions = element('div', 'cbt-score-actions');
   const review = element('button', 'btn btn--secondary', 'Review answers');
   review.type = 'button';
-  const download = element('button', 'btn btn--secondary', 'Download scorecard (PNG)');
+  const download = element('button', 'btn btn--secondary', 'Download Scorecard');
   download.type = 'button';
   const panel = element('section', 'cbt-review');
   panel.hidden = true;

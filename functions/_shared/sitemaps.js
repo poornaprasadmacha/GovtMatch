@@ -77,23 +77,25 @@ export function sitemapUnavailableResponse() {
 
 export async function generateSitemapIndex(env) {
   const base = getCanonicalBase(env);
-  const today = todayIstDateStr();
-  if (isDatabaseConfigured(env)) {
+  const dbReady = isDatabaseConfigured(env);
+  if (dbReady) {
     try {
-      await executeDbAction(env, 'health', {});
+      await executeDbAction(env, 'listPublicJobs', {});
     } catch {
       return sitemapUnavailableResponse();
     }
   }
   const files = [
-    { file: 'sitemap-pages.xml', lastmod: today },
-    { file: 'sitemap-jobs.xml', lastmod: today },
-    { file: 'sitemap-qualifications.xml', lastmod: today },
-    { file: 'sitemap-states.xml', lastmod: today },
-    { file: 'sitemap-organisations.xml', lastmod: today },
-    { file: 'sitemap-updates.xml', lastmod: today },
-    { file: 'sitemap-tools.xml', lastmod: today },
-    { file: 'sitemap-guides.xml', lastmod: today },
+    { file: 'sitemap-pages.xml' },
+    ...(dbReady ? [
+      { file: 'sitemap-jobs.xml' },
+      { file: 'sitemap-qualifications.xml' },
+      { file: 'sitemap-states.xml' },
+      { file: 'sitemap-updates.xml' },
+    ] : []),
+    { file: 'sitemap-organisations.xml' },
+    { file: 'sitemap-tools.xml' },
+    { file: 'sitemap-guides.xml' },
     { file: 'sitemap-answer-keys.xml' },
   ];
   return xmlResponse(renderSitemapIndex(files, base), 1800);
@@ -110,7 +112,7 @@ export async function generateSubSitemap(name, env) {
       const res = await executeDbAction(env, 'listPublicJobs', {});
       jobs = (res.data || []).map((j) => enrichJobForSeo(j, env, today));
     } catch {
-      return sitemapUnavailableResponse();
+      if (name !== 'pages') return sitemapUnavailableResponse();
     }
   }
 
@@ -133,12 +135,12 @@ export async function generateSubSitemap(name, env) {
       { path: '/help', changefreq: 'monthly', priority: '0.5' },
     ];
     const categoryEntries = Object.values(CATEGORY_LANDINGS)
-      .filter((c) => c.slug === 'latest' || filterJobsByCategory(jobs, c.slug, today).length > 0)
-      .map((c) => ({ loc: `${base}/jobs/${c.slug}`, lastmod: today, changefreq: 'daily', priority: '0.8' }));
+      .filter((c) => filterJobsByCategory(jobs, c.slug, today).length > 0)
+      .map((c) => ({ loc: `${base}/jobs/${c.slug}`, changefreq: 'daily', priority: '0.8' }));
 
     return xmlResponse(
       renderUrlset([
-        ...staticRoutes.map((r) => ({ loc: `${base}${r.path}`, lastmod: today, changefreq: r.changefreq, priority: r.priority })),
+        ...staticRoutes.map((r) => ({ loc: `${base}${r.path}`, changefreq: r.changefreq, priority: r.priority })),
         ...categoryEntries,
       ])
     );
@@ -154,7 +156,7 @@ export async function generateSubSitemap(name, env) {
       .filter((j) => !['CLOSED', 'CANCELLED', 'ARCHIVED'].includes(j.computed_application_status))
       .map((j) => ({
         loc: `${base}/jobs/${j.slug}`,
-        lastmod: isoDateOnly(j.updated_at || j.source_verified_at || j.published_at || j.created_at) || today,
+        lastmod: isoDateOnly(j.updated_at || j.published_at || j.created_at),
         changefreq: 'daily',
         priority: '0.9',
       }));
@@ -165,12 +167,12 @@ export async function generateSubSitemap(name, env) {
     const entries = [];
     for (const q of Object.values(QUALIFICATION_LANDINGS)) {
       if (filterJobsByQualification(jobs, q.slug, today).length > 0) {
-        entries.push({ loc: `${base}/jobs/qualification/${q.slug}`, lastmod: today, changefreq: 'daily', priority: '0.8' });
+        entries.push({ loc: `${base}/jobs/qualification/${q.slug}`, changefreq: 'daily', priority: '0.8' });
       }
     }
     for (const b of Object.values(BRANCH_LANDINGS)) {
       if (filterJobsByBranch(jobs, b.slug, today).length > 0) {
-        entries.push({ loc: `${base}/jobs/branch/${b.slug}`, lastmod: today, changefreq: 'daily', priority: '0.8' });
+        entries.push({ loc: `${base}/jobs/branch/${b.slug}`, changefreq: 'daily', priority: '0.8' });
       }
     }
     return xmlResponse(renderUrlset(entries));
@@ -179,28 +181,30 @@ export async function generateSubSitemap(name, env) {
   if (name === 'states') {
     const entries = Object.values(STATE_LANDINGS)
       .filter((s) => {
-        if (s.priority) return true;
         const m = filterJobsByState(jobs, s.slug, today);
         return m.stateJobs.length > 0 || m.centralPostedHere.length > 0;
       })
-      .map((s) => ({ loc: `${base}/jobs/state/${s.slug}`, lastmod: today, changefreq: 'daily', priority: s.priority ? '0.8' : '0.6' }));
+      .map((s) => ({ loc: `${base}/jobs/state/${s.slug}`, changefreq: 'daily', priority: s.priority ? '0.8' : '0.6' }));
     return xmlResponse(renderUrlset(entries));
   }
 
   if (name === 'organisations') {
     const slugMap = new Map();
     for (const o of PRIORITY_ORGANISATIONS) {
-      slugMap.set(o.slug, { loc: `${base}/organisations/${o.slug}`, lastmod: today, changefreq: 'weekly', priority: '0.7' });
+      slugMap.set(o.slug, { loc: `${base}/organisations/${o.slug}`, changefreq: 'weekly', priority: '0.7' });
     }
     if (dbReady) {
       try {
         const dbOrgs = (await executeDbAction(env, 'listPublicOrganisations', {})).data || [];
         for (const o of dbOrgs) {
-          if (o.indexable === false) continue;
           const s = buildOrgSlug(o);
+          if (o.indexable === false) {
+            slugMap.delete(s);
+            continue;
+          }
           slugMap.set(s, {
             loc: `${base}/organisations/${s}`,
-            lastmod: isoDateOnly(o.updated_at) || today,
+            lastmod: isoDateOnly(o.updated_at),
             changefreq: 'weekly',
             priority: '0.7',
           });
@@ -221,7 +225,7 @@ export async function generateSubSitemap(name, env) {
           .filter((u) => u.indexable !== false)
           .map((u) => ({
             loc: `${base}/updates/${buildUpdateSlug(u)}`,
-            lastmod: isoDateOnly(u.published_at || u.effective_date) || today,
+            lastmod: isoDateOnly(u.updated_at || u.published_at),
             changefreq: 'daily',
             priority: '0.7',
           }));
@@ -234,10 +238,8 @@ export async function generateSubSitemap(name, env) {
 
   if (name === 'tools') {
     const entries = [
-      { loc: `${base}/tools`, lastmod: today, changefreq: 'weekly', priority: '0.8' },
       ...Object.values(TOOLS_CATALOG).map((t) => ({
         loc: `${base}/tools/${t.slug}`,
-        lastmod: today,
         changefreq: 'weekly',
         priority: '0.8',
       })),
@@ -253,24 +255,27 @@ export async function generateSubSitemap(name, env) {
     const map = new Map(
       Object.values(GUIDES_CATALOG).map((g) => [
         g.slug,
-        { loc: `${base}/guides/${g.slug}`, lastmod: g.updated_at || today, changefreq: 'weekly', priority: '0.7' },
+        { loc: `${base}/guides/${g.slug}`, lastmod: isoDateOnly(g.updated_at), changefreq: 'weekly', priority: '0.7' },
       ])
     );
     if (dbReady) {
       try {
-        const dbGuides = (await executeDbAction(env, 'listPublicGuides', {})).data || [];
+        const dbGuides = (await executeDbAction(env, 'listGuideRecordsForRouting', {})).data || [];
         for (const g of dbGuides) {
-          if (g.indexable === false) continue;
+          if (g.indexable === false) {
+            map.delete(g.slug);
+            continue;
+          }
           map.set(g.slug, {
             loc: `${base}/guides/${g.slug}`,
-            lastmod: isoDateOnly(g.updated_at || g.published_at) || today,
+            lastmod: isoDateOnly(g.updated_at || g.published_at),
             changefreq: 'weekly',
             priority: '0.7',
           });
         }
-      } catch {}
+      } catch { return sitemapUnavailableResponse(); }
     }
-    return xmlResponse(renderUrlset([{ loc: `${base}/guides`, lastmod: today, changefreq: 'weekly', priority: '0.8' }, ...Array.from(map.values())]));
+  return xmlResponse(renderUrlset(Array.from(map.values())));
   }
 
   return null;

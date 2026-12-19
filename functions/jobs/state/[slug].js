@@ -24,7 +24,7 @@ export async function onRequestGet({ request, env, params, waitUntil }) {
 
     const { stateJobs, centralPostedHere } = filterJobsByState(jobs, slug, todayIstDateStr());
     const html = renderStateSsrPage({ stateCfg, stateJobs, centralPostedHere, env });
-    const isIndexable = stateJobs.length > 0 || centralPostedHere.length > 0 || stateCfg.priority;
+    const isIndexable = stateJobs.length > 0 || centralPostedHere.length > 0;
     return cachedHtmlResponse(html, 180, isIndexable);
   });
 }

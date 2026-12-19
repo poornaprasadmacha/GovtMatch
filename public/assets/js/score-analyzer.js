@@ -1,6 +1,6 @@
 import { apiRequest } from './api.js?v=20261217h';
 import { getCachedUserHint } from './auth.js?v=20261217h';
-import { mountPublicShell, mountUserShell } from './components.js?v=20261217h';
+import { mountPublicShell, mountUserShell } from './components.js?v=20261226e';
 import { logoutUser, requireUserSession } from './auth.js?v=20261217h';
 import { esc, showToast } from './utils.js?v=20261217h';
 import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261226b';

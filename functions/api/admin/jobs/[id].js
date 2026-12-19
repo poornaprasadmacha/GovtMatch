@@ -3,6 +3,19 @@ import { requireAuth } from '../../../_shared/authMiddleware.js';
 import { executeDbAction } from '../../../_shared/database.js';
 import { invalidatePublicJobsEdgeCache } from '../../../_shared/dataCache.js';
 
+export async function onRequestPatch({ request, env, params }) {
+  const auth = await requireAuth(request, env, { requireAdmin: true });
+  if (auth.errorResponse) return auth.errorResponse;
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body.job_description !== 'string' || body.job_description.length > 12000) {
+    return jsonResponse({ error: 'BAD_REQUEST', message: 'Enter a description of up to 12,000 characters.' }, 400);
+  }
+  const result = await executeDbAction(env, 'updateJobDescription', { job_id: params.id, job_description: body.job_description }, auth.actor);
+  if (!result.data) return jsonResponse({ error: 'NOT_FOUND', message: 'Job post not found.' }, 404);
+  await invalidatePublicJobsEdgeCache(request.url, result.data.slug);
+  return jsonResponse({ data: result.data, message: 'Job description saved.' });
+}
+
 export async function onRequestPut({ request, env, params }) {
   const auth = await requireAuth(request, env, { requireAdmin: true });
   if (auth.errorResponse) return auth.errorResponse;

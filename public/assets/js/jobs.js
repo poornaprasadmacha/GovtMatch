@@ -11,7 +11,7 @@ import {
   renderEligibilityBadge,
   renderAppStatusBadge,
   iconSvg,
-} from './components.js?v=20261217h';
+} from './components.js?v=20261226e';
 import { esc, safeJson, formatDate, debounce, showToast } from './utils.js?v=20261217h';
 
 export async function initJobsListing() {

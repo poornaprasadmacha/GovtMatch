@@ -25,9 +25,10 @@ export function getScorecardDetails(header = {}, category = '') {
 
 const colors = {
   navy: '#102a43', teal: '#027f81', darkTeal: '#016567', pale: '#e8f5f4',
-  border: '#b9d1d4', muted: '#486581', surface: '#e5f0f0', paper: '#dce9ea', onDark: '#eef6f6',
+  border: '#d5e7e6', muted: '#486581', surface: '#e8f5f4', paper: '#f5f8fa', onDark: '#ffffff',
   green: '#087448', red: '#b42318',
 };
+const SITE_ADDRESS = 'govtmatch.ceeras.in/answer-key-calculator';
 const WIDTH = 1000;
 const MARGIN = 40;
 const INNER = WIDTH - MARGIN * 2;
@@ -142,10 +143,10 @@ function buildPngCanvas(score, header, category, scheme, image, { recorded = fal
   footerNotes.push(...notes);
   ctx.font = font(17);
   const footerLines = footerNotes.flatMap((note) => wrapText(ctx, note, INNER));
-  const bannerHeight = image ? 166 : 100;
-  const height = MARGIN + bannerHeight + 22 + 76 +
+  const bannerHeight = image ? 166 : 0;
+  const height = 110 + bannerHeight + (image ? 22 : 0) + 76 +
     (detailRows.length ? 16 + detailRows.reduce((sum, row) => sum + row.height, 0) : 0) +
-    28 + 44 + tableRows.reduce((sum, row) => sum + row.height, 0) + 30 + footerLines.length * 22 + MARGIN;
+    28 + 44 + tableRows.reduce((sum, row) => sum + row.height, 0) + 30 + footerLines.length * 22 + 48 + MARGIN;
   const scale = Math.min(2, Math.sqrt(24000000 / (WIDTH * height)), 16000 / height);
   if (scale < 0.75) throw new Error('This scorecard is too large to export as one image.');
   canvas.width = Math.ceil(WIDTH * scale);
@@ -153,17 +154,23 @@ function buildPngCanvas(score, header, category, scheme, image, { recorded = fal
   ctx = canvas.getContext('2d');
   ctx.scale(scale, scale);
   rect(ctx, 0, 0, WIDTH, height, colors.paper);
-  rect(ctx, MARGIN, MARGIN, INNER, bannerHeight, colors.surface);
-  rect(ctx, MARGIN, MARGIN, 5, bannerHeight, colors.teal);
+  const brandGradient = ctx.createLinearGradient(0, 0, WIDTH, 86);
+  brandGradient.addColorStop(0, colors.navy);
+  brandGradient.addColorStop(1, colors.darkTeal);
+  rect(ctx, 0, 0, WIDTH, 86, brandGradient);
+  rect(ctx, 0, 86, WIDTH, 4, colors.teal);
+  ctx.font = font(34, 700);
+  textLines(ctx, ['GovtMatch'], MARGIN, 23, 40, colors.onDark);
+  ctx.font = font(17, 700);
+  textLines(ctx, ['CBT SCORE REPORT'], WIDTH - MARGIN, 33, 22, colors.onDark, 'right');
+  let y = 110;
   if (image) {
+    rect(ctx, MARGIN, y, INNER, bannerHeight, colors.surface);
     const ratio = Math.min((INNER - 44) / image.width, (bannerHeight - 24) / image.height);
     const w = image.width * ratio, h = image.height * ratio;
-    ctx.drawImage(image, MARGIN + (INNER - w) / 2, MARGIN + (bannerHeight - h) / 2, w, h);
-  } else {
-    ctx.font = font(33, 700);
-    textLines(ctx, ['GovtMatch'], MARGIN + 25, MARGIN + 30, 40, colors.darkTeal);
+    ctx.drawImage(image, MARGIN + (INNER - w) / 2, y + (bannerHeight - h) / 2, w, h);
+    y += bannerHeight + 22;
   }
-  let y = MARGIN + bannerHeight + 22;
   ctx.font = font(31, 700);
   textLines(ctx, ['Scorecard'], MARGIN, y, 36, colors.navy);
   ctx.font = font(29, 700);
@@ -211,6 +218,10 @@ function buildPngCanvas(score, header, category, scheme, image, { recorded = fal
   });
   ctx.font = font(17);
   textLines(ctx, footerLines, MARGIN, y + 14, 22, colors.muted);
+  const addressY = y + 26 + footerLines.length * 22;
+  line(ctx, MARGIN, addressY - 9, INNER);
+  ctx.font = font(21, 700);
+  textLines(ctx, [SITE_ADDRESS], MARGIN, addressY, 28, colors.darkTeal);
   return canvas;
 }
 

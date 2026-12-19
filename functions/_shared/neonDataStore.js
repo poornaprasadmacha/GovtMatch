@@ -9,6 +9,7 @@ import { isResendConfigured, renderEmailTemplate, sendResendEmail } from './rese
 import { buildJobSlug, buildOrgSlug, buildUpdateSlug, getCanonicalBase, slugify } from './seoCatalog.js';
 import { enqueueIndexingEvent, processIndexingQueueNeon } from './indexingApi.js';
 import { evaluateCandidateForJob, OVERALL_STATUS } from './eligibility.js';
+import { safeAnalyticsPayload } from './analyticsPrivacy.js';
 
 function genId(prefix) {
   return `${prefix}_${crypto.randomUUID().replace(/-/g, '').slice(0, 14)}`;
@@ -475,6 +476,8 @@ async function listPublishedJobsEnriched(env) {
               COALESCE(o.slug, '') AS organisation_slug,
               COALESCE(o.official_website, '') AS organisation_website,
               COALESCE(n.advertisement_number, '') AS advertisement_number,
+              COALESCE(n.recruitment_year, '') AS recruitment_year,
+              COALESCE(n.notification_date, '') AS notification_date,
               COALESCE(n.notification_pdf_url, '') AS notification_pdf_url,
               COALESCE(NULLIF(j.official_source_url, ''), n.official_source_url, '') AS official_source_url,
               COALESCE(n.application_url, '') AS application_url,
@@ -1195,6 +1198,8 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
                 COALESCE(o.slug, '') AS organisation_slug,
                 COALESCE(o.official_website, '') AS organisation_website,
                 COALESCE(n.advertisement_number, '') AS advertisement_number,
+                COALESCE(n.recruitment_year, '') AS recruitment_year,
+                COALESCE(n.notification_date, '') AS notification_date,
                 COALESCE(n.notification_pdf_url, '') AS notification_pdf_url,
                 COALESCE(NULLIF(j.official_source_url, ''), n.official_source_url, '') AS official_source_url,
                 COALESCE(n.application_url, '') AS application_url,
@@ -1276,12 +1281,19 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
       return res.rows || [];
     }
 
+    case 'listGuideRecordsForRouting': {
+      const res = await neonQuery(env, `SELECT * FROM seo_guides ORDER BY updated_at DESC`);
+      return res.rows || [];
+    }
+
     case 'listSeoLandingPages': {
       const res = await neonQuery(env, `SELECT * FROM seo_landing_pages WHERE indexable = TRUE ORDER BY updated_at DESC`);
       return res.rows || [];
     }
 
     case 'recordAnalyticsEvent': {
+      payload = safeAnalyticsPayload(payload);
+      if (!payload) return { recorded: false };
       const allowedTypes = new Set([
         'LANDING_VIEW', 'JOB_VIEW', 'QUAL_VIEW', 'SEARCH_FILTER',
         'ELIGIBILITY_CHECK', 'REGISTRATION', 'APPLY_CLICK', 'PREMIUM_CONVERSION',
@@ -1864,6 +1876,19 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
       return (await neonQuery(env, 'SELECT * FROM job_posts ORDER BY created_at DESC')).rows || [];
     }
 
+    case 'updateJobDescription': {
+      const admin = await requireAdminActor(env, actor, false);
+      const id = String(payload.job_id || '');
+      const description = String(payload.job_description || '').trim();
+      if (!id || description.length > 12000) throw new Error('Invalid job description.');
+      const row = await neonOne(env,
+        'UPDATE job_posts SET job_description = $1, updated_at = $2 WHERE job_id = $3 RETURNING job_id, slug',
+        [description, nowIso(), id]);
+      if (!row) return null;
+      await logAudit(env, admin.email, admin.admin_role, 'UPDATE_JOB_DESCRIPTION', 'JOB', id);
+      return row;
+    }
+
     case 'upsertJobPost': {
       const admin = await requireAdminActor(env, actor, false);
       const now = nowIso();
@@ -1909,8 +1934,8 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
            eligibility_rule_version, publication_status, slug, seo_title, meta_description, og_title, og_description,
            og_image_url, indexable, published_at, source_verified_at, official_source_url,
            accepted_qualifications_json, accepted_branches_json, gate_required, interview_required, cbt_only,
-           created_at, updated_at
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,1,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42,$43,$43)
+           created_at, updated_at, job_description
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,1,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42,$43,$43,$44)
          ON CONFLICT (job_id) DO UPDATE SET
            notification_id=EXCLUDED.notification_id,
            organisation_id=EXCLUDED.organisation_id,
@@ -1954,6 +1979,7 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
            gate_required=EXCLUDED.gate_required,
            interview_required=EXCLUDED.interview_required,
            cbt_only=EXCLUDED.cbt_only,
+           job_description=CASE WHEN $45::boolean THEN EXCLUDED.job_description ELSE job_posts.job_description END,
            updated_at=EXCLUDED.updated_at
          RETURNING *`,
         [
@@ -2000,6 +2026,8 @@ export async function executeNeonAction(env, action, payload = {}, actor = {}) {
           payload.interview_required !== undefined ? Boolean(payload.interview_required) : selText.includes('interview'),
           Boolean(payload.cbt_only || (selText.includes('cbt') && !selText.includes('interview'))),
           now,
+          String(payload.job_description || '').trim().slice(0, 12000),
+          payload.job_description !== undefined,
         ]
       );
       if (existing?.slug && existing.slug !== computedSlug) {

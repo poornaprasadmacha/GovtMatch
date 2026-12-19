@@ -4,7 +4,7 @@
 
 import { apiRequest, getConfig, fetchSwrJson } from './api.js?v=20261217h';
 import { getSessionState, getCachedUserHint } from './auth.js?v=20261217h';
-import { mountPublicShell, mountUserShell, renderEmptyState } from './components.js?v=20261217h';
+import { mountPublicShell, mountUserShell, renderEmptyState } from './components.js?v=20261226e';
 import { esc, formatDate } from './utils.js?v=20261217h';
 
 export async function initUpdatesPage() {

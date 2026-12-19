@@ -1,0 +1,42 @@
+/* Shared link states and compact recruitment facts. */
+a, a:link, a:visited, a:hover, a:active, a:focus, a:focus-visible {
+  text-decoration: none !important;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+p a:not(.btn), .prose-page li a, .answer-key-guide a, .answer-key-breadcrumb a {
+  color: var(--primary-dark);
+  font-weight: 600;
+}
+
+p a:not(.btn):hover, .prose-page li a:hover, .answer-key-guide a:hover,
+.answer-key-breadcrumb a:hover, .seo-breadcrumbs a:hover, .site-footer__list a:hover {
+  background-color: var(--primary-light);
+  border-radius: 4px;
+}
+
+.job-facts {
+  margin: 0 0 16px;
+  display: grid;
+  gap: 0;
+}
+
+.job-facts > div {
+  display: grid;
+  grid-template-columns: minmax(110px, 30%) minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.job-facts dt { color: var(--text-secondary); font-size: .875rem; }
+.job-facts dd { margin: 0; color: var(--navy); font-weight: 600; overflow-wrap: anywhere; }
+.job-description { white-space: pre-line; overflow-wrap: anywhere; }
+
+@media (max-width: 480px) {
+  .job-facts > div { grid-template-columns: minmax(95px, 34%) minmax(0, 1fr); gap: 8px; }
+}

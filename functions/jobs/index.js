@@ -1,4 +1,4 @@
-import { renderJobsInteractiveSsrPage } from '../_shared/ssr.js';
+import { htmlResponse, renderJobsInteractiveSsrPage } from '../_shared/ssr.js';
 import { CATEGORY_LANDINGS } from '../_shared/seoCatalog.js';
 import { matchesSearchTerms } from '../_shared/jobMatcher.js';
 import {
@@ -58,7 +58,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
     const html = renderJobsInteractiveSsrPage({
       env,
       jobs: active,
-      title: q ? `Search Results for "${q}" — Government Jobs | GovtMatch` : 'All Government Jobs in India 2027 — Central, State & PSU | GovtMatch',
+      title: hasFilters ? 'Government Job Search | GovtMatch' : 'Government Jobs in India | GovtMatch',
       h1: q ? `Government Jobs matching "${q}"` : 'Government Jobs Directory',
       description: 'Search and explore verified Central, State, PSU, Banking, and Railway government recruitment notifications matched to your eligibility.',
       breadcrumbs: [
@@ -69,7 +69,9 @@ export async function onRequestGet({ request, env, waitUntil }) {
       indexable: !hasFilters,
       hasSearchQuery: hasFilters,
     });
-    return cachedHtmlResponse(html, hasFilters ? 60 : 120, !hasFilters);
+    return hasFilters
+      ? htmlResponse(html, 200, { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, follow' })
+      : cachedHtmlResponse(html, 120);
   };
 
   if (!hasFilters) {

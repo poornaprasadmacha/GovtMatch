@@ -6,7 +6,7 @@ import { ALL_LOCATIONS } from './masters.js';
 
 export const SITE_URL = 'https://govtmatch.ceeras.in';
 export const SITE_NAME = 'GovtMatch';
-export const ASSET_VERSION = '20261226a';
+export const ASSET_VERSION = '20261226f';
 
 export function getCanonicalBase(env) {
   return String(env?.APP_URL || SITE_URL).trim().replace(/\/+$/, '');
@@ -62,7 +62,7 @@ export function getCanonicalJobPath(job) {
 export const CATEGORY_LANDINGS = {
   'latest': {
     slug: 'latest',
-    title: 'Latest Government Jobs 2027',
+    title: 'Latest Government Jobs',
     h1: 'Latest Government Jobs',
     description: 'Verified Indian government recruitment notifications across Central, State, PSU, Railway, and Banking sectors.',
     emptyTitle: 'No active latest government job notifications published yet',
@@ -70,7 +70,7 @@ export const CATEGORY_LANDINGS = {
   },
   'central-government': {
     slug: 'central-government',
-    title: 'Central Government Jobs 2027',
+    title: 'Central Government Jobs',
     h1: 'Central Government Jobs',
     description: 'Verified Central Government job notifications across UPSC, SSC, Ministries, Defence, Research, and Central departments.',
     emptyTitle: 'No active Central Government job notifications right now',
@@ -78,7 +78,7 @@ export const CATEGORY_LANDINGS = {
   },
   'state-government': {
     slug: 'state-government',
-    title: 'State Government Jobs 2027',
+    title: 'State Government Jobs',
     h1: 'State Government Jobs',
     description: 'Verified State Government and State PSC recruitment notifications across Indian states and union territories.',
     emptyTitle: 'No active State Government job notifications right now',
@@ -86,7 +86,7 @@ export const CATEGORY_LANDINGS = {
   },
   'psu': {
     slug: 'psu',
-    title: 'PSU Recruitment 2027 | Maharatna & Navratna Jobs',
+    title: 'PSU Recruitment | Maharatna & Navratna Jobs',
     h1: 'PSU Recruitment',
     description: 'Verified Public Sector Undertaking (PSU) vacancies across BHEL, BEL, NTPC, ONGC, GAIL, IOCL, HAL, SAIL, PGCIL, and Coal India.',
     emptyTitle: 'No active PSU recruitment notifications right now',
@@ -94,7 +94,7 @@ export const CATEGORY_LANDINGS = {
   },
   'banking': {
     slug: 'banking',
-    title: 'Government Banking Jobs 2027 | SBI, IBPS, RBI & NABARD',
+    title: 'Government Banking Jobs | SBI, IBPS, RBI & NABARD',
     h1: 'Government Banking Jobs',
     description: 'Verified government bank PO, Clerk, SO, RBI Grade B, NABARD, and public insurance recruitment notifications.',
     emptyTitle: 'No active government banking notifications right now',
@@ -102,7 +102,7 @@ export const CATEGORY_LANDINGS = {
   },
   'railway': {
     slug: 'railway',
-    title: 'Railway Recruitment 2027 | RRB & RRC Government Jobs',
+    title: 'Railway Recruitment | RRB & RRC Government Jobs',
     h1: 'Railway Government Jobs',
     description: 'Verified Indian Railways RRB and RRC notifications including Technical, NTPC, JE, ALP, and Group D vacancies.',
     emptyTitle: 'No active Railway recruitment notifications right now',
@@ -110,7 +110,7 @@ export const CATEGORY_LANDINGS = {
   },
   'freshers': {
     slug: 'freshers',
-    title: 'Government Jobs for Freshers 2027',
+    title: 'Government Jobs for Freshers',
     h1: 'Government Jobs for Freshers',
     description: 'Government recruitment notifications requiring zero prior work experience across 10th, 12th, ITI, Diploma, B.Tech, and Graduate levels.',
     emptyTitle: 'No active fresher government jobs right now',
@@ -118,7 +118,7 @@ export const CATEGORY_LANDINGS = {
   },
   'without-interview': {
     slug: 'without-interview',
-    title: 'Government Jobs Without Interview 2027',
+    title: 'Government Jobs Without Interview',
     h1: 'Government Jobs Without Interview',
     description: 'Government recruitment exams selecting candidates purely through written test, CBT, or merit without a personal interview round.',
     emptyTitle: 'No active no-interview notifications right now',
@@ -126,7 +126,7 @@ export const CATEGORY_LANDINGS = {
   },
   'without-gate': {
     slug: 'without-gate',
-    title: 'PSU & Government Engineering Jobs Without GATE 2027',
+    title: 'PSU & Government Engineering Jobs Without GATE',
     h1: 'Government & PSU Jobs Without GATE',
     description: 'Engineering and technical government recruitment notifications that do not require a GATE score.',
     emptyTitle: 'No active non-GATE notifications right now',
@@ -134,7 +134,7 @@ export const CATEGORY_LANDINGS = {
   },
   'cbt-only': {
     slug: 'cbt-only',
-    title: 'CBT-Only Government Jobs 2027',
+    title: 'CBT-Only Government Jobs',
     h1: 'CBT-Only Government Jobs',
     description: 'Verified government recruitments conducted via Computer-Based Test (CBT).',
     emptyTitle: 'No active CBT-only notifications right now',
@@ -142,7 +142,7 @@ export const CATEGORY_LANDINGS = {
   },
   'closing-soon': {
     slug: 'closing-soon',
-    title: 'Government Jobs Closing Soon 2027',
+    title: 'Government Jobs Closing Soon',
     h1: 'Closing Soon',
     description: 'Active Indian government job applications closing within the next 7 days.',
     emptyTitle: 'No active applications closing within the next 7 days',
@@ -154,7 +154,7 @@ export const QUALIFICATION_LANDINGS = {
   '10th-pass': {
     slug: '10th-pass',
     label: '10th Pass',
-    title: '10th Pass Government Jobs 2027 | SSC MTS, Railways & Defence',
+    title: '10th Pass Government Jobs | SSC MTS, Railways & Defence',
     h1: '10th Pass Government Jobs',
     description: 'Verified government jobs accepting 10th / SSC / Matriculation qualification across Central, State, Railways, and Defence notifications.',
     matchTerms: ['10th', 'ssc', 'matric', 'sslc', 'high school'],
@@ -162,7 +162,7 @@ export const QUALIFICATION_LANDINGS = {
   '12th-pass': {
     slug: '12th-pass',
     label: '12th Pass',
-    title: '12th Pass Government Jobs 2027 | CHSL, Police, Clerk & Defence',
+    title: '12th Pass Government Jobs | CHSL, Police, Clerk & Defence',
     h1: '12th Pass Government Jobs',
     description: 'Verified government job vacancies for 12th / Intermediate / HSC passed candidates across Central and State departments.',
     matchTerms: ['12th', 'intermediate', 'hsc', '10+2', 'higher secondary'],
@@ -170,7 +170,7 @@ export const QUALIFICATION_LANDINGS = {
   'iti': {
     slug: 'iti',
     label: 'ITI',
-    title: 'ITI Government Jobs 2027 | Railways, PSU Technician & Apprenticeships',
+    title: 'ITI Government Jobs | Railways, PSU Technician & Apprenticeships',
     h1: 'ITI Government Jobs',
     description: 'Technician, Tradesman, and PSU Apprenticeship government notifications requiring NCVT/SCVT ITI qualification.',
     matchTerms: ['iti', 'ncvt', 'scvt', 'trade certificate'],
@@ -178,7 +178,7 @@ export const QUALIFICATION_LANDINGS = {
   'diploma': {
     slug: 'diploma',
     label: 'Diploma',
-    title: 'Diploma Government Jobs 2027 | JE & Technical Recruitment',
+    title: 'Diploma Government Jobs | JE & Technical Recruitment',
     h1: 'Diploma Government Jobs',
     description: 'Verified Junior Engineer (JE), Technical Assistant, and PSU diploma-level recruitment notifications across India.',
     matchTerms: ['diploma', 'polytechnic'],
@@ -186,7 +186,7 @@ export const QUALIFICATION_LANDINGS = {
   'polytechnic': {
     slug: 'polytechnic',
     label: 'Polytechnic Diploma',
-    title: 'Polytechnic Diploma Government Jobs 2027',
+    title: 'Polytechnic Diploma Government Jobs',
     h1: 'Polytechnic Diploma Government Jobs',
     description: 'Central, State, and PSU technical posts open to 3-year Polytechnic Engineering Diploma holders.',
     matchTerms: ['polytechnic', 'diploma'],
@@ -194,7 +194,7 @@ export const QUALIFICATION_LANDINGS = {
   'any-degree': {
     slug: 'any-degree',
     label: 'Any Degree / Graduate',
-    title: 'Any Degree Government Jobs 2027',
+    title: 'Any Degree Government Jobs',
     h1: 'Any Degree & Graduate Government Jobs',
     description: 'Verified UPSC, SSC CGL, Banking, and State PSC government jobs open to graduates from any recognised discipline.',
     matchTerms: ['any degree', 'graduate', 'bachelor', "bachelor's"],
@@ -202,7 +202,7 @@ export const QUALIFICATION_LANDINGS = {
   'btech': {
     slug: 'btech',
     label: 'B.Tech',
-    title: 'B.Tech Government Jobs 2027 | PSU & Technical Recruitment',
+    title: 'B.Tech Government Jobs | PSU & Technical Recruitment',
     h1: 'B.Tech Government Jobs',
     description: 'Verified Central, PSU, DRDO, ISRO, BEL, and technical officer government notifications accepting B.Tech degrees.',
     matchTerms: ['b.tech', 'btech', 'b.e.', 'be', 'engineering degree'],
@@ -210,7 +210,7 @@ export const QUALIFICATION_LANDINGS = {
   'be': {
     slug: 'be',
     label: 'B.E.',
-    title: 'B.E. Government Jobs 2027 | Engineering Recruitment',
+    title: 'B.E. Government Jobs | Engineering Recruitment',
     h1: 'B.E. Government Jobs',
     description: 'Active Indian government and PSU notifications accepting Bachelor of Engineering (B.E.) qualifications.',
     matchTerms: ['b.e.', 'be', 'b.tech', 'btech', 'engineering degree'],
@@ -218,7 +218,7 @@ export const QUALIFICATION_LANDINGS = {
   'bsc': {
     slug: 'bsc',
     label: 'B.Sc',
-    title: 'B.Sc Government Jobs 2027 | Research, Lab & Graduate Posts',
+    title: 'B.Sc Government Jobs | Research, Lab & Graduate Posts',
     h1: 'B.Sc Government Jobs',
     description: 'Government notifications accepting Bachelor of Science (B.Sc) across CSIR, ICAR, Laboratories, and Graduate exams.',
     matchTerms: ['b.sc', 'bsc', 'bachelor'],
@@ -226,7 +226,7 @@ export const QUALIFICATION_LANDINGS = {
   'bcom': {
     slug: 'bcom',
     label: 'B.Com',
-    title: 'B.Com Government Jobs 2027 | Accounts, Audit & Banking Posts',
+    title: 'B.Com Government Jobs | Accounts, Audit & Banking Posts',
     h1: 'B.Com Government Jobs',
     description: 'Accounts Officer, Audit, Banking, and Finance government jobs open to B.Com graduates.',
     matchTerms: ['b.com', 'bcom', 'commerce'],
@@ -234,7 +234,7 @@ export const QUALIFICATION_LANDINGS = {
   'bca': {
     slug: 'bca',
     label: 'BCA',
-    title: 'BCA Government Jobs 2027 | IT & Computer Posts',
+    title: 'BCA Government Jobs | IT & Computer Posts',
     h1: 'BCA Government Jobs',
     description: 'Government IT Officer, Programmer, and Computer Operator vacancies open to BCA graduates.',
     matchTerms: ['bca', 'computer application'],
@@ -242,7 +242,7 @@ export const QUALIFICATION_LANDINGS = {
   'bba': {
     slug: 'bba',
     label: 'BBA',
-    title: 'BBA Government Jobs 2027 | Management & Graduate Recruitment',
+    title: 'BBA Government Jobs | Management & Graduate Recruitment',
     h1: 'BBA Government Jobs',
     description: 'Graduate and administrative government recruitment notifications eligible for BBA holders.',
     matchTerms: ['bba', 'management', 'graduate'],
@@ -250,7 +250,7 @@ export const QUALIFICATION_LANDINGS = {
   'mca': {
     slug: 'mca',
     label: 'MCA',
-    title: 'MCA Government Jobs 2027 | NIC, IT Officer & Scientist B Posts',
+    title: 'MCA Government Jobs | NIC, IT Officer & Scientist B Posts',
     h1: 'MCA Government Jobs',
     description: 'Technical Officer, Programmer, and IT Scientist government recruitments accepting Master of Computer Applications (MCA).',
     matchTerms: ['mca', 'master of computer'],
@@ -258,7 +258,7 @@ export const QUALIFICATION_LANDINGS = {
   'mba': {
     slug: 'mba',
     label: 'MBA',
-    title: 'MBA Government Jobs 2027 | PSU Management Trainee & Banking',
+    title: 'MBA Government Jobs | PSU Management Trainee & Banking',
     h1: 'MBA Government Jobs',
     description: 'PSU Management Trainee, HR, Finance, Marketing, and Specialist Officer notifications accepting MBA / PGDM.',
     matchTerms: ['mba', 'pgdm', 'management'],
@@ -266,7 +266,7 @@ export const QUALIFICATION_LANDINGS = {
   'mtech': {
     slug: 'mtech',
     label: 'M.Tech',
-    title: 'M.Tech Government Jobs 2027 | ISRO, DRDO & Research Posts',
+    title: 'M.Tech Government Jobs | ISRO, DRDO & Research Posts',
     h1: 'M.Tech Government Jobs',
     description: 'Postgraduate engineering and research recruitment notifications across ISRO, DRDO, CSIR, BARC, and PSUs.',
     matchTerms: ['m.tech', 'mtech', 'm.e.', 'me'],
@@ -274,7 +274,7 @@ export const QUALIFICATION_LANDINGS = {
   'msc': {
     slug: 'msc',
     label: 'M.Sc',
-    title: 'M.Sc Government Jobs 2027 | Scientific & Research Posts',
+    title: 'M.Sc Government Jobs | Scientific & Research Posts',
     h1: 'M.Sc Government Jobs',
     description: 'Scientific Assistant, Scientist, Forensic, and PSU notifications open to M.Sc postgraduates.',
     matchTerms: ['m.sc', 'msc'],
@@ -282,7 +282,7 @@ export const QUALIFICATION_LANDINGS = {
   'nursing': {
     slug: 'nursing',
     label: 'Nursing',
-    title: 'Nursing Government Jobs 2027 | AIIMS NORCET, ESIC & Staff Nurse',
+    title: 'Nursing Government Jobs | AIIMS NORCET, ESIC & Staff Nurse',
     h1: 'Nursing Government Jobs',
     description: 'Verified B.Sc Nursing and GNM Staff Nurse / Nursing Officer government recruitment notifications.',
     matchTerms: ['nursing', 'gnm', 'b.sc nursing'],
@@ -290,7 +290,7 @@ export const QUALIFICATION_LANDINGS = {
   'pharmacy': {
     slug: 'pharmacy',
     label: 'Pharmacy',
-    title: 'Pharmacy Government Jobs 2027 | Pharmacist & Drug Inspector',
+    title: 'Pharmacy Government Jobs | Pharmacist & Drug Inspector',
     h1: 'Pharmacy Government Jobs',
     description: 'Central, Railway, AIIMS, ESIC, and State government jobs for B.Pharm, D.Pharm, and M.Pharm candidates.',
     matchTerms: ['pharm', 'b.pharm', 'd.pharm', 'm.pharm', 'pharmacist'],
@@ -301,7 +301,7 @@ export const BRANCH_LANDINGS = {
   'computer-science': {
     slug: 'computer-science',
     label: 'Computer Science & Engineering (CSE)',
-    title: 'Government Jobs for Computer Science Engineers 2027',
+    title: 'Government Jobs for Computer Science Engineers',
     h1: 'Government Jobs for Computer Science Engineers',
     description: 'Verified PSU, NIC, ISRO, DRDO, BEL, Banking IT Officer, and B.Tech CSE fresher government recruitment notifications.',
     matchTerms: ['computer science', 'cse', 'computer engineering', 'software', 'it', 'information technology', 'ai', 'cybersecurity', 'data science'],
@@ -309,7 +309,7 @@ export const BRANCH_LANDINGS = {
   'information-technology': {
     slug: 'information-technology',
     label: 'Information Technology (IT)',
-    title: 'Government IT Jobs 2027 | Software & IT Recruitment',
+    title: 'Government IT Jobs | Software & IT Recruitment',
     h1: 'Government IT & Software Engineer Jobs',
     description: 'Active Indian government IT, Programmer, Cybersecurity, and Specialist Officer vacancies for IT graduates.',
     matchTerms: ['information technology', 'it', 'computer science', 'cse', 'software'],
@@ -317,7 +317,7 @@ export const BRANCH_LANDINGS = {
   'electronics-communication': {
     slug: 'electronics-communication',
     label: 'Electronics & Communication (ECE)',
-    title: 'Government Jobs for Electronics Engineers 2027',
+    title: 'Government Jobs for Electronics Engineers',
     h1: 'Government Jobs for Electronics (ECE) Engineers',
     description: 'ISRO, DRDO, BEL, ECIL, BARC, and PSU notifications for Electronics and Communication Engineering candidates.',
     matchTerms: ['electronics', 'ece', 'communication', 'telecommunication'],
@@ -325,7 +325,7 @@ export const BRANCH_LANDINGS = {
   'electrical-engineering': {
     slug: 'electrical-engineering',
     label: 'Electrical Engineering (EE / EEE)',
-    title: 'Government Jobs for Electrical Engineers 2027',
+    title: 'Government Jobs for Electrical Engineers',
     h1: 'Government Jobs for Electrical Engineers',
     description: 'PGCIL, NTPC, BHEL, NHPC, SSC JE, and State Electricity Board vacancies for Electrical & EEE graduates.',
     matchTerms: ['electrical', 'eee', 'ee'],
@@ -333,7 +333,7 @@ export const BRANCH_LANDINGS = {
   'mechanical-engineering': {
     slug: 'mechanical-engineering',
     label: 'Mechanical Engineering (ME)',
-    title: 'Government Jobs for Mechanical Engineers 2027',
+    title: 'Government Jobs for Mechanical Engineers',
     h1: 'Government Jobs for Mechanical Engineers',
     description: 'Active Central, PSU, Defence, and Railway JE/SSE jobs for Mechanical Engineering degree and diploma holders.',
     matchTerms: ['mechanical', 'mech'],
@@ -341,7 +341,7 @@ export const BRANCH_LANDINGS = {
   'civil-engineering': {
     slug: 'civil-engineering',
     label: 'Civil Engineering (CE)',
-    title: 'Government Jobs for Civil Engineers 2027',
+    title: 'Government Jobs for Civil Engineers',
     h1: 'Government Jobs for Civil Engineers',
     description: 'Verified CPWD, SSC JE, NHAI, NBCC, Coal India, and State Public Works jobs for Civil Engineers.',
     matchTerms: ['civil'],
@@ -361,7 +361,7 @@ export const STATE_LANDINGS = Object.fromEntries(
         name: loc.name,
         type: loc.type,
         priority: PRIORITY_STATE_CODES.includes(loc.code),
-        title: `${loc.name} Government Jobs 2027 | GovtMatch`,
+        title: `${loc.name} Government Jobs | GovtMatch`,
         h1: `${loc.name} Government Jobs`,
         description: `Verified State Government notifications in ${loc.name} and Central or PSU openings with postings in ${loc.name}.`,
       },

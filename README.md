@@ -1,6 +1,6 @@
 # GovtMatch
 
-GovtMatch is a government recruitment discovery and eligibility matching application by CEERAS. It runs as a Cloudflare Pages site with server-side Pages Functions.
+GovtMatch is a government recruitment discovery and eligibility matching application. It runs as a Cloudflare Pages site with server-side Pages Functions.
 
 ## Current Stack
 
@@ -40,11 +40,13 @@ Open `http://localhost:8788`. Database-backed routes require a valid `DATABASE_U
 - [Database schema](docs/DATABASE-SCHEMA.md)
 - [Score & Rank Analyzer setup](docs/EXAM-ANALYZER-SETUP.md)
 - [Answer Key Calculator routes and verification](docs/answer-key-seo.md)
+- [Search visibility and launch checks](docs/SEO-OPERATIONS.md)
 
 ## Useful Commands
 
 ```powershell
 npm run dev
 npm run build:css
+npm run build:seo
 npm test
 ```

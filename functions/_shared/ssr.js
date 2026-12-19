@@ -4,6 +4,7 @@
  */
 
 import { safeJson } from './jobMatcher.js';
+import { calculatorPath, matchCalculator } from '../../public/assets/js/answer-key-catalog.js';
 import {
   ASSET_VERSION,
   BRANCH_LANDINGS,
@@ -112,7 +113,7 @@ export function renderStatusBadgeHtml(job) {
 
 export function renderJobCardHtml(job) {
   const salaryText = job.salary_min ? `&#8377;${Number(job.salary_min).toLocaleString('en-IN')}+` : escapeHtml(job.pay_level || '');
-  const expText = job.experience_summary || 'Fresher eligible';
+  const expText = job.experience_summary || 'Check experience in notice';
   const deadline = formatDisplayDate(job.application_end_date);
   const vacText = job.total_vacancies ? `${job.total_vacancies} posts` : '';
   const href = `/jobs/${encodeURIComponent(job.slug)}`;
@@ -159,20 +160,19 @@ function publicShellLogo() {
     <span class="brand-logo__sub">by <span class="brand-logo__ceeras">CEERAS</span></span></span></a>`;
 }
 
-function publicShellHeader(path) {
+export function publicShellHeader(path) {
   const icon = (id) => `<svg class="icon" aria-hidden="true"><use href="/assets/svg/icons.svg#${id}"></use></svg>`;
-  const links = [['/', 'Home'], ['/jobs', 'Jobs'], ['/answer-key-calculator', 'Answer Key Calculator'], ['/updates', 'Updates'], ['/pricing', 'Premium']];
+  const links = [['/', 'Home'], ['/jobs', 'Jobs'], ['/updates', 'Updates'], ['/pricing', 'Premium']];
   return `<div class="container site-header__inner">${publicShellLogo()}
     <nav class="site-nav" aria-label="Primary Navigation">${links.map(([href, label]) =>
       `<a class="site-nav__link" href="${href}" ${path === href ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
     <div class="site-header__actions"><a href="/jobs" class="icon-btn" aria-label="Search jobs">${icon('icon-search')}</a>
-    <a href="/answer-key-calculator" class="icon-btn" aria-label="Answer key calculator">${icon('icon-file')}</a>
     <a href="/updates" class="icon-btn" aria-label="Recruitment updates">${icon('icon-bell')}</a>
     <a href="/login" class="icon-btn mobile-only-flex" aria-label="Sign in">${icon('icon-user')}</a>
     <a href="/login" class="btn btn--primary btn--sm mobile-hidden-btn" style="margin-left:4px;">Sign In</a></div></div>`;
 }
 
-function publicShellFooter() {
+export function publicShellFooter() {
   const groups = [
     ['Platform', [['/jobs', 'Government Jobs'], ['/updates', 'Updates'], ['/pricing', 'Premium (&#8377;49/yr)'], ['/help', 'Help']]],
     ['GovtMatch', [['/about', 'About'], ['/contact', 'Contact'], ['/disclaimer', 'Disclaimer'], ['/admin/login', 'Admin']]],
@@ -208,14 +208,20 @@ export function renderDocument({
   hreflangs = [],
   assetVersion = ASSET_VERSION,
   scriptSrc = '',
-  staticShell = false,
+  staticShell = true,
   deferFonts = false,
 }) {
   const base = getCanonicalBase(env);
   const canonicalUrl = canonicalPath.startsWith('http') ? canonicalPath : `${base}${canonicalPath === '/' ? '/' : canonicalPath}`;
   const resolvedOgTitle = ogTitle || title;
   const resolvedOgDesc = ogDescription || description;
-  const resolvedOgImg = ogImage || `${base}/assets/icons/icon-512.png`;
+  let resolvedOgImg = `${base}/assets/icons/icon-512.png`;
+  if (ogImage) {
+    try {
+      const image = new URL(ogImage, base + '/');
+      if (['http:', 'https:'].includes(image.protocol)) resolvedOgImg = image.href;
+    } catch {}
+  }
   const schemaTags = schemas
     .filter(Boolean)
     .map((s) => `<script type="application/ld+json">${JSON.stringify(s).replace(/</g, '\\u003c')}</script>`)
@@ -313,7 +319,6 @@ export function renderHomeSsrPage({ jobs = [], stats = null, env = {} }) {
             <div class="hero__cta" style="margin-bottom:12px;">
               <a href="/login?intent=start" class="btn btn--primary">Find Eligible Jobs</a>
               <a href="/jobs" class="btn btn--secondary">Browse Jobs</a>
-              <a href="/answer-key-calculator" class="btn btn--secondary">Check CBT Score</a>
             </div>
             <form id="hero-search-form" class="hero__search-bar" action="/jobs" method="get" role="search">
               <label for="hero-search-input" class="sr-only">Search jobs</label>
@@ -449,7 +454,6 @@ export function renderHomeSsrPage({ jobs = [], stats = null, env = {} }) {
           <a href="/tools/cutoff-age-calculator" class="filter-chip">Cut-off Age</a>
           <a href="/tools/salary-calculator" class="filter-chip">Salary Calculator</a>
           <a href="/tools/negative-marking-calculator" class="filter-chip">Negative Marking</a>
-          <a href="/answer-key-calculator" class="filter-chip">Answer Key Calculator</a>
           <a href="/guides" class="filter-chip">Guides</a>
         </div>
       </div>
@@ -747,10 +751,10 @@ export function renderJobDetailSsrPage({ job, relatedJobs = [], relatedUpdates =
   const base = getCanonicalBase(env);
   const orgName = job.organisation_name || job.organisation_abbr || 'Government Organisation';
   const isClosedOrCancelled = ['CLOSED', 'CANCELLED', 'ARCHIVED'].includes(job.computed_application_status);
-  const yearMatch = /\b(202[4-9]|203[0-5])\b/.exec(`${job.job_title} ${job.application_start_date || ''}`);
-  const yr = yearMatch ? ` ${yearMatch[1]}` : '';
+  const yearMatch = /\b(20\d{2})\b/.exec(`${job.job_title} ${job.recruitment_year || ''}`);
+  const yr = yearMatch && !String(job.job_title).includes(yearMatch[1]) ? ` ${yearMatch[1]}` : '';
 
-  const pageTitle = job.seo_title || `${orgName} ${job.job_title}${yr ? '' : ' Recruitment'} | Eligibility & Apply Online | GovtMatch`;
+  const pageTitle = `${orgName} ${job.job_title}${yr}${job.advertisement_number ? ' (' + job.advertisement_number + ')' : ''} Recruitment | GovtMatch`;
   const pageDesc =
     job.meta_description ||
     `Check ${orgName} ${job.job_title} eligibility, qualification (${job.qualification_summary || 'check official PDF'}), age limit, vacancies, selection process, and last date to apply.`;
@@ -765,13 +769,15 @@ export function renderJobDetailSsrPage({ job, relatedJobs = [], relatedUpdates =
 
   const selProc = safeJson(job.selection_process_json, []);
   const fees = safeJson(job.application_fee_json, {});
-  const locations = Array.isArray(job.locations_list) ? job.locations_list : ['All India'];
+  const locations = Array.isArray(job.locations_list) ? job.locations_list : [];
   const relaxations = Array.isArray(job.age_relaxations) ? job.age_relaxations : [];
   const salaryText = job.salary_min
     ? `₹${Number(job.salary_min).toLocaleString('en-IN')}${job.salary_max ? ' – ₹' + Number(job.salary_max).toLocaleString('en-IN') : '+'} (${job.salary_type || 'Pay Scale'})`
     : job.pay_level || 'As per official notification';
 
   const jobPostingSchema = buildJobPostingSchema(job, env);
+  const exam = matchCalculator({ exam_name: [orgName, job.job_title, job.recruitment_year].filter(Boolean).join(' '), subject: job.exam_stage });
+  const canApply = ['OPEN', 'CLOSING_SOON'].includes(job.computed_application_status);
   const schemas = [buildBreadcrumbSchema(breadcrumbs, env), ...(jobPostingSchema ? [jobPostingSchema] : [])];
 
   // Build helpful internal links to org, related qualifications, branches, categories, tools
@@ -793,7 +799,7 @@ export function renderJobDetailSsrPage({ job, relatedJobs = [], relatedUpdates =
           ${renderOrgLogoHtml(orgName, job.organisation_abbr, job.organisation_slug, 'md')}
           <div>
             <div style="font-size:0.8125rem;color:var(--primary-dark);font-weight:600;">
-              <a href="/organisations/${escapeHtml(job.organisation_slug)}" style="color:inherit;">${escapeHtml(orgName)}</a>
+              ${job.organisation_slug ? `<a href="/organisations/${escapeHtml(job.organisation_slug)}" style="color:inherit;">${escapeHtml(orgName)}</a>` : escapeHtml(orgName)}
               ${job.advertisement_number ? ` &middot; Advt: ${escapeHtml(job.advertisement_number)}` : ''}
             </div>
             <h1 style="font-size:1.3rem;font-weight:700;color:var(--navy);margin:4px 0;">${escapeHtml(job.job_title)}</h1>
@@ -807,14 +813,15 @@ export function renderJobDetailSsrPage({ job, relatedJobs = [], relatedUpdates =
 
       ${isClosedOrCancelled ? `<div class="alert alert--warning" style="margin-bottom:14px;">Applications for this recruitment are currently <strong>${escapeHtml(job.computed_application_status.toLowerCase())}</strong>. Historical eligibility reference is preserved below.</div>` : ''}
 
-      <div class="compact-2col-grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:14px;">
-        <div><div style="font-size:0.75rem;color:var(--text-secondary);">Vacancies</div><div style="font-weight:600;color:var(--navy);">${escapeHtml(job.total_vacancies || 'See notification')}</div></div>
-        <div><div style="font-size:0.75rem;color:var(--text-secondary);">Essential Qualification</div><div style="font-weight:600;color:var(--navy);">${escapeHtml(job.qualification_summary || 'Check official PDF')}</div></div>
-        <div><div style="font-size:0.75rem;color:var(--text-secondary);">Age Limit</div><div style="font-weight:600;color:var(--navy);">${escapeHtml(job.minimum_age || 18)} – ${escapeHtml(job.maximum_age || 'Check PDF')} yrs</div></div>
-        <div><div style="font-size:0.75rem;color:var(--text-secondary);">Experience</div><div style="font-weight:600;color:var(--navy);">${escapeHtml(job.experience_summary || 'Fresher eligible')}</div></div>
-        <div><div style="font-size:0.75rem;color:var(--text-secondary);">Salary / Pay Level</div><div style="font-weight:600;color:var(--navy);">${escapeHtml(salaryText)}</div></div>
-        <div><div style="font-size:0.75rem;color:var(--text-secondary);">Last Date</div><div style="font-weight:600;color:var(--navy);">${escapeHtml(formatDisplayDate(job.application_end_date))}</div></div>
-      </div>
+      <dl class="job-facts">
+        <div><dt>Vacancies</dt><dd>${escapeHtml(job.total_vacancies || 'See notification')}</dd></div>
+        <div><dt>Essential qualification</dt><dd>${escapeHtml(job.qualification_summary || 'Check official notification')}</dd></div>
+        <div><dt>Age limit</dt><dd>${escapeHtml(job.minimum_age && job.maximum_age ? job.minimum_age + ' to ' + job.maximum_age + ' years' : 'Check official notification')}</dd></div>
+        <div><dt>Experience</dt><dd>${escapeHtml(job.experience_summary || 'Check official notification')}</dd></div>
+        <div><dt>Salary / pay level</dt><dd>${escapeHtml(salaryText)}</dd></div>
+        <div><dt>Last date</dt><dd>${escapeHtml(formatDisplayDate(job.application_end_date))}</dd></div>
+      </dl>
+      ${job.job_description ? `<section class="prose-page"><h2>Job description</h2><p class="job-description">${escapeHtml(job.job_description)}</p></section>` : ''}
 
       <div id="ssr-job-eligibility-box" data-job-id="${escapeHtml(job.job_id)}" style="margin-bottom:14px;">
         <div class="card" style="padding:12px;background:var(--gradient-soft);border-color:var(--border-teal);">
@@ -832,7 +839,7 @@ export function renderJobDetailSsrPage({ job, relatedJobs = [], relatedUpdates =
           <summary>Educational Qualification &amp; Experience</summary>
           <div class="accordion__body">
             <p><strong>Qualification Summary:</strong> ${escapeHtml(job.qualification_summary || 'Refer to official notification PDF.')}</p>
-            <p><strong>Experience Requirement:</strong> ${escapeHtml(job.experience_summary || 'Fresher eligible')}</p>
+            <p><strong>Experience requirement:</strong> ${escapeHtml(job.experience_summary || 'Check the official notification.')}</p>
             ${job.additional_conditions ? `<p><strong>Additional Conditions:</strong> ${escapeHtml(job.additional_conditions)}</p>` : ''}
           </div>
         </details>
@@ -840,7 +847,7 @@ export function renderJobDetailSsrPage({ job, relatedJobs = [], relatedUpdates =
         <details class="accordion" open>
           <summary>Age Limit &amp; Category Relaxations</summary>
           <div class="accordion__body">
-            <p><strong>Baseline Age Limit:</strong> ${escapeHtml(job.minimum_age || 18)} to ${escapeHtml(job.maximum_age || '-')} years${job.age_cutoff_date ? ` (Cut-off date: ${escapeHtml(formatDisplayDate(job.age_cutoff_date))})` : ''}.</p>
+            <p><strong>Age limit:</strong> ${job.minimum_age && job.maximum_age ? escapeHtml(job.minimum_age + ' to ' + job.maximum_age + ' years') : 'Check the official notification'}${job.age_cutoff_date ? ` (Cut-off date: ${escapeHtml(formatDisplayDate(job.age_cutoff_date))})` : ''}.</p>
             ${
               relaxations.length > 0
                 ? `<ul style="margin:6px 0 0 18px;">${relaxations
@@ -869,7 +876,7 @@ export function renderJobDetailSsrPage({ job, relatedJobs = [], relatedUpdates =
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
               ${job.notification_pdf_url ? `<a href="${escapeHtml(job.notification_pdf_url)}" target="_blank" rel="noopener noreferrer" class="btn btn--secondary btn--sm">Official Notification PDF</a>` : ''}
               ${job.official_source_url ? `<a href="${escapeHtml(job.official_source_url)}" target="_blank" rel="noopener noreferrer" class="btn btn--secondary btn--sm">Official Recruitment Notice</a>` : ''}
-              ${!isClosedOrCancelled && job.application_url ? `<a href="${escapeHtml(job.application_url)}" target="_blank" rel="noopener noreferrer" class="btn btn--primary btn--sm" data-track="apply-click" data-job-id="${escapeHtml(job.job_id)}">Apply on Official Portal</a>` : ''}
+              ${canApply && job.application_url ? `<a href="${escapeHtml(job.application_url)}" target="_blank" rel="noopener noreferrer" class="btn btn--primary btn--sm" data-track="apply-click" data-job-id="${escapeHtml(job.job_id)}">Apply on Official Portal</a>` : ''}
               <a href="/contact?job_id=${encodeURIComponent(job.job_id)}" class="btn btn--ghost btn--sm">Report Incorrect Information</a>
             </div>
           </div>
@@ -894,20 +901,20 @@ export function renderJobDetailSsrPage({ job, relatedJobs = [], relatedUpdates =
     <section class="card" style="padding:14px;">
       <h2 style="font-size:0.95rem;font-weight:700;color:var(--navy);margin-bottom:8px;">Explore Related Recruitments</h2>
       <div class="chip-bar" style="flex-wrap:wrap;gap:8px;">
-        <a href="/organisations/${escapeHtml(job.organisation_slug)}" class="filter-chip">More from ${escapeHtml(job.organisation_abbr || orgName)}</a>
+        ${job.organisation_slug ? `<a href="/organisations/${escapeHtml(job.organisation_slug)}" class="filter-chip">More from ${escapeHtml(job.organisation_abbr || orgName)}</a>` : ''}
+        ${exam ? `<a href="${calculatorPath(exam)}" class="filter-chip">${escapeHtml(exam.name)} marks calculator</a>` : ''}
         ${job.recruitment_scope === 'PSU' ? '<a href="/jobs/psu" class="filter-chip">PSU Jobs</a>' : job.recruitment_scope === 'STATE' ? '<a href="/jobs/state-government" class="filter-chip">State Govt Jobs</a>' : '<a href="/jobs/central-government" class="filter-chip">Central Govt Jobs</a>'}
         ${internalQualLinks.map((q) => `<a href="/jobs/qualification/${escapeHtml(q.slug)}" class="filter-chip">${escapeHtml(q.label)} Jobs</a>`).join('')}
         ${internalBranchLinks.map((b) => `<a href="/jobs/branch/${escapeHtml(b.slug)}" class="filter-chip">${escapeHtml(b.label)}</a>`).join('')}
         ${internalStateLinks.map((s) => `<a href="/jobs/state/${escapeHtml(s.slug)}" class="filter-chip">${escapeHtml(s.name)} Jobs</a>`).join('')}
         <a href="/tools/eligibility-checker" class="filter-chip">Eligibility Checker</a>
-        ${/CBT|computer-based|written examination/i.test(String(job.selection_process_json || '') + ' ' + String(job.recruitment_category || '')) ? '<a href="/answer-key-calculator" class="filter-chip">CBT Answer Key Calculator</a>' : ''}
       </div>
     </section>
 
     <div class="sticky-bottom-actions">
       ${job.notification_pdf_url ? `<a href="${escapeHtml(job.notification_pdf_url)}" target="_blank" rel="noopener noreferrer" class="btn btn--secondary">Official PDF</a>` : '<a href="/jobs" class="btn btn--secondary">Browse Jobs</a>'}
       ${
-        !isClosedOrCancelled && job.application_url
+        canApply && job.application_url
           ? `<a href="${escapeHtml(job.application_url)}" target="_blank" rel="noopener noreferrer" class="btn btn--primary" data-track="apply-click" data-job-id="${escapeHtml(job.job_id)}">Apply Online</a>`
           : `<span class="btn btn--secondary" aria-disabled="true">${isClosedOrCancelled ? 'Applications Closed' : 'See Official Site'}</span>`
       }
@@ -922,7 +929,7 @@ export function renderJobDetailSsrPage({ job, relatedJobs = [], relatedUpdates =
     ogTitle: job.og_title || pageTitle,
     ogDescription: job.og_description || pageDesc,
     ogImage: job.og_image_url || `${base}/assets/icons/icon-512.png`,
-    robots: job.indexable === false ? 'noindex, follow' : 'index, follow',
+    robots: job.indexable === false || isClosedOrCancelled ? 'noindex, follow' : 'index, follow',
     schemas,
     bodyHtml,
     bootPage: 'ssr',
@@ -933,7 +940,7 @@ export function renderOrganisationSsrPage({ org, activeJobs = [], closedJobs = [
   const name = org.organisation_name || org.name || org.abbr;
   const abbr = org.abbreviation || org.abbr || '';
   const slug = org.slug || slugify(abbr || name);
-  const title = org.seo_title || `${abbr ? abbr + ' Recruitment 2027' : name + ' Recruitment'} | GovtMatch`;
+  const title = `${name}${abbr && abbr !== name ? ' (' + abbr + ')' : ''} Recruitment | GovtMatch`;
   const description =
     org.meta_description ||
     `View verified ${name}${abbr ? ` (${abbr})` : ''} recruitment notifications, eligibility criteria, application deadlines, and official careers portal.`;
@@ -958,7 +965,7 @@ export function renderOrganisationSsrPage({ org, activeJobs = [], closedJobs = [
             <div style="font-size:0.75rem;font-weight:600;color:var(--primary-dark);margin-top:2px;">${escapeHtml(org.recruitment_category || org.category || 'Government Recruitment')}</div>
           </div>
         </div>
-        ${org.official_website || org.website ? `<a href="${escapeHtml(org.official_website || org.website)}" target="_blank" rel="noopener noreferrer" class="btn btn--secondary btn--sm">Official Website</a>` : ''}
+        ${org.official_recruitment_url || org.recruitment_portal || org.official_website || org.website ? `<a href="${escapeHtml(org.official_recruitment_url || org.recruitment_portal || org.official_website || org.website)}" target="_blank" rel="noopener noreferrer" class="btn btn--secondary btn--sm">${org.official_recruitment_url || org.recruitment_portal ? 'Official recruitment portal' : 'Official website'}</a>` : ''}
       </div>
       ${org.overview ? `<p style="font-size:0.8125rem;color:var(--text-secondary);margin-top:10px;">${escapeHtml(org.overview)}</p>` : ''}
     </section>
@@ -969,7 +976,7 @@ export function renderOrganisationSsrPage({ org, activeJobs = [], closedJobs = [
         activeJobs.length > 0
           ? `<div class="grid-2">${activeJobs.map(renderJobCardHtml).join('')}</div>`
           : renderEmptyStateHtml(
-              `No active ${abbr || name} notifications right now`,
+              'No open vacancies right now.',
               '',
               '/jobs',
               'Explore Active Jobs'
@@ -1104,7 +1111,7 @@ export function renderStateSsrPage({ stateCfg, stateJobs = [], centralPostedHere
     title: stateCfg.title,
     description: stateCfg.description,
     canonicalPath,
-    robots: totalCount > 0 || stateCfg.priority ? 'index, follow' : 'noindex, follow',
+    robots: totalCount > 0 ? 'index, follow' : 'noindex, follow',
     schemas: [buildBreadcrumbSchema(breadcrumbs, env)],
     bodyHtml,
     bootPage: 'ssr',
@@ -1271,9 +1278,9 @@ export function renderToolsDirectorySsrPage({ env = {} }) {
     <h1 style="font-size:1.25rem;font-weight:700;color:var(--navy);margin-bottom:14px;">Tools</h1>
     <div class="tools-grid">
       <a href="/answer-key-calculator" class="tool-card">
-        <span class="sector-row__icon"><svg class="icon icon--sm" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-file"></use></svg></span>
-        <div class="tool-card__body"><div class="tool-card__title">Answer Key Calculator</div><div class="tool-card__desc">Calculate CBT marks from an official response sheet.</div></div>
-        <svg class="icon icon--sm" style="color:var(--text-secondary);flex-shrink:0;" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-chevron-right"></use></svg>
+        <span class="sector-row__icon"><svg class="icon icon--sm" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-sliders"></use></svg></span>
+        <div class="tool-card__body"><div class="tool-card__title">CBT Marks Calculator</div><div class="tool-card__desc">Check marks from a response sheet link.</div></div>
+        <svg class="icon icon--sm" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-chevron-right"></use></svg>
       </a>
       ${Object.values(TOOLS_CATALOG)
         .map(
@@ -1423,7 +1430,6 @@ export function renderUpdateDetailSsrPage({ update, relatedJob = null, env = {} 
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;">
       ${update.official_url ? `<a href="${escapeHtml(update.official_url)}" target="_blank" rel="noopener noreferrer" class="btn btn--primary btn--sm">Official Notice Link</a>` : ''}
       ${relatedJob ? `<a href="/jobs/${escapeHtml(relatedJob.slug)}" class="btn btn--secondary btn--sm">View Linked Job: ${escapeHtml(relatedJob.job_title)}</a>` : ''}
-      ${/answer\s*key|response\s*sheet/i.test(`${update.update_type||''} ${update.update_title||''}`) ? '<a href="/answer-key-calculator" class="btn btn--secondary btn--sm">Calculate CBT Score</a>' : ''}
     </div>
   </main>`;
 

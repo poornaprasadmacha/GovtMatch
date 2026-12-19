@@ -28,15 +28,15 @@
   font-weight: 500;
   color: var(--text-primary);
   text-decoration: none;
-  padding: 6px 2px;
-  border-bottom: 2px solid transparent;
-  transition: color 160ms ease, border-color 160ms ease;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm, 6px);
+  transition: color 160ms ease, background-color 160ms ease;
 }
 
 .site-nav__link:hover,
 .site-nav__link[aria-current="page"] {
   color: var(--primary);
-  border-bottom-color: var(--primary);
+  background: var(--primary-light);
   text-decoration: none;
 }
 

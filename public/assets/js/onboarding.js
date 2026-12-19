@@ -4,7 +4,7 @@
 
 import { apiRequest, getConfig } from './api.js?v=20261217h';
 import { requireUserSession, logoutUser } from './auth.js?v=20261217h';
-import { mountUserShell } from './components.js?v=20261217h';
+import { mountUserShell } from './components.js?v=20261226e';
 import { esc, safeJson, showToast } from './utils.js?v=20261217h';
 
 const STEPS = [
