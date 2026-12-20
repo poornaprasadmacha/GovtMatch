@@ -1,10 +1,10 @@
-import { apiRequest } from './api.js?v=20261217h';
-import { getCachedUserHint } from './auth.js?v=20261217h';
-import { mountPublicShell, mountUserShell } from './components.js?v=20261226e';
-import { logoutUser, requireUserSession } from './auth.js?v=20261217h';
-import { esc, showToast } from './utils.js?v=20261217h';
-import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261226b';
-import { downloadScorecardPng } from './cbt-scorecard-image.js?v=20261226b';
+import { apiRequest } from './api.js?v=20261230b';
+import { getCachedUserHint } from './auth.js?v=20261230b';
+import { mountPublicShell, mountUserShell } from './components.js?v=20261230b';
+import { logoutUser, requireUserSession } from './auth.js?v=20261230b';
+import { esc, showToast } from './utils.js?v=20261230b';
+import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261230b';
+import { downloadScorecardPng } from './cbt-scorecard-image.js?v=20261230b';
 
 const ACCESS_KEY = 'gm_exam_access_v1';
 let session = { authenticated: false, user: null };
@@ -371,15 +371,15 @@ async function downloadImageScorecard() {
 // A saved result id is kept in session storage rather than a public URL.
 window.addEventListener('govtmatch:open-exam-score', (event) => openSavedResult(event.detail?.submissionId));
 
-export async function initMyExamScores() {
-  const session = await requireUserSession();
+export async function initMyExamScores({ session, read = apiRequest } = {}) {
+  session ||= await requireUserSession();
   if (!session) return;
   mountUserShell({ activePage: 'exam-scores', user: session.user, onLogout: () => logoutUser() });
   const root = $('exam-scores-root');
   try {
     const [scores, subscriptions] = await Promise.all([
-      apiRequest('/api/user/exam-analysis'),
-      apiRequest('/api/exam-analysis/subscriptions'),
+      read('/api/user/exam-analysis'),
+      read('/api/exam-analysis/subscriptions'),
     ]);
     const list = scores.data || [];
     const subs = (subscriptions.data || []).filter((item)=>item.active);

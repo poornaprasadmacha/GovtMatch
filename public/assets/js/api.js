@@ -2,11 +2,11 @@
  * GovtMatch - Fetch API Client with Automatic CSRF & Error Handling
  */
 
-import { getCookie } from './utils.js?v=20261217h';
+import { getCookie } from './utils.js?v=20261230b';
 
 let cachedConfig = null;
 let configPromise = null;
-const CONFIG_STORAGE_KEY = 'gm_public_config_v1';
+const CONFIG_STORAGE_KEY = 'gm_public_config_v2';
 const CONFIG_MAX_AGE_MS = 10 * 60 * 1000;
 
 export function readSwrCache(key, maxAgeMs = 15 * 60 * 1000) {
@@ -89,24 +89,13 @@ export async function apiRequest(path, options = {}) {
   return payload;
 }
 
-export async function getConfig() {
+export async function getConfig({ includeStats = false } = {}) {
+  if (includeStats) return (await apiRequest('/api/config')).data;
   if (cachedConfig) return cachedConfig;
   const stored = readSwrCache(CONFIG_STORAGE_KEY, CONFIG_MAX_AGE_MS);
-  if (stored) {
-    cachedConfig = stored;
-    // Silent background refresh if cache is older than 2 minutes
-    apiRequest('/api/config')
-      .then((res) => {
-        if (res && res.data) {
-          cachedConfig = res.data;
-          writeSwrCache(CONFIG_STORAGE_KEY, res.data);
-        }
-      })
-      .catch(() => {});
-    return cachedConfig;
-  }
+  if (stored) return (cachedConfig = stored);
   if (configPromise) return configPromise;
-  configPromise = apiRequest('/api/config')
+  configPromise = apiRequest('/api/config?light=1')
     .then((res) => {
       cachedConfig = res.data;
       writeSwrCache(CONFIG_STORAGE_KEY, res.data);

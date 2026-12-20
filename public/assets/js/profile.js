@@ -1,36 +1,37 @@
+import { hasPremium, renderAvatar, renderMembershipBadge } from './account.js?v=20261230b';
 /**
  * GovtMatch - Settings-Style Profile, Saved Jobs, Applications & Preferences
  */
 
-import { apiRequest, getConfig } from './api.js?v=20261217h';
-import { requireUserSession, logoutUser } from './auth.js?v=20261217h';
-import { mountUserShell, renderJobCard, renderEmptyState, iconSvg } from './components.js?v=20261226e';
-import { canOfferInstall, isStandaloneMode, triggerPwaInstall } from './pwa.js?v=20261217h';
-import { esc, safeJson, formatDate, showToast, confirmAction } from './utils.js?v=20261217h';
+import { apiRequest, getConfig } from './api.js?v=20261230b';
+import { requireUserSession, logoutUser } from './auth.js?v=20261230b';
+import { mountUserShell, renderJobCard, renderEmptyState, iconSvg } from './components.js?v=20261230b';
+import { canOfferInstall, isStandaloneMode, triggerPwaInstall } from './pwa.js?v=20261230b';
+import { esc, safeJson, formatDate, showToast, confirmAction } from './utils.js?v=20261230b';
 
-export async function initProfilePage() {
-  const session = await requireUserSession();
+export async function initProfilePage({ session, read = apiRequest } = {}) {
+  session ||= await requireUserSession();
   if (!session) return;
-  const config = await getConfig();
-  mountUserShell({ activePage: 'profile', user: session.user, onLogout: () => logoutUser(), demoMode: config.demo_mode });
+  mountUserShell({ activePage: 'profile', user: session.user, onLogout: () => logoutUser(), demoMode: session.demo_mode });
 
   const root = document.getElementById('profile-root');
   try {
-    const res = await apiRequest('/api/user/profile');
-    const { user, profile, qualifications, experience, certifications, subscription } = res.data;
-    const isPrem = Boolean(subscription?.status === 'ACTIVE' || user?.role === 'PREMIUM' || user?.admin_role);
-    const initials = ((user.full_name || 'U').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2) || 'U').toUpperCase();
+    const res = await read('/api/user/profile');
+    const { user, profile, qualifications = [], experience = [], certifications = [], subscription } = res.data;
+    const member = { ...session.user, avatar: profile?.gender?.toLowerCase() || session.user.avatar };
     const showInstall = !isStandaloneMode() && canOfferInstall();
 
     root.innerHTML = `
-      <div class="card" style="margin-bottom:12px;display:flex;align-items:center;gap:12px;">
-        <div class="avatar-pill" style="width:44px;height:44px;font-size:0.9375rem;flex-shrink:0;">${esc(initials)}</div>
-        <div style="min-width:0;flex:1;">
-          <div style="font-size:1rem;font-weight:700;color:var(--navy);">${esc(user.full_name || 'Candidate')}</div>
-          <div style="font-size:0.75rem;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(user.email)}</div>
+      <section class="profile-intro ${hasPremium(member) ? 'profile-intro--gold' : ''}">
+        ${renderAvatar(member)}
+        <div class="profile-identity">
+          <h2>${esc(user.full_name || 'Aspirant')}</h2>
+          <p>${esc(user.email)}</p>
+          <a href="/membership">${renderMembershipBadge(member)}
+            ${subscription?.is_active ? 'Valid until ' + esc(formatDate(subscription.expiry_date)) : ''}
+          </a>
         </div>
-        <span class="badge ${isPrem ? 'badge--teal' : 'badge--navy'}">${isPrem ? 'Premium' : 'Free'}</span>
-      </div>
+      </section>
 
       <div class="settings-group">
         <a href="/onboarding?step=0" class="settings-row">
@@ -38,7 +39,7 @@ export async function initProfilePage() {
           ${iconSvg('icon-chevron-right', 'icon icon--sm')}
         </a>
         <a href="/onboarding?step=1" class="settings-row">
-          <span class="settings-row__left">${iconSvg('icon-file', 'icon icon--sm')}<span><span class="settings-row__label">Qualifications</span><div class="settings-row__meta">${qualifications.length} education &middot; ${certifications.length} exam score(s)</div></span></span>
+          <span class="settings-row__left">${iconSvg('icon-file', 'icon icon--sm')}<span><span class="settings-row__label">Qualifications</span><div class="settings-row__meta">Education records · ${qualifications.length} &nbsp; Exam scores · ${certifications.length}</div></span></span>
           ${iconSvg('icon-chevron-right', 'icon icon--sm')}
         </a>
         <a href="/onboarding?step=2" class="settings-row">
@@ -50,7 +51,7 @@ export async function initProfilePage() {
           ${iconSvg('icon-chevron-right', 'icon icon--sm')}
         </a>
         <a href="/preferences" class="settings-row">
-          <span class="settings-row__left">${iconSvg('icon-mail', 'icon icon--sm')}<span class="settings-row__label">Email Alerts</span></span>
+          <span class="settings-row__left">${iconSvg('icon-mail', 'icon icon--sm')}<span class="settings-row__label">Notification settings</span></span>
           ${iconSvg('icon-chevron-right', 'icon icon--sm')}
         </a>
       </div>
@@ -132,24 +133,27 @@ export async function initProfilePage() {
         danger: true,
       });
       if (!ok) return;
-      await apiRequest('/api/user/account', { method: 'DELETE' });
-      window.location.href = '/';
+      try {
+        await apiRequest('/api/user/account', { method: 'DELETE' });
+        await logoutUser('/');
+      } catch (err) {
+        showToast(err.message || 'Couldn’t delete your account.', 'error');
+      }
     };
   } catch (err) {
     root.innerHTML = `<div class="alert alert--error">${esc(err.message)}</div>`;
   }
 }
 
-export async function initSavedJobsPage() {
-  const session = await requireUserSession();
+export async function initSavedJobsPage({ session, read = apiRequest } = {}) {
+  session ||= await requireUserSession();
   if (!session) return;
-  const config = await getConfig();
-  mountUserShell({ activePage: 'saved', user: session.user, onLogout: () => logoutUser(), demoMode: config.demo_mode });
+  mountUserShell({ activePage: 'saved', user: session.user, onLogout: () => logoutUser(), demoMode: session.demo_mode });
 
   const root = document.getElementById('saved-jobs-root');
   async function load() {
     try {
-      const res = await apiRequest('/api/saved');
+      const res = await read('/api/saved');
       const items = res.data || [];
       if (items.length === 0) {
         root.innerHTML = renderEmptyState({
@@ -159,13 +163,19 @@ export async function initSavedJobsPage() {
         });
         return;
       }
-      root.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;">${items.filter((i) => i.job).map((i) => renderJobCard(i.job, { isSaved: true })).join('')}</div>`;
+      root.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;">${items.map((i) => i.job ? renderJobCard(i.job, { isSaved: true }) : `<div class="card">This posting is no longer available. <button type="button" class="btn btn--ghost save-job-btn" data-job-id="${esc(i.job_id)}">Remove bookmark</button></div>`).join('')}</div>`;
       root.querySelectorAll('.save-job-btn').forEach((btn) => {
         btn.onclick = async (e) => {
           e.stopPropagation();
-          await apiRequest(`/api/saved/${encodeURIComponent(btn.dataset.jobId)}`, { method: 'DELETE' });
-          showToast('Removed.');
-          load();
+          btn.disabled = true;
+          try {
+            await apiRequest(`/api/saved/${encodeURIComponent(btn.dataset.jobId)}`, { method: 'DELETE' });
+            showToast('Bookmark removed.');
+            await load();
+          } catch (err) {
+            btn.disabled = false;
+            showToast(err.message, 'error');
+          }
         };
       });
     } catch (err) {
@@ -175,18 +185,18 @@ export async function initSavedJobsPage() {
   load();
 }
 
-export async function initApplicationsPage() {
-  const session = await requireUserSession();
+export async function initApplicationsPage({ session, read = apiRequest } = {}) {
+  session ||= await requireUserSession();
   if (!session) return;
-  const config = await getConfig();
-  mountUserShell({ activePage: 'applications', user: session.user, onLogout: () => logoutUser(), demoMode: config.demo_mode });
+  const config = await getConfig().catch(() => ({}));
+  mountUserShell({ activePage: 'applications', user: session.user, onLogout: () => logoutUser(), demoMode: session.demo_mode });
 
   const statuses = config.masters?.application_statuses || [];
   const root = document.getElementById('applications-root');
 
   async function load() {
     try {
-      const res = await apiRequest('/api/applications');
+      const res = await read('/api/applications');
       const items = res.data || [];
       if (items.length === 0) {
         root.innerHTML = renderEmptyState({
@@ -267,13 +277,15 @@ export async function initApplicationsPage() {
   load();
 }
 
-export async function initPreferencesPage() {
-  const session = await requireUserSession();
+export async function initPreferencesPage({ session, read = apiRequest } = {}) {
+  session ||= await requireUserSession();
   if (!session) return;
-  const config = await getConfig();
-  mountUserShell({ activePage: 'preferences', user: session.user, onLogout: () => logoutUser(), demoMode: config.demo_mode });
+  const config = await getConfig().catch(() => ({}));
+  mountUserShell({ activePage: 'preferences', user: session.user, onLogout: () => logoutUser(), demoMode: session.demo_mode });
 
   const root = document.getElementById('preferences-root');
+  const { mountNotificationPreferences } = await import('./notification-preferences.js?v=20261230b');
+  if (await mountNotificationPreferences(root, config, read)) return;
   const res = await apiRequest('/api/user/preferences');
   const pref = res.data || {};
   const cats = config.masters?.recruitment_categories || [];
@@ -281,7 +293,7 @@ export async function initPreferencesPage() {
 
   root.innerHTML = `
     <form id="pref-form" class="card">
-      <h2 class="card__title" style="margin-bottom:10px;">Email Alerts</h2>
+      <h2 class="card__title" style="margin-bottom:10px;">Notification settings</h2>
       <div class="form-group">
         <label class="checkbox-label">
           <input type="checkbox" id="p-email-enabled" ${pref.email_enabled ? 'checked' : ''}>

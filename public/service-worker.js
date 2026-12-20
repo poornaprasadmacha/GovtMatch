@@ -1,11 +1,11 @@
 /**
- * GovtMatch Safe Service Worker (Cache v36)
+ * GovtMatch Safe Service Worker (Cache v40)
  * Caches public app shell, CSS, public JS, icons, and public job feeds.
  * Strictly NEVER caches auth, private profiles, payments, eligibility evaluations, or admin APIs.
  */
 
-const SHELL_CACHE = 'gm-shell-v36';
-const PUBLIC_API_CACHE = 'gm-public-api-v36';
+const SHELL_CACHE = 'gm-shell-v40';
+const PUBLIC_API_CACHE = 'gm-public-api-v40';
 
 const PRECACHE_URLS = [
   '/',
@@ -23,6 +23,8 @@ const PRECACHE_URLS = [
   '/favicon.ico',
   '/assets/css/app.min.css',
   '/assets/js/boot.js',
+  '/assets/js/account.js',
+  '/assets/js/account-navigation.js',
   '/assets/js/score-analyzer.js',
   '/assets/js/cbt-calculator.js',
   '/assets/js/cbt-scorecard.js',
@@ -32,6 +34,7 @@ const PRECACHE_URLS = [
   '/assets/js/offline-response-sheet.js',
   '/assets/js/api.js',
   '/assets/js/auth.js',
+  '/assets/js/auth-provider.js',
   '/assets/js/components.js',
   '/assets/js/organisations.js',
   '/assets/js/tools.js',
@@ -43,6 +46,8 @@ const PRECACHE_URLS = [
 ];
 
 const NEVER_CACHE_PREFIXES = [
+  '/api/notifications/',
+  '/api/files/',
   '/api/auth/',
   '/api/user/',
   '/api/dashboard',
@@ -79,7 +84,7 @@ self.addEventListener('activate', (event) => {
 
 function isSensitiveRequest(url) {
   const path = url.pathname;
-  if (/^\/(?:admin|dashboard|eligible-jobs|onboarding|profile|saved-jobs|applications|calendar|preferences|membership|payments|payment-success|payment-failed|my-exam-scores|login)(?:\/|\.html$|$)/i.test(path)) return true;
+  if (/^\/(?:admin|dashboard|eligible-jobs|onboarding|profile|saved-jobs|applications|calendar|preferences|membership|payments|payment-success|payment-failed|my-exam-scores|login|signup)(?:\/|\.html$|$)/i.test(path)) return true;
   if (path.startsWith('/api/') && !isCacheablePublicApi(url)) return true;
   return NEVER_CACHE_PREFIXES.some((prefix) => path.startsWith(prefix));
 }

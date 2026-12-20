@@ -1,6 +1,6 @@
 import { getAuthenticatedActor } from '../../_shared/authMiddleware.js';
 import { hmacSha256Hex, jsonResponse, sha256Hex, timingSafeEqual } from '../../_shared/security.js';
-import { neonQuery } from '../../_shared/neonClient.js';
+import { sqlQuery } from '../../_shared/databaseClient.js';
 import { fetchApprovedResponseSheet } from '../../_shared/examAnalyzer/secureFetch.js';
 import { getResponseSheetParser } from '../../_shared/examAnalyzer/parserRegistry.js';
 import { validateParsedResponse } from '../../_shared/examAnalyzer/responseValidator.js';
@@ -50,7 +50,7 @@ export async function analyzeRequest({ request, env, preParsed = null, resolvedE
   const examInstanceId = String(resolvedExam?.exam_instance_id || body.exam_instance_id || '').slice(0, 100);
   if (!examInstanceId || !body.response_sheet_url) return jsonResponse({ error: 'BAD_REQUEST', message: 'Choose an exam cycle and paste its response sheet URL.' }, 400);
 
-  const selected = await neonQuery(env,
+  const selected = await sqlQuery(env,
     `SELECT e.exam_id,e.slug,e.exam_name,e.parser_key,e.ranking_enabled,e.minimum_sample_size,
        i.exam_instance_id,i.recruitment_year,i.stage,i.expected_question_count,i.status AS instance_status
      FROM exam_instances i JOIN exams e ON e.exam_id=i.exam_id
@@ -60,7 +60,7 @@ export async function analyzeRequest({ request, env, preParsed = null, resolvedE
   const disciplineId = String(resolvedExam?.discipline_id || body.discipline_id || '').slice(0, 100) || null;
   let disciplineInfo = null;
   if (disciplineId) {
-    const validDiscipline = await neonQuery(env, 'SELECT discipline_id,discipline_name,branch_name,expected_question_count FROM exam_disciplines WHERE discipline_id=$1 AND exam_instance_id=$2 AND status=\'ACTIVE\' LIMIT 1', [disciplineId, examInstanceId]);
+    const validDiscipline = await sqlQuery(env, 'SELECT discipline_id,discipline_name,branch_name,expected_question_count FROM exam_disciplines WHERE discipline_id=$1 AND exam_instance_id=$2 AND status=\'ACTIVE\' LIMIT 1', [disciplineId, examInstanceId]);
     if (!validDiscipline.rows?.length) return jsonResponse({ error: 'INVALID_DISCIPLINE', message: 'Choose a discipline for this exam cycle.' }, 400);
     disciplineInfo = validDiscipline.rows[0];
     if (validDiscipline.rows[0].expected_question_count) exam.expected_question_count = validDiscipline.rows[0].expected_question_count;
@@ -68,12 +68,12 @@ export async function analyzeRequest({ request, env, preParsed = null, resolvedE
   const shiftId = String(resolvedExam?.shift_id || body.shift_id || '').slice(0, 100) || null;
   let shiftInfo = null;
   if (shiftId) {
-    const validShift = await neonQuery(env, 'SELECT shift_id,shift_name,exam_date,start_time FROM exam_shifts WHERE shift_id=$1 AND exam_instance_id=$2 AND status=\'ACTIVE\' LIMIT 1', [shiftId, examInstanceId]);
+    const validShift = await sqlQuery(env, 'SELECT shift_id,shift_name,exam_date,start_time FROM exam_shifts WHERE shift_id=$1 AND exam_instance_id=$2 AND status=\'ACTIVE\' LIMIT 1', [shiftId, examInstanceId]);
     if (!validShift.rows?.length) return jsonResponse({ error: 'INVALID_SHIFT', message: 'Choose an exam shift for this exam cycle.' }, 400);
     shiftInfo = validShift.rows[0];
   }
 
-  const parserConfigResult = await neonQuery(env,
+  const parserConfigResult = await sqlQuery(env,
     `SELECT parser_key,enabled,usage_review_status,allowed_hostnames_json,allowed_url_prefixes_json
      FROM exam_parser_configs WHERE exam_id=$1 AND parser_key=$2 ORDER BY updated_at DESC LIMIT 1`, [exam.exam_id, exam.parser_key]);
   const parserConfig = parserConfigResult.rows?.[0];
@@ -95,7 +95,7 @@ export async function analyzeRequest({ request, env, preParsed = null, resolvedE
       return jsonResponse({ error: 'PARSER_MISMATCH', message: 'The response sheet parser changed while this request was being checked. Please retry.' }, 409);
     }
   } catch (err) {
-    await neonQuery(env,
+    await sqlQuery(env,
       `INSERT INTO exam_analysis_events (event_id,event_type,metadata_json)
        VALUES ($1,'PARSER_FAILURE',$2::jsonb)`,
       [createExamId('event'), JSON.stringify({ exam_instance_id: examInstanceId, parser_key: parserConfig.parser_key, error_code: err.code || 'PARSER_FAILURE' })]
@@ -104,7 +104,7 @@ export async function analyzeRequest({ request, env, preParsed = null, resolvedE
   }
   const validation = validateParsedResponse(parsed, exam.expected_question_count || null);
   if (!validation.ok) {
-    await neonQuery(env,
+    await sqlQuery(env,
       `INSERT INTO exam_analysis_events (event_id,event_type,metadata_json)
        VALUES ($1,'RESPONSE_VALIDATION_FAILURE',$2::jsonb)`,
       [createExamId('event'), JSON.stringify({ exam_instance_id: examInstanceId, parser_key: parserConfig.parser_key,
@@ -123,11 +123,11 @@ export async function analyzeRequest({ request, env, preParsed = null, resolvedE
     category: String(body.category || '').slice(0, 30),
   };
 
-  const schemeRes = await neonQuery(env,
+  const schemeRes = await sqlQuery(env,
     `SELECT marking_scheme_id,scheme_json FROM exam_marking_schemes
      WHERE exam_instance_id=$1 AND (discipline_id IS NOT DISTINCT FROM $2 OR discipline_id IS NULL) AND status='ACTIVE'
      ORDER BY CASE WHEN discipline_id IS NOT DISTINCT FROM $2 THEN 0 ELSE 1 END,created_at DESC LIMIT 1`, [examInstanceId, disciplineId]);
-  const keyRes = await neonQuery(env,
+  const keyRes = await sqlQuery(env,
     `SELECT answer_key_version_id,version_label,answers_json,status FROM exam_answer_key_versions
      WHERE exam_instance_id=$1 AND (discipline_id IS NOT DISTINCT FROM $2 OR discipline_id IS NULL)
        AND (release_date IS NULL OR release_date<=CURRENT_DATE)
@@ -188,7 +188,7 @@ export async function analyzeRequest({ request, env, preParsed = null, resolvedE
       raw_score: precise(section, 'raw_score') ?? 0, maximum_score: precise(section, 'maximum_score') ?? 0,
       analysis_json: { wrong_question_numbers: section.wrong_question_numbers || [], unattempted_question_numbers: section.unattempted_question_numbers || [] },
     }));
-    const inserted = await neonQuery(env,
+    const inserted = await sqlQuery(env,
       `WITH inserted AS (
          INSERT INTO exam_submissions (submission_id,user_id,access_token_hash,exam_id,exam_instance_id,shift_id,discipline_id,answer_key_version_id,marking_scheme_id,candidate_fingerprint,total_questions,correct_count,incorrect_count,unattempted_count,unresolved_count,attempted_count,positive_marks,negative_marks,bonus_marks,raw_score,maximum_score,accuracy,optional_category,horizontal_category,verification_status,ranking_consent,save_consent,analysis_json)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28::jsonb)
@@ -213,7 +213,7 @@ export async function analyzeRequest({ request, env, preParsed = null, resolvedE
         rankEligible, wantsSave, JSON.stringify({ sections: publicScore.sections, question_results: score.question_results || [], score_decimals: score.score_decimals || 2, scheme, key_status: keyRow?.status || 'MISSING', key_version_label: keyRow?.version_label || '', parser_key: parsed.parser_key, metadata: analysisMetadata }), JSON.stringify(sectionRows)]);
     if (!inserted.rows?.length) {
       if (rankEligible) {
-        const previous = await neonQuery(env,
+        const previous = await sqlQuery(env,
           `SELECT s.*,e.exam_name,e.slug,e.minimum_sample_size,e.ranking_enabled,i.recruitment_year,i.stage
            FROM exam_submissions s JOIN exams e ON e.exam_id=s.exam_id
            JOIN exam_instances i ON i.exam_instance_id=s.exam_instance_id

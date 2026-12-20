@@ -55,6 +55,10 @@ export async function onRequestGet({ request, env, waitUntil }) {
     j.application_end_date && j.application_end_date >= todayStr && j.application_end_date <= sevenDaysStr
   );
 
+  const tracked = new Set([...(savedJobs || []), ...(applications || [])].map(row => row.job_id));
+  const trackedJobs = (jobs || []).filter(job => tracked.has(job.job_id))
+    .map(({ job_id, job_title, application_start_date, application_end_date }) =>
+      ({ job_id, job_title, application_start_date, application_end_date }));
   const completion = computeProfileCompletion(profileBundle);
 
   return jsonResponse({
@@ -73,7 +77,8 @@ export async function onRequestGet({ request, env, waitUntil }) {
         saved_jobs: (savedJobs || []).length,
         applied_jobs: (applications || []).length,
       },
-      recommended_jobs: eligibleJobs.slice(0, 6),
+      tracked_jobs: trackedJobs,
+      recommended_jobs: eligibleJobs.slice(0, isPremium ? 6 : 5),
       closing_soon_jobs: closingSoon.slice(0, 6),
       recent_updates: updates || [],
       saved_jobs: savedJobs || [],

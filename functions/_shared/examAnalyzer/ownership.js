@@ -1,8 +1,8 @@
 import { sha256Hex, timingSafeEqual } from '../security.js';
-import { neonQuery } from '../neonClient.js';
+import { sqlQuery } from '../databaseClient.js';
 
 export async function findAuthorizedSubmission(env, request, actor, submissionId) {
-  const result = await neonQuery(env,
+  const result = await sqlQuery(env,
     `SELECT s.*,e.exam_name,e.slug,e.minimum_sample_size,e.ranking_enabled,
        i.recruitment_year,i.stage
      FROM exam_submissions s JOIN exams e ON e.exam_id=s.exam_id

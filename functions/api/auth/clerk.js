@@ -1,13 +1,7 @@
-import {
-  jsonResponse,
-  signSessionToken,
-  sha256Hex,
-  buildSessionCookie,
-  checkRateLimit,
-} from '../../_shared/security.js';
-import { isClerkConfigured, verifyClerkJwt, fetchClerkUserProfile } from '../../_shared/clerkAuth.js';
+import { jsonResponse, checkRateLimit } from '../../_shared/security.js';
+import { isClerkConfigured, verifyClerkJwt, fetchClerkUserProfile, verifyClerkSession } from '../../_shared/clerkAuth.js';
 import { executeDbAction } from '../../_shared/database.js';
-import { SESSION_COOKIE_NAME, CSRF_COOKIE_NAME } from '../../_shared/authMiddleware.js';
+import { issueAuthSessionResponse } from '../../_shared/authSession.js';
 
 export async function onRequestPost({ request, env }) {
   const ip = request.headers.get('CF-Connecting-IP') || 'local';
@@ -43,7 +37,10 @@ export async function onRequestPost({ request, env }) {
 
   let clerkUser;
   try {
-    clerkUser = await fetchClerkUserProfile(clerkClaims.sub, env);
+    [clerkUser] = await Promise.all([
+      fetchClerkUserProfile(clerkClaims.sub, env),
+      verifyClerkSession(clerkClaims.sid, clerkClaims.sub, env),
+    ]);
   } catch (err) {
     return jsonResponse({ error: 'CLERK_PROFILE_ERROR', message: err.message }, 401);
   }
@@ -63,54 +60,14 @@ export async function onRequestPost({ request, env }) {
     }, 403);
   }
 
-  const sessionId = crypto.randomUUID();
-  const sidHash = await sha256Hex(sessionId);
-  // 1-year persistent login for aspirants; 30-day session for admins
-  const ttlSeconds = isAdminLogin ? 30 * 24 * 3600 : 365 * 24 * 3600;
-  const expiresAt = Date.now() + ttlSeconds * 1000;
-
-  await executeDbAction(env, 'createSession', {
-    session_id_hash: sidHash,
-    user_id: user.user_id,
-    expires_at: new Date(expiresAt).toISOString(),
+  return issueAuthSessionResponse({
+    request,
+    env,
+    user,
+    adminRole: admin_role || null,
+    isNew: is_new,
+    isAdminLogin,
+    sessionSecret,
+    clerkSessionId: clerkClaims.sid,
   });
-
-  const sessionToken = await signSessionToken({
-    user_id: user.user_id,
-    email: user.email,
-    full_name: user.full_name,
-    role: admin_role || user.role,
-    admin_role: admin_role || null,
-    is_premium: Boolean(admin_role || user.role === 'PREMIUM'),
-    onboarding_completed: Boolean(user.onboarding_completed),
-    sid_hash: sidHash,
-    exp: expiresAt,
-  }, sessionSecret);
-
-  const csrfToken = crypto.randomUUID().replace(/-/g, '');
-  const isSecure = request.url.startsWith('https://') || (env.APP_URL || '').startsWith('https://');
-  const resp = jsonResponse({
-    data: {
-      user: {
-        user_id: user.user_id,
-        email: user.email,
-        full_name: user.full_name,
-        role: admin_role || user.role,
-        admin_role: admin_role || null,
-        is_premium: Boolean(admin_role || user.role === 'PREMIUM'),
-        onboarding_completed: Boolean(user.onboarding_completed),
-      },
-      is_new,
-      redirect_to: isAdminLogin
-        ? '/admin'
-        : (user.onboarding_completed ? '/dashboard' : '/onboarding'),
-    },
-    message: 'Signed in successfully.',
-  });
-  resp.headers.append('Set-Cookie', buildSessionCookie(SESSION_COOKIE_NAME, sessionToken, ttlSeconds, isSecure));
-  resp.headers.append(
-    'Set-Cookie',
-    `${CSRF_COOKIE_NAME}=${csrfToken}; Path=/; SameSite=Lax; Max-Age=${ttlSeconds}${isSecure ? '; Secure' : ''}`
-  );
-  return resp;
 }

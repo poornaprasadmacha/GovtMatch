@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initClerkSignIn } from '../public/assets/js/auth.js';
+import { initClerkSignIn, safeNext } from '../public/assets/js/auth.js';
 
 test('Clerk browser SDK receives its publishable key before loading', async () => {
   const original = { window: globalThis.window, document: globalThis.document, fetch: globalThis.fetch };
@@ -40,9 +40,16 @@ test('Clerk browser SDK receives its publishable key before loading', async () =
     assert.equal(mountOptions.appearance.options.socialButtonsVariant, 'blockButton');
     assert.equal(mountOptions.appearance.options.termsPageUrl, '/terms');
     assert.equal(mountOptions.appearance.options.privacyPageUrl, '/privacy');
+    assert.equal(mountOptions.appearance.elements.socialButtonsBlockButton.boxShadow, 'none');
+    assert.equal(mountOptions.appearance.elements.socialButtonsBlockButton.border, '1px solid #CBD5E1');
+    assert.equal(mountOptions.appearance.elements.formFieldInput.border, '1px solid #CBD5E1');
+    assert.equal(mountOptions.appearance.elements.otpCodeFieldInput.border, '1px solid #CBD5E1');
+    assert.equal(mountOptions.appearance.elements.formButtonPrimary.boxShadow, 'none');
     assert.equal(mountOptions.signUpUrl, '/signup');
     await initClerkSignIn({ buttonContainerId: 'signIn', statusContainerId: 'status', signUp: true });
     assert.equal(signUpOptions.routing, 'hash');
+    assert.equal(signUpOptions.forceRedirectUrl, '/login?complete=1');
+    assert.equal(mountOptions.forceRedirectUrl, '/login?complete=1');
     assert.equal(signUpOptions.signInUrl, '/login');
     assert.equal(signUpOptions.appearance.options.socialButtonsVariant, 'blockButton');
   } finally {
@@ -50,5 +57,19 @@ test('Clerk browser SDK receives its publishable key before loading', async () =
       if (value === undefined) delete globalThis[name];
       else globalThis[name] = value;
     }
+  }
+});
+
+test('Sign-in retains local deep links and rejects unsafe or looping return destinations', () => {
+  const previous = globalThis.location;
+  try {
+    globalThis.location = new URL('https://govtmatch.ceeras.in/login');
+    assert.equal(safeNext('/jobs?q=clerk#results'), '/jobs?q=clerk#results');
+    for (const path of ['//other.example', '/a/..//other.example', '/login', '/signup', '/admin/login', '/\\other.example', 'https://other.example']) {
+      assert.equal(safeNext(path), '');
+    }
+  } finally {
+    if (previous) globalThis.location = previous;
+    else delete globalThis.location;
   }
 });

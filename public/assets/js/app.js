@@ -2,12 +2,12 @@
  * GovtMatch - Public Homepage Controller
  */
 
-import { getConfig, fetchSwrJson } from './api.js?v=20261217h';
-import { getSessionState, getCachedUserHint } from './auth.js?v=20261217h';
-import { mountPublicShell, renderJobCard, renderEmptyState } from './components.js?v=20261226e';
-import { esc } from './utils.js?v=20261217h';
+import { getConfig, fetchSwrJson } from './api.js?v=20261230b';
+import { getSessionState, getCachedUserHint } from './auth.js?v=20261230b';
+import { mountPublicShell, renderJobCard, renderEmptyState } from './components.js?v=20261230b';
+import { esc } from './utils.js?v=20261230b';
 
-export async function initHomepage() {
+export async function initHomepage(sessionState = getSessionState()) {
   mountPublicShell({ activePath: '/', user: getCachedUserHint() });
 
   const searchForm = document.getElementById('hero-search-form');
@@ -47,8 +47,8 @@ export async function initHomepage() {
 
   // Fire all initial network calls in parallel (with 0ms SWR localStorage replay on repeat visits)
   const [cfgSettled, sessSettled, jobsSettled] = await Promise.allSettled([
-    getConfig(),
-    getSessionState(),
+    getConfig({ includeStats: true }),
+    sessionState,
     fetchSwrJson('/api/jobs?limit=12&sort=latest', {
       cacheKey: 'gm_home_jobs_v1',
       maxAgeMs: 10 * 60 * 1000,

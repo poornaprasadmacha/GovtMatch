@@ -1,6 +1,7 @@
-import { jsonResponse, clearCookie } from '../../_shared/security.js';
-import { getAuthenticatedActor, SESSION_COOKIE_NAME, CSRF_COOKIE_NAME } from '../../_shared/authMiddleware.js';
+import { jsonResponse } from '../../_shared/security.js';
+import { getAuthenticatedActor } from '../../_shared/authMiddleware.js';
 import { executeDbAction, isDatabaseConfigured } from '../../_shared/database.js';
+import { clearAuthCookies, isHttpsRequest } from '../../_shared/authSession.js';
 
 export async function onRequestPost({ request, env }) {
   const actor = await getAuthenticatedActor(request, env);
@@ -12,9 +13,6 @@ export async function onRequestPost({ request, env }) {
     }
   }
 
-  const isSecure = request.url.startsWith('https://') || (env.APP_URL || '').startsWith('https://');
   const resp = jsonResponse({ data: { logged_out: true }, message: 'Signed out successfully.' });
-  resp.headers.append('Set-Cookie', clearCookie(SESSION_COOKIE_NAME, isSecure));
-  resp.headers.append('Set-Cookie', `${CSRF_COOKIE_NAME}=; Path=/; SameSite=Lax; Max-Age=0${isSecure ? '; Secure' : ''}`);
-  return resp;
+  return clearAuthCookies(resp, isHttpsRequest(request, env));
 }

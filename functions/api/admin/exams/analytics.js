@@ -1,11 +1,11 @@
 import { requireAuth } from '../../../_shared/authMiddleware.js';
 import { jsonResponse } from '../../../_shared/security.js';
-import { neonQuery } from '../../../_shared/neonClient.js';
+import { sqlQuery } from '../../../_shared/databaseClient.js';
 
 export async function onRequestGet({ request, env }) {
   const auth = await requireAuth(request, env, { requireAdmin: true });
   if (auth.errorResponse) return auth.errorResponse;
-  const result = await neonQuery(env,
+  const result = await sqlQuery(env,
     `SELECT e.exam_id,e.exam_name,e.slug,e.publication_status,e.parser_key,e.updated_at,
        COUNT(DISTINCT s.submission_id)::int AS total_analyses,
        COUNT(DISTINCT s.submission_id) FILTER (WHERE s.verification_status='VERIFIED')::int AS verified_analyses,

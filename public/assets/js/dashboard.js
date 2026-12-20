@@ -1,11 +1,12 @@
+import { hasPremium, renderAvatar, renderMembershipBadge } from './account.js?v=20261230b';
 /**
  * GovtMatch - User Dashboard & Eligible Jobs Controller (Mobile-First Compact)
  */
 
-import { apiRequest, getConfig } from './api.js?v=20261217h';
-import { requireUserSession, logoutUser } from './auth.js?v=20261217h';
-import { mountUserShell, renderJobCard, renderEmptyState, renderEligibilityBadge } from './components.js?v=20261226e';
-import { esc, formatDate, showToast } from './utils.js?v=20261217h';
+import { apiRequest } from './api.js?v=20261230b';
+import { requireUserSession, logoutUser } from './auth.js?v=20261230b';
+import { mountUserShell, renderJobCard, renderEmptyState } from './components.js?v=20261230b';
+import { esc, formatDate, showToast } from './utils.js?v=20261230b';
 
 function bindDashboardBookmarks(container, savedSet) {
   container.querySelectorAll('.save-job-btn').forEach((btn) => {
@@ -37,20 +38,22 @@ function bindDashboardBookmarks(container, savedSet) {
   });
 }
 
-export async function initDashboard() {
-  const session = await requireUserSession();
+export async function initDashboard({ session, read = apiRequest } = {}) {
+  session ||= await requireUserSession();
   if (!session) return;
-  const config = await getConfig();
-  mountUserShell({ activePage: 'dashboard', user: session.user, onLogout: () => logoutUser(), demoMode: config.demo_mode });
+  mountUserShell({ activePage: 'dashboard', user: session.user, onLogout: () => logoutUser(), demoMode: session.demo_mode });
 
   const root = document.getElementById('dashboard-root');
   try {
-    const res = await apiRequest('/api/dashboard');
+    const res = await read('/api/dashboard');
     const d = res.data;
     const s = d.stats;
     const comp = d.profile_completion;
     const savedSet = new Set((d.saved_jobs || []).map((x) => x.job_id));
-    const firstName = (session.user.full_name || 'Aspirant').split(' ')[0];
+    const firstName = session.user.full_name?.trim().split(/\s+/)[0] || 'Aspirant';
+    const member = { ...session.user, is_premium: d.is_premium ?? session.user.is_premium };
+    const premium = hasPremium(member);
+    const expiry = d.subscription?.is_active && d.subscription.expiry_date;
 
     // Avoid duplicating the same job across dashboard sections
     const seen = new Set();
@@ -60,22 +63,28 @@ export async function initDashboard() {
     closingJobs.forEach((j) => seen.add(j.job_id));
 
     root.innerHTML = `
-      <div class="dash-summary-banner">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-          <h1 style="font-size:1rem;font-weight:700;color:#FFFFFF;margin:0;">Hi, ${esc(firstName)}</h1>
-          <a href="/jobs" style="font-size:0.75rem;color:#E2E8F0;text-decoration:none;font-weight:500;">Browse Jobs &rarr;</a>
+      <section class="dashboard-welcome ${premium ? 'dashboard-welcome--gold' : ''}">
+        <a href="/profile" class="member-link" aria-label="Edit profile">${renderAvatar(member)}</a>
+        <div class="dashboard-greeting">
+          <h1>Hi, ${esc(firstName)}</h1>
+          <a href="/membership" class="plan-detail">${renderMembershipBadge(member)}
+            ${expiry ? 'Valid until ' + esc(formatDate(expiry)) : ''}
+          </a>
         </div>
+        <a class="btn btn--primary btn--sm" href="/jobs">Browse jobs</a>
+      </section>
+      <div class="dash-summary-banner">
         <div class="dash-summary-grid">
           <a href="/eligible-jobs" class="dash-summary-item">
-            <div class="dash-summary-label">Eligible Jobs</div>
+            <div class="dash-summary-label">Matches</div>
             <div class="dash-summary-value">${esc(s.eligible_jobs)}</div>
           </a>
-          <a href="/jobs?sort=latest" class="dash-summary-item">
-            <div class="dash-summary-label">New Matches</div>
-            <div class="dash-summary-value">${esc(s.new_matching_jobs ?? s.eligible_jobs)}</div>
+          <a href="/saved-jobs" class="dash-summary-item">
+            <div class="dash-summary-label">Saved jobs</div>
+            <div class="dash-summary-value">${esc(s.saved_jobs ?? savedSet.size)}</div>
           </a>
           <a href="/jobs?status=CLOSING_SOON" class="dash-summary-item">
-            <div class="dash-summary-label">Closing Soon</div>
+            <div class="dash-summary-label">Closing soon</div>
             <div class="dash-summary-value">${esc(s.closing_soon)}</div>
           </a>
         </div>
@@ -93,23 +102,23 @@ export async function initDashboard() {
         </a>
       ` : ''}
 
-      ${!d.is_premium ? `
+      ${!premium ? `
         <div class="card card--premium-gradient" style="margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
           <div>
             <div style="font-size:0.875rem;font-weight:700;color:#FFFFFF;">GovtMatch Premium &middot; &#8377;49/year</div>
-            <div style="font-size:0.75rem;color:#CBD5E1;">Personalised job alerts. Never miss an opportunity.</div>
+            <div style="font-size:0.75rem;color:#CBD5E1;">See all matches and check each eligibility rule.</div>
           </div>
           <a href="/pricing" class="btn btn--white btn--sm">Upgrade</a>
         </div>
       ` : ''}
 
-      <div class="chip-bar" style="margin-bottom:14px;">
+      <div class="chip-bar dashboard-links" style="margin-bottom:14px;">
         <a href="/my-exam-scores" class="filter-chip">My Exam Scores</a>
         <a href="/applications" class="filter-chip">Applications (${esc(s.applied_jobs)})</a>
         <a href="/calendar" class="filter-chip">Calendar</a>
-        <a href="/membership" class="filter-chip">${d.is_premium ? 'Premium Active' : 'Membership'}</a>
-        <a href="/preferences" class="filter-chip">Email Alerts</a>
+        <a href="/preferences" class="filter-chip">Notifications</a>
       </div>
+      <div id="notification-prompt" hidden></div>
 
       <div class="dashboard-grid">
         <div>
@@ -121,7 +130,7 @@ export async function initDashboard() {
             ${recJobs.length === 0
               ? renderEmptyState({
                   title: 'No matched jobs yet',
-                  description: 'Complete your profile or browse public notifications.',
+                  description: comp.percentage < 100 ? 'Add your qualifications to help us find matches.' : 'Browse all jobs or check back when new posts are published.',
                   actionHtml: '<a href="/jobs" class="btn btn--primary btn--sm">Browse Jobs</a>',
                 })
               : recJobs.map((j) => renderJobCard(j, { isSaved: savedSet.has(j.job_id) })).join('')}
@@ -163,6 +172,13 @@ export async function initDashboard() {
     `;
 
     bindDashboardBookmarks(root, savedSet);
+    apiRequest('/api/user/notification-preferences').then(({data})=>{
+      if (data.preferences?.push_enabled || data.preferences?.email_enabled) return;
+      const prompt=root.querySelector('#notification-prompt');
+      if (!prompt) return;
+      prompt.innerHTML='<p class="text-muted">Get matching job and deadline alerts. <a href="/preferences">Set up notifications</a></p>';
+      prompt.hidden=false;
+    }).catch(()=>{});
   } catch (err) {
     if (err.code === 'BACKEND_UNCONFIGURED') {
       root.innerHTML = renderEmptyState({
@@ -175,16 +191,16 @@ export async function initDashboard() {
   }
 }
 
-export async function initEligibleJobsPage() {
-  const session = await requireUserSession();
+export async function initEligibleJobsPage({ session, read = apiRequest } = {}) {
+  session ||= await requireUserSession();
   if (!session) return;
-  const config = await getConfig();
-  mountUserShell({ activePage: 'eligible', user: session.user, onLogout: () => logoutUser(), demoMode: config.demo_mode });
+  mountUserShell({ activePage: 'eligible', user: session.user, onLogout: () => logoutUser(), demoMode: session.demo_mode });
 
   const root = document.getElementById('eligible-jobs-root');
   try {
-    const res = await apiRequest('/api/jobs/eligible');
-    const items = res.data || [];
+    const res = await read('/api/jobs/eligible');
+    const { items = [], saved_job_ids = [], counts = {}, is_premium } = res.data;
+    const savedSet = new Set(saved_job_ids);
     if (items.length === 0) {
       root.innerHTML = renderEmptyState({
         title: 'No matching jobs found',
@@ -194,22 +210,26 @@ export async function initEligibleJobsPage() {
       return;
     }
 
+    const total = Object.values(counts).reduce((sum, value) => sum + Number(value), 0);
     root.innerHTML = `
+      ${!is_premium && !hasPremium(session.user) ? `
+        <p class="match-preview">${total > items.length ? 'Showing ' + items.length + ' of ' + total + ' assessed posts. ' : ''}
+          <a href="/pricing">See all results and detailed explanations with Premium</a>
+        </p>` : ''}
       <div style="display:flex;flex-direction:column;gap:8px;">
         ${items.map((j) => `
           <div>
-            ${renderJobCard(j, { showSave: true })}
-            ${j.eligibility && !j.eligibility.preview_only ? `
-              <div style="margin:-4px 4px 4px;padding:6px 10px;background:var(--bg-card);border:1px solid var(--border);border-top:none;border-radius:0 0 6px 6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-                ${renderEligibilityBadge(j.eligibility.overall_status)}
-                ${(j.eligibility.passed_conditions || []).slice(0, 2).map((c) => `<span style="font-size:0.75rem;color:var(--success);">${esc(c)}</span>`).join('')}
-                ${(j.eligibility.failed_conditions || []).slice(0, 1).map((c) => `<span style="font-size:0.75rem;color:var(--error);">${esc(c)}</span>`).join('')}
-              </div>
-            ` : ''}
+            ${renderJobCard(j, { isSaved: savedSet.has(j.job_id) })}
+            ${j.eligibility?.rule_results?.length && !j.eligibility.preview_only ? `
+              <details class="match-reasons">
+                <summary>Why this result?</summary>
+                ${j.eligibility.rule_results.map(rule => `<p><strong>${esc(rule.criterion)}</strong> ${esc(rule.reason)}</p>`).join('')}
+              </details>` : ''}
           </div>
         `).join('')}
       </div>
     `;
+    bindDashboardBookmarks(root, savedSet);
   } catch (err) {
     root.innerHTML = `<div class="alert alert--error">${esc(err.message)}</div>`;
   }

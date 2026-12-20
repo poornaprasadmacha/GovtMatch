@@ -1,0 +1,43 @@
+// Pages Functions have no cron trigger. This Worker invokes the protected Pages endpoint.
+export async function runScheduled(env, fetcher=fetch) {
+  let origin;
+  try {
+    const u=new URL(env.GOVTMATCH_URL);
+    if (u.protocol!=='https:' || u.username || u.password || u.pathname!=='/' || u.search || u.hash) throw new Error();
+    origin=u.origin;
+  } catch { throw new Error('Configure a public HTTPS GovtMatch origin.'); }
+  if (String(env.CRON_SECRET || '').length<32) throw new Error('Configure CRON_SECRET.');
+  const results=[], started=Date.now();
+  /** @type {[string,string,number][]} */
+  const phases=[['deliver','attempted',4],['discover','discovered',3],['fanout','fanout',4],
+    ['digest','digests',3],['deliver','attempted',4],['cleanup','cleaned',1]];
+  let failed=false, pausedIdle=false;
+  // Each phase has its own Pages invocation and a bounded share of the budget.
+  for (const [phase,key,limit] of phases) {
+    if (pausedIdle && phase!=='cleanup') continue;
+    for (let i=0;i<limit && results.length<20 && Date.now()-started<90000;i++) {
+      const response=await fetcher(origin+'/api/cron/notifications?phase='+phase,{
+        method:'POST',headers:{Authorization:'Bearer '+env.CRON_SECRET},redirect:'manual',
+        signal:AbortSignal.timeout(60000)
+      });
+      if (!response.ok) throw new Error('Notification endpoint returned '+response.status);
+      const data=(await response.json()).data || {};
+      results.push(data);
+      if (data.errors?.length) {failed=true;break;}
+      if (phase==='deliver' && data.paused && !data.attempted) {
+        // Avoid repeated database work while paused. Keep hourly file cleanup.
+        if (new Date().getUTCMinutes()>=5) return results;
+        pausedIdle=true;break;
+      }
+      if (!data[key]) break;
+    }
+  }
+  if (failed) throw new Error('One or more notification phases failed.');
+  return results;
+}
+export default {
+  async scheduled(_event,env,ctx) {
+    ctx.waitUntil(runScheduled(env).catch(()=>{ console.error('GovtMatch notification scheduler failed.'); }));
+  },
+  async fetch() { return new Response('Not found',{status:404}); }
+};

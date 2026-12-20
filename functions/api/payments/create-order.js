@@ -6,6 +6,9 @@ import { createRazorpayOrder } from '../../_shared/razorpay.js';
 export async function onRequestPost({ request, env }) {
   const auth = await requireAuth(request, env);
   if (auth.errorResponse) return auth.errorResponse;
+  if (auth.actor.is_premium) {
+    return jsonResponse({ error: 'ALREADY_ACTIVE', message: 'Your account already has Premium access.' }, 409);
+  }
 
   const body = await request.json().catch(() => ({}));
   const planId = body.plan_id || 'PLAN_ANNUAL_49';

@@ -12,6 +12,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const FUNCTIONS_DIR = path.join(ROOT, 'functions');
+const HTML_CONTENT_SECURITY_POLICY = fs.readFileSync(path.join(PUBLIC_DIR, '_headers'), 'utf8')
+  .match(/^[ \t]*Content-Security-Policy:[ \t]*(.+)$/mi)?.[1].trim();
+if (!HTML_CONTENT_SECURITY_POLICY) throw new Error('Missing site content security policy.');
 
 function loadEnvVars() {
   const env = { ...process.env };
@@ -38,6 +41,8 @@ const MIME_TYPES = {
   '.svg': 'image/svg+xml',
   '.json': 'application/json; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
+  '.csv': 'text/csv; charset=utf-8',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   '.xml': 'application/xml; charset=utf-8',
   '.png': 'image/png',
   '.webp': 'image/webp',
@@ -209,7 +214,7 @@ export function createAppServer(customEnv = {}) {
     const ext = path.extname(filePath).toLowerCase();
     const resHeaders = { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' };
     if (ext === '.html') {
-      resHeaders['Content-Security-Policy'] = "default-src 'self'; script-src 'self' https://accounts.google.com https://checkout.razorpay.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://cdn.digialm.com https://ssc.digialm.com https://rrb.digialm.com https://*.googleusercontent.com https://*.gstatic.com; connect-src 'self' https://accounts.google.com https://*.googleapis.com https://api.razorpay.com https://lumberjack.razorpay.com; frame-src https://accounts.google.com https://api.razorpay.com https://checkout.razorpay.com; base-uri 'self'; form-action 'self';";
+      resHeaders['Content-Security-Policy'] = HTML_CONTENT_SECURITY_POLICY;
     }
     res.writeHead(200, resHeaders);
     fs.createReadStream(filePath).pipe(res);

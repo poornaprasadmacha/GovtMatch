@@ -66,9 +66,9 @@ export async function sha256Hex(message) {
 }
 
 /**
- * Protect against Spreadsheet Formula Injection (=, +, -, @, tab, CR).
+ * Protect against spreadsheet formula injection and leading control characters.
  */
-export function sanitizeForSheet(value) {
+export function sanitizeSpreadsheetCell(value) {
   if (typeof value !== 'string') return value;
   const trimmed = value.replace(/\r/g, ' ');
   if (/^[=+\-@\t]/.test(trimmed)) {

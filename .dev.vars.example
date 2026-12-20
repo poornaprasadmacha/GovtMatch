@@ -1,34 +1,18 @@
-# GovtMatch by CEERAS - Local Environment Variables (.dev.vars)
-# Copy this file to .dev.vars for local development. Never commit .dev.vars.
-
+# Copy to .dev.vars and fill only the integrations needed locally.
+# Never commit .dev.vars. See .env.example for the full variable list.
 APP_URL=http://localhost:8788
-
-# 1. Neon Serverless PostgreSQL (Copy pooled connection string from Neon Console)
-DATABASE_URL=postgres://user:password@ep-example-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require
-EXAM_ANALYSIS_HMAC_SECRET=replace-with-a-random-secret-of-at-least-32-characters
-
-# 2. Clerk Authentication (Copy from Clerk Dashboard -> API Keys)
-CLERK_PUBLISHABLE_KEY=pk_test_YOUR_CLERK_PUBLISHABLE_KEY
-CLERK_SECRET_KEY=sk_test_YOUR_CLERK_SECRET_KEY
-
-# 3. Super Administrator Email (Comma-separated allowlist for /admin access)
-SUPER_ADMIN_EMAIL=support@ceeras.in
-
-# 4. Session & Cron Signing Secrets (Generate random 64-char hex strings)
-SESSION_SIGNING_SECRET=replace-with-strong-random-64-char-hex-secret
-CRON_SECRET=replace-with-strong-random-cron-secret
-
-# 5. Resend Email API (Copy from resend.com/api-keys)
-EMAIL_PROVIDER=resend
-RESEND_API_KEY=re_replace_me
-SENDER_EMAIL=support@ceeras.in
-SUPPORT_EMAIL=support@ceeras.in
-
-# 6. Razorpay Payments (Use rzp_test_... keys for testing, rzp_live_... for production)
-RAZORPAY_KEY_ID=rzp_test_replace_me
-RAZORPAY_KEY_SECRET=replace-with-razorpay-key-secret
-RAZORPAY_WEBHOOK_SECRET=replace-with-razorpay-webhook-secret
-PAYMENT_MODE=test
-
-# Explicit Local Demo Mode (MUST be false or omitted in production)
 DEMO_MODE=false
+DATABASE_PROVIDER=neon
+DATABASE_URL=
+COCKROACH_DATABASE_URL=
+CLERK_PUBLISHABLE_KEY=
+CLERK_SECRET_KEY=
+CLERK_WEBHOOK_SIGNING_SECRET=
+CLERK_AUTHORIZED_PARTIES=http://localhost:8788
+SESSION_SIGNING_SECRET=
+EXAM_ANALYSIS_HMAC_SECRET=
+CRON_SECRET=
+NOTIFICATION_LINK_SECRET=
+FILE_SIGNING_SECRET=
+PUSH_TOKEN_ENCRYPTION_KEY=
+PAYMENT_MODE=test

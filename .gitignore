@@ -10,3 +10,10 @@ coverage/
 *.log
 .DS_Store
 Thumbs.db
+
+# Local recruitment collection, evidence and review history
+.local/job-collector/
+.local/
+*.gmdb
+*.dump
+.neon

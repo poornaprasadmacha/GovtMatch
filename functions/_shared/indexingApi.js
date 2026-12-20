@@ -4,7 +4,7 @@
  * Only submits qualifying individual job detail URLs (/jobs/{slug}).
  */
 
-import { neonQuery, neonOne } from './neonClient.js';
+import { sqlQuery, sqlOne } from './databaseClient.js';
 import { getCanonicalBase } from './seoCatalog.js';
 
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -134,7 +134,7 @@ export async function enqueueIndexingEvent(env, { url, entityType = 'JOB', entit
 
   for (const provider of ['google', ...(isIndexNowConfigured(env) ? ['indexnow'] : [])]) {
     const dedupKey = `${provider}:${dedupBase}`;
-    const res = await neonOne(
+    const res = await sqlOne(
       env,
       `INSERT INTO indexing_events (
          event_id, url, entity_type, entity_id, action_type, provider, deduplication_key,
@@ -149,19 +149,19 @@ export async function enqueueIndexingEvent(env, { url, entityType = 'JOB', entit
   return { queued: inserted.length > 0, events: inserted };
 }
 
-export async function processIndexingQueueNeon(env, limit = 25) {
+export async function processIndexingQueue(env, limit = 25) {
   const todayPrefix = new Date().toISOString().slice(0, 10);
-  const dailyQuotaRow = await neonOne(env, `SELECT setting_value FROM settings WHERE setting_key = 'GOOGLE_INDEXING_DAILY_QUOTA' LIMIT 1`);
+  const dailyQuotaRow = await sqlOne(env, `SELECT setting_value FROM settings WHERE setting_key = 'GOOGLE_INDEXING_DAILY_QUOTA' LIMIT 1`);
   const dailyQuota = Math.max(1, Number(dailyQuotaRow?.setting_value || 200));
 
-  const usedTodayRow = await neonOne(
+  const usedTodayRow = await sqlOne(
     env,
     `SELECT COUNT(*)::int AS cnt FROM indexing_events WHERE provider = 'google' AND status = 'SUBMITTED' AND SUBSTRING(submitted_at, 1, 10) = $1`,
     [todayPrefix]
   );
   const remainingQuota = Math.max(0, dailyQuota - Number(usedTodayRow?.cnt || 0));
 
-  const pendingRes = await neonQuery(
+  const pendingRes = await sqlQuery(
     env,
     `SELECT * FROM indexing_events WHERE status = 'PENDING' ORDER BY created_at ASC LIMIT $1`,
     [limit]
@@ -179,7 +179,7 @@ export async function processIndexingQueueNeon(env, limit = 25) {
   for (const ev of pending) {
     const now = new Date().toISOString();
     if (!isQualifyingJobUrl(ev.url, env)) {
-      await neonQuery(
+      await sqlQuery(
         env,
         `UPDATE indexing_events SET status = 'SKIPPED', error_message = 'URL ineligible for Indexing API', updated_at = $1 WHERE event_id = $2`,
         [now, ev.event_id]
@@ -194,7 +194,7 @@ export async function processIndexingQueueNeon(env, limit = 25) {
         continue;
       }
       if (googleQuotaLeft <= 0) {
-        await neonQuery(
+        await sqlQuery(
           env,
           `UPDATE indexing_events SET error_message = 'Daily Google Indexing quota reached; deferred', next_retry_at = $1, updated_at = $2 WHERE event_id = $3`,
           [todayPrefix + 'T23:59:59Z', now, ev.event_id]
@@ -208,7 +208,7 @@ export async function processIndexingQueueNeon(env, limit = 25) {
         if (result.ok) {
           googleQuotaLeft--;
           submitted++;
-          await neonQuery(
+          await sqlQuery(
             env,
             `UPDATE indexing_events SET status = 'SUBMITTED', http_status = $1, response_json = $2, error_message = '', submitted_at = $3, updated_at = $3 WHERE event_id = $4`,
             [result.status, JSON.stringify(result.body), now, ev.event_id]
@@ -217,7 +217,7 @@ export async function processIndexingQueueNeon(env, limit = 25) {
           failed++;
           const retries = Number(ev.retry_count || 0) + 1;
           const nextStatus = retries >= 3 ? 'FAILED' : 'PENDING';
-          await neonQuery(
+          await sqlQuery(
             env,
             `UPDATE indexing_events SET status = $1, http_status = $2, response_json = $3, error_message = $4, retry_count = $5, updated_at = $6 WHERE event_id = $7`,
             [nextStatus, result.status, JSON.stringify(result.body), result.body?.error?.message || `HTTP ${result.status}`, retries, now, ev.event_id]
@@ -227,7 +227,7 @@ export async function processIndexingQueueNeon(env, limit = 25) {
         failed++;
         const retries = Number(ev.retry_count || 0) + 1;
         const nextStatus = retries >= 3 ? 'FAILED' : 'PENDING';
-        await neonQuery(
+        await sqlQuery(
           env,
           `UPDATE indexing_events SET status = $1, error_message = $2, retry_count = $3, updated_at = $4 WHERE event_id = $5`,
           [nextStatus, String(err.message || 'INDEXING_ERROR').slice(0, 240), retries, now, ev.event_id]
@@ -249,7 +249,7 @@ export async function processIndexingQueueNeon(env, limit = 25) {
         });
         if (resp.ok) {
           submitted++;
-          await neonQuery(
+          await sqlQuery(
             env,
             `UPDATE indexing_events SET status = 'SUBMITTED', http_status = $1, submitted_at = $2, updated_at = $2 WHERE event_id = $3`,
             [resp.status, now, ev.event_id]
@@ -257,7 +257,7 @@ export async function processIndexingQueueNeon(env, limit = 25) {
         } else {
           failed++;
           const retries = Number(ev.retry_count || 0) + 1;
-          await neonQuery(
+          await sqlQuery(
             env,
             `UPDATE indexing_events SET status = $1, http_status = $2, error_message = $3, retry_count = $4, updated_at = $5 WHERE event_id = $6`,
             [retries >= 3 ? 'FAILED' : 'PENDING', resp.status, `IndexNow HTTP ${resp.status}`, retries, now, ev.event_id]
@@ -266,7 +266,7 @@ export async function processIndexingQueueNeon(env, limit = 25) {
       } catch (err) {
         failed++;
         const retries = Number(ev.retry_count || 0) + 1;
-        await neonQuery(
+        await sqlQuery(
           env,
           `UPDATE indexing_events SET status = $1, error_message = $2, retry_count = $3, updated_at = $4 WHERE event_id = $5`,
           [retries >= 3 ? 'FAILED' : 'PENDING', String(err.message || 'INDEXNOW_ERROR').slice(0, 200), retries, now, ev.event_id]

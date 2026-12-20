@@ -1,3 +1,4 @@
+import { getAuthenticatedActor } from './_shared/authMiddleware.js';
 import { renderHomeSsrPage } from './_shared/ssr.js';
 import {
   cachedHtmlResponse,
@@ -10,6 +11,12 @@ import {
 export async function onRequestGet({ request, env, waitUntil }) {
   const redir = checkCanonicalUrlRedirect(request, env, { preserveQuery: true });
   if (redir) return redir;
+
+  if (request.headers.get('cookie')?.includes('gm_session=') && await getAuthenticatedActor(request, env)) {
+    return new Response(null, { status: 302, headers: {
+      Location: '/dashboard', 'Cache-Control': 'private, no-store', Vary: 'Cookie',
+    } });
+  }
 
   return serveCachedSsr(request, 'home', 120, waitUntil, async () => {
     const { jobs, stats, dbError } = await loadAllPublicJobsSafe(env, request.url, waitUntil);

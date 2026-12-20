@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { installMockNeonTransport } from './helpers/mockNeonTransport.js';
 import assert from 'node:assert/strict';
 import { createAppServer } from '../scripts/dev-server.mjs';
 import { buildJobPostingSchema } from '../functions/_shared/structuredData.js';
@@ -13,6 +14,8 @@ import { executeNeonAction } from '../functions/_shared/neonDataStore.js';
 import { generateSubSitemap } from '../functions/_shared/sitemaps.js';
 import { onRequestGet as guidePage } from '../functions/guides/[slug].js';
 import { onRequestGet as guideDirectory } from '../functions/guides/index.js';
+
+test.after(installMockNeonTransport());
 
 const futureDate = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
 const job = {
@@ -127,7 +130,7 @@ test('admin job descriptions use parameterised writes and preserve omitted descr
   assert.ok(insert);
   assert.equal(insert.params.length, 45);
   assert.equal(insert.params[43], 'Maintain equipment.');
-  assert.equal(insert.params[44], true);
+  assert.equal(insert.params[44], 'true'); // PostgreSQL HTTP parameters use text encoding.
   assert.ok(insert.query.includes('WHEN $45::boolean'));
   const updated = await executeNeonAction(env, 'updateJobDescription', {
     job_id: 'JOB_abcdef123456', job_description: 'Test equipment.',

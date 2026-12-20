@@ -13,6 +13,10 @@
   X-Robots-Tag: noindex, nofollow
   Cache-Control: private, no-store
 
+/signup
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: private, no-store
+
 /login
   X-Robots-Tag: noindex, nofollow
   Cache-Control: private, no-store
@@ -66,3 +70,7 @@
 /manifest.webmanifest
   Content-Type: application/manifest+json; charset=utf-8
   Cache-Control: public, max-age=300
+
+/firebase-messaging-sw.js
+  Cache-Control: no-cache
+  Service-Worker-Allowed: /

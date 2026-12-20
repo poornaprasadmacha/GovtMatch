@@ -233,6 +233,35 @@ try {
       assert.equal(styles.fits, true, path + ' overflow at ' + width);
       assert.equal(styles.underlines, 0, path + ' underlined links at ' + width);
       assert.equal(styles.navCalculator, 0, path + ' calculator in main navigation');
+      assert.equal(await evaluate("getComputedStyle(document.documentElement).scrollbarWidth"), 'none', path + ' viewport scrollbar');
+      if (path === '/jobs') {
+        const scrolling = await evaluate(`(()=>{
+          const panel = document.querySelector('.filter-panel');
+          const original = panel.getAttribute('style');
+          panel.style.maxHeight = '160px';
+          panel.style.position = 'static';
+          panel.scrollTop = 80;
+          const result = { panelWidth: getComputedStyle(panel).scrollbarWidth,
+            webkitDisplay: getComputedStyle(panel, '::-webkit-scrollbar').display,
+            panelScroll: panel.scrollTop };
+          if (original === null) panel.removeAttribute('style'); else panel.setAttribute('style', original);
+          const box = document.createElement('div');
+          box.style.cssText = 'position:fixed;visibility:hidden;width:100px;height:40px;overflow:auto';
+          const content = document.createElement('div');
+          content.style.cssText = 'width:500px;height:200px';
+          box.append(content); document.body.append(box);
+          box.scrollLeft = 80; box.scrollTop = 50;
+          Object.assign(result, { nestedWidth: getComputedStyle(box).scrollbarWidth,
+            horizontal: box.scrollLeft, vertical: box.scrollTop });
+          box.remove();
+          return result;
+        })()`);
+        assert.equal(scrolling.panelWidth, 'none', 'filter scrollbar');
+        assert.equal(scrolling.webkitDisplay, 'none', 'WebKit filter scrollbar');
+        if (width >= 1000) assert.ok(scrolling.panelScroll > 0, 'filter remains scrollable');
+        assert.equal(scrolling.nestedWidth, 'none', 'nested scrollbar');
+        assert.ok(scrolling.horizontal > 0 && scrolling.vertical > 0, 'nested content remains scrollable');
+      }
       await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
       await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
       const focus = await evaluate("(()=>{const a=document.querySelector('.site-footer__list a');a.focus();return {visible:a.matches(':focus-visible'),outline:getComputedStyle(a).outlineStyle}})()");
@@ -254,7 +283,7 @@ try {
     });
     if (!response.ok) throw new Error('Live sheet preview returned HTTP ' + response.status);
     sheet = await response.text();
-    const live = await evaluate("(async()=>{ const response=await fetch('/api/exam-analysis/sheet-preview',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}); const file=new File([await response.text()],'response.html',{type:'text/html'}); const {analyzeLocalResponseSheet}=await import('/assets/js/offline-response-sheet.js?v=20261226b'); const result=await analyzeLocalResponseSheet(file,{sourceUrl:" + JSON.stringify(liveUrl) + "}); return {total:result.score.total_questions, correct:result.score.correct_count, wrong:result.score.incorrect_count, skipped:result.score.unattempted_count, unverified:result.score.unresolved_count, sections:result.score.sections.length, fields:Object.keys(result.header).filter(key=>result.header[key] && key!=='image_url'), imageUrl:result.header.image_url}; })()");
+    const live = await evaluate("(async()=>{ const response=await fetch('/api/exam-analysis/sheet-preview',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}); const file=new File([await response.text()],'response.html',{type:'text/html'}); const {analyzeLocalResponseSheet}=await import('/assets/js/offline-response-sheet.js?v=20261230b'); const result=await analyzeLocalResponseSheet(file,{sourceUrl:" + JSON.stringify(liveUrl) + "}); return {total:result.score.total_questions, correct:result.score.correct_count, wrong:result.score.incorrect_count, skipped:result.score.unattempted_count, unverified:result.score.unresolved_count, sections:result.score.sections.length, fields:Object.keys(result.header).filter(key=>result.header[key] && key!=='image_url'), imageUrl:result.header.image_url}; })()");
     assert.ok(live.total > 0, 'Live sheet must contain questions');
     assert.equal(live.correct + live.wrong + live.skipped + live.unverified, live.total);
     let imageStatus = 'not found in sheet';

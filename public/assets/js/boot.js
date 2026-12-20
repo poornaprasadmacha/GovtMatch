@@ -3,97 +3,108 @@
  * Replaces all inline <script type="module"> blocks so strict script-src 'self' is preserved.
  */
 
-import { mountPublicShell } from './components.js?v=20261226e';
-import { getConfig, apiRequest } from './api.js?v=20261226e';
-import { getSessionState, initClerkSignIn, getCachedUserHint } from './auth.js?v=20261228a';
-import { initPwa } from './pwa.js?v=20261226e';
-import { showToast } from './utils.js?v=20261226e';
+import { mountPublicShell } from './components.js?v=20261230b';
+import { apiRequest, getConfig } from './api.js?v=20261230b';
+import {
+  getSessionState,
+  initClerkSignIn,
+  prefetchAuthProvider,
+  getCachedUserHint,
+  safeNext,
+  showSessionProblem,
+  logoutUser,
+} from './auth.js?v=20261230b';
+import { initPwa } from './pwa.js?v=20261230b';
+import { showToast, esc } from './utils.js?v=20261230b';
 
+// Web fonts are decorative. Start rendering with the site's local fallback stack.
+for (const link of document.querySelectorAll('link[data-webfont]')) link.media = 'all';
 const bootTag = document.querySelector('script[src^="/assets/js/boot.js"]');
 const page = bootTag?.dataset.page || '';
 
 async function boot() {
+  try { if (localStorage.getItem('gm_push_device_v1')==='1' || new URL(location.href).searchParams.has('gm_delivery')) import('./push-notifications.js?v=20261230b').then(m=>m.resumePush()).catch(()=>{}); } catch {}
   initPwa();
   if (page === 'home') {
-    const { initHomepage } = await import('./app.js?v=20261226e');
-    await initHomepage();
+    const [session, { initHomepage }] = await Promise.all([
+      getSessionState(),
+      import('./app.js?v=20261230b'),
+    ]);
+    if (session.authenticated) return location.replace('/dashboard');
+    await initHomepage(session);
   } else if (page === 'jobs') {
-    const { initJobsListing } = await import('./jobs.js?v=20261226e');
+    const { initJobsListing } = await import('./jobs.js?v=20261230b');
     await initJobsListing();
   } else if (page === 'job') {
-    const { initJobDetails } = await import('./jobs.js?v=20261226e');
+    const { initJobDetails } = await import('./jobs.js?v=20261230b');
     await initJobDetails();
   } else if (page === 'login' || page === 'signup') {
     const accessPath = page === 'signup' ? '/signup' : '/login';
-    mountPublicShell({ activePath: accessPath, user: getCachedUserHint() });
-    const [, session] = await Promise.all([getConfig().catch(() => ({})), getSessionState()]);
-    mountPublicShell({ activePath: accessPath, user: session.user });
+    const hint = getCachedUserHint();
+    mountPublicShell({ activePath: accessPath, user: hint });
+    const configPromise = getConfig().catch(() => null);
+    if (!hint) configPromise.then((cfg) => prefetchAuthProvider(cfg));
+    const [session, config] = await Promise.all([getSessionState(), configPromise]);
+    if (session.unavailable) return showSessionProblem();
     if (session.authenticated) {
-      window.location.href = '/dashboard';
+      location.replace(safeNext(new URLSearchParams(location.search).get('next')) || '/dashboard');
     } else {
-      initClerkSignIn({
-        buttonContainerId: 'clerk-signin-container', statusContainerId: 'signin-status', signUp: page === 'signup',
+      await initClerkSignIn({
+        buttonContainerId: 'clerk-signin-container',
+        statusContainerId: 'signin-status',
+        signUp: page === 'signup',
+        config,
       });
     }
   } else if (page === 'admin-login') {
-    mountPublicShell({ user: getCachedUserHint() });
-    const [, session] = await Promise.all([getConfig().catch(() => ({})), getSessionState()]);
-    mountPublicShell({ user: session.user });
+    const hint = getCachedUserHint();
+    mountPublicShell({ user: hint });
+    const configPromise = getConfig().catch(() => null);
+    if (!hint) configPromise.then((cfg) => prefetchAuthProvider(cfg));
+    const [session, config] = await Promise.all([getSessionState(), configPromise]);
+    if (session.unavailable) return showSessionProblem();
     if (session.authenticated && session.user?.admin_role) {
-      window.location.href = '/admin';
+      location.replace('/admin');
+    } else if (session.authenticated) {
+      document.getElementById('admin-clerk-signin').replaceChildren();
+      const status = document.getElementById('admin-signin-status');
+      status.innerHTML = '<p>This account has aspirant access.</p><a class="btn btn--primary" href="/dashboard">Go to dashboard</a> <button type="button" class="btn btn--secondary">Use another account</button>';
+      status.querySelector('button').onclick = () => logoutUser('/admin/login');
     } else {
-      initClerkSignIn({ buttonContainerId: 'admin-clerk-signin', statusContainerId: 'admin-signin-status', adminLogin: true });
+      await initClerkSignIn({
+        buttonContainerId: 'admin-clerk-signin',
+        statusContainerId: 'admin-signin-status',
+        adminLogin: true,
+        config,
+      });
     }
-  } else if (page === 'onboarding') {
-    const { initOnboarding } = await import('./onboarding.js?v=20261226e');
-    await initOnboarding();
-  } else if (page === 'dashboard') {
-    const { initDashboard } = await import('./dashboard.js?v=20261226e');
-    await initDashboard();
+  } else if (document.getElementById('app-topbar') && page !== 'updates') {
+    const { initAccountNavigation } = await import('./account-navigation.js?v=20261230b');
+    await initAccountNavigation();
   } else if (page === 'score-analyzer') {
-    await import('./answer-key-calculator.js?v=20261226e');
-  } else if (page === 'my-exam-scores') {
-    const { initMyExamScores } = await import('./score-analyzer.js?v=20261226e');
-    await initMyExamScores();
-  } else if (page === 'eligible-jobs') {
-    const { initEligibleJobsPage } = await import('./dashboard.js?v=20261226e');
-    await initEligibleJobsPage();
-  } else if (page === 'profile') {
-    const { initProfilePage } = await import('./profile.js?v=20261226e');
-    await initProfilePage();
-  } else if (page === 'saved-jobs') {
-    const { initSavedJobsPage } = await import('./profile.js?v=20261226e');
-    await initSavedJobsPage();
-  } else if (page === 'applications') {
-    const { initApplicationsPage } = await import('./profile.js?v=20261226e');
-    await initApplicationsPage();
-  } else if (page === 'preferences') {
-    const { initPreferencesPage } = await import('./profile.js?v=20261226e');
-    await initPreferencesPage();
-  } else if (page === 'calendar') {
-    const { initCalendarPage } = await import('./calendar.js?v=20261226e');
-    await initCalendarPage();
+    await import('./answer-key-calculator.js?v=20261230b');
   } else if (page === 'updates') {
-    const { initUpdatesPage } = await import('./notifications.js?v=20261226e');
+    const { initUpdatesPage } = await import('./notifications.js?v=20261230b');
     await initUpdatesPage();
   } else if (page === 'pricing') {
-    const { initPricingPage } = await import('./payments.js?v=20261226e');
+    const { initPricingPage } = await import('./payments.js?v=20261230b');
     await initPricingPage();
-  } else if (page === 'membership') {
-    const { initMembershipPage } = await import('./payments.js?v=20261226e');
-    await initMembershipPage();
   } else if (page === 'payment-success') {
-    mountPublicShell({ user: getCachedUserHint() });
-    const pid = new URLSearchParams(window.location.search).get('payment_id');
-    const el = document.getElementById('pay-id-line');
-    if (pid && el) el.textContent = `Razorpay Payment Reference: ${pid}`;
+    const session = await getSessionState();
+    if (!session.user?.is_premium) return location.replace('/membership?check=payment');
+    mountPublicShell({ user: session.user });
+    document.querySelector('main h1').textContent = 'Your Premium access is active';
+    document.getElementById('pay-id-line').textContent = 'View your membership for payment history and validity.';
   } else if (page === 'payment-failed') {
-    mountPublicShell({ user: getCachedUserHint() });
+    const session = await getSessionState();
+    if (session.user?.is_premium) return location.replace('/membership');
+    mountPublicShell({ user: session.user });
     const reason = new URLSearchParams(window.location.search).get('reason');
     const el = document.getElementById('fail-reason');
     if (reason && el) el.textContent = reason;
   } else if (page === 'contact') {
     mountPublicShell({ activePath: '/contact', user: getCachedUserHint() });
+    getSessionState().then(s => mountPublicShell({ activePath: '/contact', user: s.user }));
     document.getElementById('contact-report-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
@@ -111,18 +122,18 @@ async function boot() {
       }
     });
   } else if (page === 'admin') {
-    const { initAdminPage } = await import('./admin.js?v=20261226f');
+    const { initAdminPage } = await import('./admin.js?v=20261230b');
     await initAdminPage(bootTag.dataset.adminKey, bootTag.dataset.adminTitle);
   } else if (page === 'tool') {
     mountPublicShell({ activePath: '/tools', user: getCachedUserHint() });
-    const { initPublicTools } = await import('./tools.js?v=20261226e');
+    const { initPublicTools } = await import('./tools.js?v=20261230b');
     initPublicTools();
-    getSessionState().then((s) => { if (s.user) mountPublicShell({ activePath: '/tools', user: s.user }); }).catch(() => {});
+    getSessionState().then((s) => { mountPublicShell({ activePath: '/tools', user: s.user }); }).catch(() => {});
   } else if (page === 'organisations') {
     mountPublicShell({ activePath: '/organisations', user: getCachedUserHint() });
-    const { initOrganisationsDirectory } = await import('./organisations.js?v=20261226e');
+    const { initOrganisationsDirectory } = await import('./organisations.js?v=20261230b');
     initOrganisationsDirectory();
-    getSessionState().then((s) => { if (s.user) mountPublicShell({ activePath: '/organisations', user: s.user }); }).catch(() => {});
+    getSessionState().then((s) => { mountPublicShell({ activePath: '/organisations', user: s.user }); }).catch(() => {});
   } else if (page === 'ssr') {
     mountPublicShell({ user: getCachedUserHint() });
     document.querySelectorAll('.job-card[data-href]').forEach((card) => {
@@ -137,7 +148,7 @@ async function boot() {
       });
     });
     getSessionState().then(async (s) => {
-      if (s.user) mountPublicShell({ user: s.user });
+      mountPublicShell({ user: s.user });
       const eligBox = document.getElementById('ssr-job-eligibility-box');
       if (s.authenticated && eligBox?.dataset.jobId) {
         try {
@@ -145,8 +156,10 @@ async function boot() {
           const ev = res.data;
           if (ev?.overall_status) {
             eligBox.innerHTML = `<div class="card" style="padding:12px;background:var(--gradient-soft);border-color:var(--border-teal);">
-              <strong style="color:var(--navy);font-size:0.875rem;">Your Eligibility Result: ${ev.overall_status.replace(/_/g, ' ')}</strong>
-              <p style="font-size:0.8125rem;color:var(--text-secondary);margin:4px 0 0;">${(ev.human_readable_explanations || []).slice(0, 3).join(' · ') || 'Profile evaluated against official notification rules.'}</p>
+              <strong style="color:var(--navy);font-size:0.875rem;">Your Eligibility Result: ${esc(ev.overall_status.replace(/_/g, ' '))}</strong>
+              ${ev.preview_only
+                ? '<p><a href="/pricing">View detailed eligibility rules with Premium</a></p>'
+                : (ev.rule_results || []).map(rule => `<p><strong>${esc(rule.criterion)}</strong> ${esc(rule.reason)}</p>`).join('')}
             </div>`;
           }
         } catch {}
@@ -154,8 +167,28 @@ async function boot() {
     }).catch(() => {});
   } else {
     mountPublicShell({ user: getCachedUserHint() });
-    getSessionState().then((s) => { if (s.user) mountPublicShell({ user: s.user }); }).catch(() => {});
+    getSessionState().then((s) => { mountPublicShell({ user: s.user }); }).catch(() => {});
   }
 }
 
-boot();
+const PROTECTED_PAGES = new Set([
+  'dashboard', 'eligible-jobs', 'onboarding', 'profile', 'saved-jobs',
+  'applications', 'calendar', 'preferences', 'membership', 'payments',
+  'payment-success', 'payment-failed', 'my-exam-scores', 'admin',
+]);
+
+window.addEventListener('pageshow', (event) => {
+  if (!event.persisted) return;
+  const isProtected = PROTECTED_PAGES.has(page) || Boolean(document.getElementById('app-topbar') && page !== 'updates');
+  if (!isProtected) return;
+  getSessionState().then((s) => {
+    if (!s.authenticated && !s.unavailable) location.replace('/login');
+  }).catch(() => {});
+});
+
+boot().catch(() => {
+  const main = document.querySelector('main');
+  if (!main) return;
+  main.innerHTML = '<div class="alert alert--error" role="alert">This page couldn’t load. <button type="button" class="btn btn--secondary">Retry</button></div>';
+  main.querySelector('button').onclick = () => location.reload();
+});

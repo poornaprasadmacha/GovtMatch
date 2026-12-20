@@ -2,17 +2,16 @@
  * GovtMatch - Complete Administration Portal Controller
  */
 
-import { apiRequest, getConfig } from './api.js?v=20261217h';
-import { requireAdminSession, logoutUser } from './auth.js?v=20261217h';
-import { mountAdminShell, renderEligibilityBadge } from './components.js?v=20261226e';
-import { esc, formatDate, showToast, confirmAction, safeJson } from './utils.js?v=20261217h';
+import { apiRequest, getConfig } from './api.js?v=20261230b';
+import { requireAdminSession, logoutUser } from './auth.js?v=20261230b';
+import { mountAdminShell, renderEligibilityBadge } from './components.js?v=20261230b';
+import { esc, formatDate, showToast, confirmAction, safeJson } from './utils.js?v=20261230b';
 
 export async function initAdminPage(pageKey, pageTitle) {
-  const session = await requireAdminSession();
+  const [session, config] = await Promise.all([requireAdminSession(), getConfig().catch(() => ({}))]);
   if (!session) return;
-  const config = await getConfig();
   mountAdminShell({
-    activePage: pageKey,
+    activePage: ['import-notifications', 'review-notification'].includes(pageKey) ? 'notifications' : pageKey,
     user: session.user,
     pageTitle,
     onLogout: () => logoutUser('/admin/login'),
@@ -25,10 +24,18 @@ export async function initAdminPage(pageKey, pageTitle) {
   try {
     if (pageKey === 'overview') await renderOverview(root);
     else if (pageKey === 'exam-analytics') {
-      const { renderExamAnalytics } = await import('./exam-admin.js?v=20261217h');
+      const { renderExamAnalytics } = await import('./exam-admin.js?v=20261230b');
       await renderExamAnalytics(root);
     }
     else if (pageKey === 'notifications') await renderNotifications(root);
+    else if (pageKey === 'import-notifications') {
+      const { renderNotificationImport } = await import('./notification-import.js?v=20261230b');
+      renderNotificationImport(root);
+    }
+    else if (pageKey === 'review-notification') {
+      const { renderNotificationReview } = await import('./notification-review.js?v=20261230b');
+      await renderNotificationReview(root);
+    }
     else if (pageKey === 'add-notification' || pageKey === 'edit-notification') await renderNotificationWizard(root, config);
     else if (pageKey === 'job-posts') await renderJobPosts(root);
     else if (pageKey === 'rules') await renderEligibilityRulesTool(root, config);
@@ -89,7 +96,10 @@ async function renderNotifications(root) {
   root.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
       <h2 class="card__title">Recruitment Notifications (${list.length})</h2>
-      <a href="/admin/add-notification" class="btn btn--primary btn--sm">New Notification</a>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a href="/admin/import-notifications" class="btn btn--secondary btn--sm">Import CSV or Excel</a>
+        <a href="/admin/add-notification" class="btn btn--primary btn--sm">New Notification</a>
+      </div>
     </div>
     <div class="table-wrap">
       <table class="data-table data-table--mobile-cards">
@@ -103,6 +113,7 @@ async function renderNotifications(root) {
               <td>${esc(formatDate(n.application_end_date))}</td>
               <td><span class="badge ${n.publication_status === 'PUBLISHED' ? 'badge--success' : n.publication_status === 'CANCELLED' ? 'badge--error' : 'badge--warning'}">${esc(n.publication_status)}</span></td>
               <td style="display:flex;gap:6px;flex-wrap:wrap;">
+                <a class="btn btn--secondary btn--sm" href="/admin/review-notification?id=${encodeURIComponent(n.notification_id)}">Review</a>
                 ${n.publication_status === 'PUBLISHED'
                   ? `<button type="button" class="btn btn--secondary btn--sm pub-btn" data-id="${esc(n.notification_id)}" data-recheck="true">Recheck Alerts</button>`
                   : `<button type="button" class="btn btn--primary btn--sm pub-btn" data-id="${esc(n.notification_id)}">Publish</button>`}
@@ -401,7 +412,7 @@ async function renderNotificationWizard(root, config) {
           body: JSON.stringify({ filename: file.name, base64: b64 }),
         });
         document.getElementById('nw-pdf-url').value = res.data.url;
-        showToast('PDF uploaded securely to Drive.', 'success');
+        showToast('PDF uploaded securely.', 'success');
       } catch (err) {
         showToast(err.message, 'error');
       }
@@ -934,6 +945,8 @@ async function renderAdminUpdates(root, config) {
 }
 
 async function renderEmails(root) {
+  const { mountNotificationAdmin } = await import('./notification-admin.js?v=20261230b');
+  if (await mountNotificationAdmin(root)) return;
   const res = await apiRequest('/api/admin/email-queue');
   const { queue = [], logs = [], remaining_daily_quota } = res.data;
   root.innerHTML = `

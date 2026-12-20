@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import http from 'node:http';
 import { parseClerkFrontendApi, verifyClerkJwt } from '../functions/_shared/clerkAuth.js';
 import { isNeonConfigured } from '../functions/_shared/neonClient.js';
 import { renderEmailTemplate } from '../functions/_shared/resendEmail.js';

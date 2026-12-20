@@ -1,5 +1,5 @@
-import { getScorecardDetails, getExamHeaderImage, imageBlobToDataUrl, downloadScorecardPng } from './cbt-scorecard-image.js?v=20261226d';
-import { parseMarkInput, formatMarkInput, scorePoints, maximumPoints } from './cbt-marking.js?v=20261225a';
+import { getScorecardDetails, getExamHeaderImage, imageBlobToDataUrl, downloadScorecardPng } from './cbt-scorecard-image.js?v=20261230b';
+import { parseMarkInput, formatMarkInput, scorePoints, maximumPoints } from './cbt-marking.js?v=20261230b';
 
 let scorecardSequence = 0;
 
@@ -180,7 +180,7 @@ export function renderCbtScorecard(root, score, category, examHeader = {}, schem
     download.disabled = true;
     inputs.forEach((input) => { input.disabled = true; });
     reset.disabled = true;
-    downloadStatus.textContent = 'Preparing your PNG?';
+    downloadStatus.textContent = 'Preparing your PNG\u2026';
     try {
       const result = await downloadScorecardPng(score, examHeader, category, exportScheme, { headerImage });
       downloadStatus.textContent = result.headerMissing

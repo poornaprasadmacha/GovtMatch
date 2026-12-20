@@ -1,0 +1,180 @@
+# Working tree change inventory
+
+This snapshot includes pre-existing changes and changes made during the infrastructure work. Some files contain both. Review the diff before committing. The report identifies the main infrastructure files.
+
+```text
+ M .dev.vars.example
+ M .env.example
+ M .gitignore
+ M AGENTS.md
+ M README.md
+ M functions/_shared/answerKeyPages.js
+ M functions/_shared/authMiddleware.js
+ M functions/_shared/clerkAuth.js
+ M functions/_shared/database.js
+ M functions/_shared/eligibility.js
+ M functions/_shared/examAnalyzer/adminConfig.js
+ M functions/_shared/examAnalyzer/ownership.js
+ M functions/_shared/indexingApi.js
+ M functions/_shared/neonClient.js
+ M functions/_shared/neonDataStore.js
+ M functions/_shared/security.js
+ M functions/_shared/seoCatalog.js
+ M functions/api/admin/exams/[id].js
+ M functions/api/admin/exams/[id]/publish.js
+ M functions/api/admin/exams/analytics.js
+ M functions/api/admin/exams/index.js
+ M functions/api/admin/notifications/[id].js
+ M functions/api/admin/upload-pdf.js
+ M functions/api/auth/clerk.js
+ M functions/api/auth/google.js
+ M functions/api/cron/process-emails.js
+ M functions/api/exam-analysis/[id].js
+ M functions/api/exam-analysis/[id]/rank.js
+ M functions/api/exam-analysis/[id]/withdraw.js
+ M functions/api/exam-analysis/analyze-auto.js
+ M functions/api/exam-analysis/analyze.js
+ M functions/api/exam-analysis/community-rank.js
+ M functions/api/exam-analysis/save.js
+ M functions/api/exam-analysis/subscriptions.js
+ M functions/api/exams/[id]/disciplines.js
+ M functions/api/exams/[id]/shifts.js
+ M functions/api/exams/[slug].js
+ M functions/api/exams/index.js
+ M functions/api/user/exam-analysis.js
+ M package.json
+ M public/404.html
+ M public/_headers
+ M public/about.html
+ M public/admin/add-notification.html
+ M public/admin/administrators.html
+ M public/admin/audit-logs.html
+ M public/admin/edit-notification.html
+ M public/admin/eligibility-rules.html
+ M public/admin/emails.html
+ M public/admin/exam-analytics.html
+ M public/admin/index.html
+ M public/admin/job-posts.html
+ M public/admin/login.html
+ M public/admin/notifications.html
+ M public/admin/organisations.html
+ M public/admin/payments.html
+ M public/admin/reports.html
+ M public/admin/seo.html
+ M public/admin/settings.html
+ M public/admin/subscriptions.html
+ M public/admin/updates.html
+ M public/admin/users.html
+ M public/applications.html
+ M public/assets/css/app.min.css
+ M public/assets/css/dashboard.css
+ M public/assets/css/reset.css
+ M public/assets/js/admin.js
+ M public/assets/js/auth.js
+ M public/assets/js/boot.js
+ M public/assets/js/dashboard.js
+ M public/assets/js/profile.js
+ M public/calendar.html
+ M public/contact.html
+ M public/dashboard.html
+ M public/disclaimer.html
+ M public/eligible-jobs.html
+ M public/help.html
+ M public/index.html
+ M public/job.html
+ M public/jobs.html
+ M public/login.html
+ M public/marks-calculator/index.html
+ M public/membership.html
+ M public/my-exam-scores.html
+ M public/onboarding.html
+ M public/payment-failed.html
+ M public/payment-success.html
+ M public/payments.html
+ M public/preferences.html
+ M public/pricing.html
+ M public/privacy.html
+ M public/profile.html
+ M public/refund.html
+ M public/saved-jobs.html
+ M public/service-worker.js
+ M public/terms.html
+ M public/updates.html
+ M scripts/check-answer-key-browser.mjs
+ M scripts/dev-server.mjs
+ M wrangler.toml
+?? CLAUDE.md
+?? COLLECTJOBS.md
+?? GEMINI.md
+?? NOTIFICATION_IMPORT.md
+?? backend/cockroach/migrations/001-notification-infrastructure.sql
+?? backend/cockroach/schema.sql
+?? docs/IMPLEMENTATION-REPORT.md
+?? docs/INFRASTRUCTURE.md
+?? docs/NOTIFICATIONS.md
+?? docs/WORKTREE-CHANGES.md
+?? eslint.config.js
+?? functions/_shared/clerkWebhook.js
+?? functions/_shared/databaseClient.js
+?? functions/_shared/databaseSchema.js
+?? functions/_shared/fileStorage.js
+?? functions/_shared/notificationAdmin.js
+?? functions/_shared/notificationApi.js
+?? functions/_shared/notificationEngine.js
+?? functions/_shared/notificationImport.js
+?? functions/_shared/notificationImportStore.js
+?? functions/_shared/notificationPolicy.js
+?? functions/_shared/notificationProviders.js
+?? functions/_shared/notificationQueue.js
+?? functions/_shared/notificationSchema.js
+?? functions/_shared/notificationTargeting.js
+?? functions/_shared/relationalStore.js
+?? functions/api/admin/file-link.js
+?? functions/api/admin/files.js
+?? functions/api/admin/notification-import.js
+?? functions/api/admin/notification-system.js
+?? functions/api/cron/notifications.js
+?? functions/api/files/[id].js
+?? functions/api/notifications/click.js
+?? functions/api/notifications/devices.js
+?? functions/api/notifications/push-config.js
+?? functions/api/notifications/unsubscribe.js
+?? functions/api/user/notification-preferences.js
+?? functions/api/webhooks/clerk.js
+?? package-lock.json
+?? public/admin/import-notifications.html
+?? public/admin/review-notification.html
+?? public/assets/js/notification-admin.js
+?? public/assets/js/notification-import-fields.js
+?? public/assets/js/notification-import-files.js
+?? public/assets/js/notification-import.js
+?? public/assets/js/notification-preferences.js
+?? public/assets/js/notification-review.js
+?? public/assets/js/push-notifications.js
+?? public/firebase-messaging-sw.js
+?? public/templates/GovtMatch-notifications-template.csv
+?? public/templates/GovtMatch-notifications-template.xlsx
+?? scripts/build-cloudflare.mjs
+?? scripts/build-notification-templates.mjs
+?? scripts/check-notification-browser.mjs
+?? scripts/collectjobs.mjs
+?? scripts/database-migration.mjs
+?? scripts/export-cockroach-schema.mjs
+?? scripts/job-collector/collector.mjs
+?? scripts/job-collector/network.mjs
+?? scripts/job-collector/ocr.mjs
+?? scripts/job-collector/parse.mjs
+?? scripts/job-collector/pdf-worker.mjs
+?? scripts/job-collector/pdf.mjs
+?? scripts/job-collector/sources.mjs
+?? scripts/job-collector/validate.mjs
+?? scripts/validate-job-draft.mjs
+?? tests/job-collector.test.js
+?? tests/notification-import.test.js
+?? tests/notification-integration.test.js
+?? tests/notification-providers.test.js
+?? tests/notification-system.test.js
+?? tsconfig.check.json
+?? workers/notification-scheduler/src/index.js
+?? workers/notification-scheduler/wrangler.toml
+```

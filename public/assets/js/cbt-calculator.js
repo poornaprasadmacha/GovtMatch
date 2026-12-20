@@ -1,13 +1,12 @@
-import { mountPublicShell } from './components.js?v=20261226e';
-import { getCachedUserHint } from './auth.js?v=20261217h';
-import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261226b';
-import { renderCbtScorecard, renderCbtRanking } from './cbt-scorecard.js?v=20261226b';
-import { CBT_PROFILE_OPTIONS } from './cbt-profile-options.js?v=20261222a';
+import { mountPublicShell } from './components.js?v=20261230b';
+import { getCachedUserHint } from './auth.js?v=20261230b';
+import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261230b';
+import { renderCbtScorecard, renderCbtRanking } from './cbt-scorecard.js?v=20261230b';
+import { CBT_PROFILE_OPTIONS } from './cbt-profile-options.js?v=20261230b';
 
 const $ = (id) => document.getElementById(id);
 
 function mountProfileFields() {
-  const form = $('cbt-form');
   const category = $('cbt-category').closest('.form-group');
   const grid = document.createElement('div');
   grid.className = 'cbt-profile-grid';

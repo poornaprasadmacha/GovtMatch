@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  sanitizeForSheet,
+  sanitizeSpreadsheetCell,
   verifyCsrf,
   checkRateLimit,
   hmacSha256Hex,
@@ -12,12 +12,12 @@ import { onRequestPost as saveJobHandler } from '../functions/api/saved.js';
 import { signSessionToken } from '../functions/_shared/security.js';
 
 test('spreadsheet formula injection protection neutralizes leading formula characters', () => {
-  assert.equal(sanitizeForSheet('=CMD|"/C calc"!A0'), "'=CMD|\"/C calc\"!A0");
-  assert.equal(sanitizeForSheet('+1+1'), "'+1+1");
-  assert.equal(sanitizeForSheet('-2+3'), "'-2+3");
-  assert.equal(sanitizeForSheet('@SUM(A1:A5)'), "'@SUM(A1:A5)");
-  assert.equal(sanitizeForSheet('\t=1'), "'\t=1");
-  assert.equal(sanitizeForSheet('Normal text 123'), 'Normal text 123');
+  assert.equal(sanitizeSpreadsheetCell('=CMD|"/C calc"!A0'), "'=CMD|\"/C calc\"!A0");
+  assert.equal(sanitizeSpreadsheetCell('+1+1'), "'+1+1");
+  assert.equal(sanitizeSpreadsheetCell('-2+3'), "'-2+3");
+  assert.equal(sanitizeSpreadsheetCell('@SUM(A1:A5)'), "'@SUM(A1:A5)");
+  assert.equal(sanitizeSpreadsheetCell('\t=1'), "'\t=1");
+  assert.equal(sanitizeSpreadsheetCell('Normal text 123'), 'Normal text 123');
 });
 
 test('CSRF rejects state-changing POST without matching token or wrong origin', async () => {
@@ -53,7 +53,7 @@ test('rate limiter blocks excess requests', () => {
   assert.equal(checkRateLimit(key, 3, 60000).allowed, false);
 });
 
-test('signed Apps Script canonical payload produces deterministic HMAC', async () => {
+test('signed request canonical payload produces deterministic HMAC', async () => {
   const sig = await hmacSha256Hex('shared-secret', '1700000000000.nonce-1.health.{}');
   assert.equal(sig.length, 64);
 });

@@ -16,6 +16,7 @@ Read this file first. Reuse the existing theme and update this file when a lasti
 - Use **GovtMatch** in titles, metadata, interface copy and emails. Keep “by CEERAS” within the existing logo.
 - Keep the existing colours, fonts, footer artwork and hero. Reuse the theme gradients and spacing. Avoid shadows.
 - Keep mobile layouts compact and readable. Check narrow screens and desktop. Let long text wrap and keep controls usable with touch and keyboard.
+- Hide visible scrollbars in shared styles while preserving scrolling, touch gestures and keyboard access to content.
 - Links have no underlines in any state. Use the existing teal and a subtle hover background where appropriate. Give inline links a persistent visual cue such as stronger font weight. Keep a visible `:focus-visible` outline. Preserve real section dividers.
 
 ## Writing
@@ -31,7 +32,16 @@ Read this file first. Reuse the existing theme and update this file when a lasti
 - Add JobPosting markup only for eligible, open individual vacancies with an official source, a real application route, a verified date and a visible job description. Admins can enter the description in Job Posts. Remove markup when applications close. Link notices to their organisation and a verified calculator when applicable.
 - Index useful state and qualification collections only when they have matching published jobs. Keep filtered searches and empty collections out of search.
 - Keep candidate response links, scores, ranks, account and admin pages private and out of search. Enforce access controls and private, no-store caching for private data. Keep personal information out of metadata, analytics URLs and sitemaps.
-- Public static pages and the general response-sheet calculator must work without `DATABASE_URL`. Do not add Google Sheets or Apps Script. Use Neon only for features that need persistence. Only publish exam-specific calculators with a verified notice and a working supported sheet format.
+- Public static pages and the general response-sheet calculator must work without a database. Do not add Google Sheets or Apps Script. Use Neon PostgreSQL for new deployments and retain CockroachDB compatibility until an approved cutover. Only publish exam-specific calculators with a verified notice and a working supported sheet format.
+
+## Infrastructure and notifications
+
+- Read [INFRASTRUCTURE.md](docs/INFRASTRUCTURE.md) and [NOTIFICATIONS.md](docs/NOTIFICATIONS.md) before changing database, provider or scheduler behaviour.
+- Never switch a production connection, delete source data, deploy a scheduler, enable delivery or change a billing plan without explicit administrator approval. Keep credentials out of source control.
+- Use parameterised SQL through `databaseClient.js`. Keep transaction operations retry-safe and keep external sends outside database transactions. Preserve Clerk IDs and verify migrations against an empty target.
+- Respect consent, publication status, eligibility, unsubscribe requests and provider limits. Keep delivery paused until configured. Use the persistent queue and idempotency keys for notifications.
+- Keep Mailrelay digests in the administrator-reviewed workflow. Treat uncertain delivery as requiring provider reconciliation.
+- Run `npm test`, `npm run lint`, `npm run typecheck` and `npm run build` for infrastructure changes. Integration tests require a disposable loopback database.
 
 ## Before shipping a new feature
 
@@ -40,3 +50,11 @@ Read this file first. Reuse the existing theme and update this file when a lasti
 3. Check keyboard focus, hover and touch states, plus narrow phone and desktop layouts.
 4. Run `npm test`, rebuild changed CSS or static SEO, and verify representative routes without Neon.
 5. When a public eligible vacancy is available, check it with Google’s Rich Results Test. Review page and query impressions and clicks in Google Search Console and Bing Webmaster Tools.
+
+## Collecting government jobs
+
+When the user says **collectjobs**, follow [COLLECTJOBS.md](COLLECTJOBS.md). Run `npm run collectjobs`, inspect `runs/latest.json` and flagged items in `review_queue`, and use targeted official-source research for gaps. The collector captures recruitment notices and lifecycle updates (admit cards, exam dates, answer keys, results, corrigenda and deadline extensions) and automatically publishes verified official items directly to Neon when `DATABASE_URL` is configured (creating missing organisations and standalone updates as needed) using parameterised SQL through `databaseClient.js`. Never print or commit credentials, invent unverified facts/eligibility, send candidate emails directly outside the configured scheduler, or push to GitHub without an explicit request.
+
+## Admin notification imports
+
+Keep template fields, server validation and generated files in sync. Run `npm run build:import-templates` after changing the fields. Imports create drafts and never overwrite or publish existing notices. See [NOTIFICATION_IMPORT.md](NOTIFICATION_IMPORT.md).

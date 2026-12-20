@@ -1,5 +1,5 @@
-import { isDigiAlmImageUrl } from './response-sheet-providers.js?v=20261226b';
-import { formatMarkInput, scorePoints, maximumPoints } from './cbt-marking.js?v=20261225a';
+import { isDigiAlmImageUrl } from './response-sheet-providers.js?v=20261230b';
+import { formatMarkInput, scorePoints, maximumPoints } from './cbt-marking.js?v=20261230b';
 
 export function getScorecardDetails(header = {}, category = '') {
   return [
@@ -53,6 +53,12 @@ function wrapText(ctx, value, width) {
 function rect(ctx, x, y, width, height, fill) {
   ctx.fillStyle = fill;
   ctx.fillRect(x, y, width, height);
+}
+
+function strokeRect(ctx, x, y, width, height, color = colors.border) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x + 0.5, y + 0.5, width - 1, height - 1);
 }
 
 function line(ctx, x, y, width) {
@@ -166,6 +172,7 @@ function buildPngCanvas(score, header, category, scheme, image, { recorded = fal
   let y = 110;
   if (image) {
     rect(ctx, MARGIN, y, INNER, bannerHeight, colors.surface);
+    strokeRect(ctx, MARGIN, y, INNER, bannerHeight, colors.border);
     const ratio = Math.min((INNER - 44) / image.width, (bannerHeight - 24) / image.height);
     const w = image.width * ratio, h = image.height * ratio;
     ctx.drawImage(image, MARGIN + (INNER - w) / 2, y + (bannerHeight - h) / 2, w, h);
@@ -181,17 +188,22 @@ function buildPngCanvas(score, header, category, scheme, image, { recorded = fal
     ? 'Marking: +' + scheme.positive + ' correct, -' + penalty + ' wrong' : 'Marking scheme unavailable';
   textLines(ctx, [marking], MARGIN, y + 42, 24, colors.muted);
   y += 76;
-  if (detailRows.length) y += 16;
-  detailRows.forEach((row, index) => {
-    rect(ctx, MARGIN, y, INNER, row.height, index % 2 ? colors.surface : colors.paper);
-    ctx.font = font(19, 600);
-    textLines(ctx, row.labels, MARGIN + 12, y + 11, 25, colors.muted);
-    ctx.font = font(20, 600);
-    textLines(ctx, row.values, MARGIN + labelWidth + 12, y + 11, 26, colors.navy);
-    y += row.height;
-    line(ctx, MARGIN, y - 1, INNER);
-  });
+  if (detailRows.length) {
+    y += 16;
+    const detailsTop = y;
+    detailRows.forEach((row, index) => {
+      rect(ctx, MARGIN, y, INNER, row.height, index % 2 ? colors.surface : colors.paper);
+      ctx.font = font(19, 600);
+      textLines(ctx, row.labels, MARGIN + 12, y + 11, 25, colors.muted);
+      ctx.font = font(20, 600);
+      textLines(ctx, row.values, MARGIN + labelWidth + 12, y + 11, 26, colors.navy);
+      y += row.height;
+      line(ctx, MARGIN, y - 1, INNER);
+    });
+    strokeRect(ctx, MARGIN, detailsTop, INNER, y - detailsTop, colors.border);
+  }
   y += 28;
+  const tableTop = y;
   rect(ctx, MARGIN, y, INNER, 44, colors.darkTeal);
   let x = MARGIN;
   ctx.font = font(17, 700);
@@ -216,12 +228,14 @@ function buildPngCanvas(score, header, category, scheme, image, { recorded = fal
     y += row.height;
     line(ctx, MARGIN, y - 1, INNER);
   });
+  strokeRect(ctx, MARGIN, tableTop, INNER, y - tableTop, colors.border);
   ctx.font = font(17);
   textLines(ctx, footerLines, MARGIN, y + 14, 22, colors.muted);
   const addressY = y + 26 + footerLines.length * 22;
   line(ctx, MARGIN, addressY - 9, INNER);
   ctx.font = font(21, 700);
   textLines(ctx, [SITE_ADDRESS], MARGIN, addressY, 28, colors.darkTeal);
+  strokeRect(ctx, 1, 1, WIDTH - 2, height - 2, colors.border);
   return canvas;
 }
 

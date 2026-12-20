@@ -1,12 +1,12 @@
 import { jsonResponse } from '../../../_shared/security.js';
 import { requireAuth } from '../../../_shared/authMiddleware.js';
-import { neonQuery } from '../../../_shared/neonClient.js';
+import { sqlQuery } from '../../../_shared/databaseClient.js';
 import { saveExamConfig } from '../../../_shared/examAnalyzer/adminConfig.js';
 
 export async function onRequestGet({ request, env }) {
   const auth = await requireAuth(request, env, { requireAdmin: true });
   if (auth.errorResponse) return auth.errorResponse;
-  const result = await neonQuery(env,
+  const result = await sqlQuery(env,
     `SELECT e.*, COALESCE((SELECT jsonb_agg(jsonb_build_object('exam_instance_id',i.exam_instance_id,'recruitment_year',i.recruitment_year,'stage',i.stage,'expected_question_count',i.expected_question_count,'maximum_marks',i.maximum_marks,'status',i.status)) FROM exam_instances i WHERE i.exam_id=e.exam_id),'[]'::jsonb) AS instances,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('discipline_id',d.discipline_id,'exam_instance_id',d.exam_instance_id,'discipline_name',d.discipline_name,'branch_name',d.branch_name,'paper_name',d.paper_name,'expected_question_count',d.expected_question_count)) FROM exam_disciplines d JOIN exam_instances i ON i.exam_instance_id=d.exam_instance_id WHERE i.exam_id=e.exam_id),'[]'::jsonb) AS disciplines,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('section_id',s.section_id,'exam_instance_id',s.exam_instance_id,'discipline_id',s.discipline_id,'section_name',s.section_name,'section_order',s.section_order,'question_count',s.question_count)) FROM exam_sections s JOIN exam_instances i ON i.exam_instance_id=s.exam_instance_id WHERE i.exam_id=e.exam_id),'[]'::jsonb) AS sections,

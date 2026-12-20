@@ -105,9 +105,12 @@ export async function verifyClerkJwt(token, env, requestUrl = '') {
   const fapiHost = String(env.CLERK_FRONTEND_API || parseClerkFrontendApi(env.CLERK_PUBLISHABLE_KEY) || '').trim();
   if (!fapiHost) throw new Error('Unable to resolve Clerk Frontend API domain from CLERK_PUBLISHABLE_KEY.');
 
-  if (payload.iss && !String(payload.iss).includes(fapiHost)) {
+  if (!/^[a-zA-Z0-9.-]+$/.test(fapiHost) || payload.iss !== 'https://' + fapiHost) {
     throw new Error('Clerk token issuer mismatch.');
   }
+
+  const parties=[String(env.APP_URL || ''),...String(env.CLERK_AUTHORIZED_PARTIES || '').split(',')].filter(Boolean).map(x=>{try{return new URL(x.trim()).origin;}catch{return '';}}).filter(Boolean);
+  if (parties.length && (!payload.azp || !parties.includes(payload.azp))) throw new Error('Clerk token authorized party mismatch.');
 
   const keys = await getClerkJwks(fapiHost, requestUrl);
   const jwk = keys.find((k) => !header.kid || k.kid === header.kid);
@@ -143,6 +146,7 @@ export async function fetchClerkUserProfile(clerkUserId, env) {
     throw new Error(`Clerk user lookup failed (${resp.status}).`);
   }
   const user = await resp.json();
+  if (user.banned || user.locked) throw new Error('This Clerk account is blocked.');
   const emails = Array.isArray(user.email_addresses) ? user.email_addresses : [];
   const primary = emails.find((e) => e.id === user.primary_email_address_id)
     || emails.find((e) => e.verification?.status === 'verified')
@@ -151,7 +155,7 @@ export async function fetchClerkUserProfile(clerkUserId, env) {
   if (!primary || !primary.email_address) {
     throw new Error('Your Clerk account must have a primary email address.');
   }
-  if (primary.verification && primary.verification.status !== 'verified') {
+  if (primary.verification?.status !== 'verified') {
     throw new Error('Please verify your email address in sign-in before continuing.');
   }
 
@@ -165,4 +169,14 @@ export async function fetchClerkUserProfile(clerkUserId, env) {
     full_name: fullName,
     avatar_url: user.image_url || '',
   };
+}
+
+export async function verifyClerkSession(sessionId,userId,env) {
+  if (!/^sess_[a-zA-Z0-9]+$/.test(String(sessionId || ''))) throw new Error('Missing Clerk session.');
+  const resp=await fetch('https://api.clerk.com/v1/sessions/'+encodeURIComponent(sessionId),{
+    headers:{Authorization:'Bearer '+env.CLERK_SECRET_KEY,Accept:'application/json'}
+  });
+  if (!resp.ok) throw new Error('Clerk session is unavailable.');
+  const session=await resp.json();
+  if (session.id!==sessionId || session.user_id!==userId || session.status!=='active') throw new Error('Clerk session is inactive.');
 }

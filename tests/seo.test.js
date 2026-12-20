@@ -4,6 +4,9 @@ import { createAppServer } from '../scripts/dev-server.mjs';
 import { signSessionToken, sha256Hex } from '../functions/_shared/security.js';
 import { isQualifyingJobUrl } from '../functions/_shared/indexingApi.js';
 import { createMockNeonServer } from './helpers/mockNeonServer.js';
+import { installMockNeonTransport } from './helpers/mockNeonTransport.js';
+
+test.after(installMockNeonTransport());
 
 const FIXTURE_ORGS = [
   {

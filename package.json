@@ -5,17 +5,52 @@
   "description": "GovtMatch by CEERAS - Government job discovery and deterministic eligibility matching platform",
   "type": "module",
   "scripts": {
+    "collectjobs": "node scripts/collectjobs.mjs",
+    "collectjobs:validate": "node scripts/validate-job-draft.mjs",
     "dev": "node scripts/dev-server.mjs",
     "build:css": "node scripts/build-css.mjs",
     "build:seo": "node scripts/sync-public-seo.mjs",
+    "build:import-templates": "node scripts/build-notification-templates.mjs",
     "test": "node --test tests/*.test.js",
     "test:eligibility": "node --test tests/eligibility.test.js tests/age-calculation.test.js",
     "test:payments": "node --test tests/payments.test.js",
     "test:security": "node --test tests/authentication.test.js tests/security.test.js",
     "test:api": "node --test tests/api.test.js",
-    "pages:dev": "npx wrangler pages dev public --port 8788"
+    "pages:dev": "npx wrangler pages dev public --port 8788",
+    "build": "npm run check:db-schema && npm run build:css && npm run build:pages && npm run build:worker",
+    "build:pages": "node scripts/build-cloudflare.mjs pages",
+    "build:worker": "node scripts/build-cloudflare.mjs worker",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.check.json",
+    "db:init": "node scripts/database-migration.mjs init",
+    "db:init:neon": "node scripts/neon-init.mjs",
+    "db:backup": "node scripts/database-migration.mjs backup",
+    "db:restore": "node scripts/database-migration.mjs restore",
+    "db:verify": "node scripts/database-migration.mjs verify",
+    "build:db-schema": "node scripts/export-cockroach-schema.mjs",
+    "check:db-schema": "node scripts/export-cockroach-schema.mjs --check",
+    "test:notification-browser": "node scripts/check-notification-browser.mjs"
   },
   "engines": {
     "node": ">=20.0.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-socket": "^0.3.4",
+    "@types/node": "^20.19.43",
+    "@types/pg": "^8.23.1",
+    "eslint": "^9.39.5",
+    "globals": "^16.5.0",
+    "parse5": "^7.3.0",
+    "pdfjs-dist": "^4.10.38",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.176.0",
+    "ws": "^8.23.4"
+  },
+  "dependencies": {
+    "@neon/config": "^1.18.1",
+    "@neon/env": "^2.1.30",
+    "@neondatabase/serverless": "^1.2.2",
+    "pg": "^8.23.1"
   }
 }

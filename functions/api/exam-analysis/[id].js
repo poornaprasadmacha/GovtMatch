@@ -1,6 +1,6 @@
 import { getAuthenticatedActor, requireAuth } from '../../_shared/authMiddleware.js';
 import { jsonResponse } from '../../_shared/security.js';
-import { neonQuery } from '../../_shared/neonClient.js';
+import { sqlQuery } from '../../_shared/databaseClient.js';
 import { findAuthorizedSubmission, resultFromSubmission } from '../../_shared/examAnalyzer/ownership.js';
 
 function sameOrigin(request) {
@@ -23,6 +23,6 @@ export async function onRequestDelete({ request, env, params }) {
   if (!actor && !request.headers.get('X-Exam-Access-Token')) return auth.errorResponse || jsonResponse({ error: 'UNAUTHORIZED', message: 'Open this scorecard before deleting it.' }, 401);
   const row = await findAuthorizedSubmission(env, request, actor, params.id);
   if (!row) return jsonResponse({ error: 'NOT_FOUND', message: 'This private scorecard could not be found.' }, 404);
-  await neonQuery(env, 'DELETE FROM exam_submissions WHERE submission_id=$1', [row.submission_id]);
+  await sqlQuery(env, 'DELETE FROM exam_submissions WHERE submission_id=$1', [row.submission_id]);
   return jsonResponse({ data: { deleted: true }, message: 'Scorecard deleted.' }, 200, { 'Cache-Control': 'no-store' });
 }

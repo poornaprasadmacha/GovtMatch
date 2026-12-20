@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "skills": {
+    "neon": {
+      "source": "neondatabase/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/neon/SKILL.md",
+      "computedHash": "7a0df234ad5725a4b4677efd371368dca85a3f1b65ffee254beff74e65308d36"
+    },
+    "neon-postgres": {
+      "source": "neondatabase/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/neon-postgres/SKILL.md",
+      "computedHash": "0923c56557061826fb25b034937994124af8819aaf3216627a73c48a4e7371cf"
+    }
+  }
+}

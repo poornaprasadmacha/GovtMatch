@@ -1,23 +1,20 @@
-# Step 4: Cloudflare Pages & Pages Functions Deployment
+# GovtMatch on Cloudflare Pages
 
-## Local Development
-1. Copy `.dev.vars.example` to `.dev.vars` and fill in your credentials (`APPS_SCRIPT_URL`, `APPS_SCRIPT_SHARED_SECRET`, `GOOGLE_CLIENT_ID`, `SESSION_SIGNING_SECRET`, Razorpay keys).
-2. Run `npm run dev` (or `npm run dev:demo` on Windows/Linux/macOS via Node 20+).
-3. Open `http://localhost:8788`.
+The Pages project serves the public directory and runs the API in the functions directory. Wrangler selects Neon through `DATABASE_PROVIDER=neon`.
 
-## Production Deployment on Cloudflare Pages
-1. Push the repository to GitHub/GitLab or deploy directly using Wrangler (`npx wrangler pages deploy public`).
-2. In Cloudflare Dashboard → **Workers & Pages → Create → Pages → Connect to Git**:
-   - **Build command**: *(leave empty — static HTML/CSS/ES6 modules)*
-   - **Build output directory**: `public`
-   - Pages Functions in `/functions` are automatically compiled and deployed under `/api/*` and `/sitemap.xml`.
-3. Configure **Environment Variables** (Production & Preview):
-   - Plain vars: `APP_URL=https://govtmatch.ceeras.in`, `GOOGLE_CLIENT_ID=...`, `PAYMENT_MODE=live` (or `test`), `SUPPORT_EMAIL=support@ceeras.in`, `EMAIL_PROVIDER=mailapp`, `SENDER_EMAIL=noreply@govtmatch.ceeras.in`, `DEMO_MODE=false`.
-   - Encrypted Secrets:
-     - `APPS_SCRIPT_URL`
-     - `APPS_SCRIPT_SHARED_SECRET`
-     - `SESSION_SIGNING_SECRET` (generate with `openssl rand -hex 32`)
-     - `RAZORPAY_KEY_ID`
-     - `RAZORPAY_KEY_SECRET`
-     - `RAZORPAY_WEBHOOK_SECRET`
-4. Add custom domain `govtmatch.ceeras.in` under **Custom domains** in Cloudflare Pages (HTTPS is provisioned automatically).
+## Local development
+
+1. Install the project dependencies with `npm ci`.
+2. Copy `.dev.vars.example` to `.dev.vars`. Use a development database and development credentials. Keep this file private.
+3. Follow [Neon setup](NEON-SETUP.md) to initialise an empty database.
+4. Run `npm run dev` and open [GovtMatch locally](http://localhost:8788).
+
+## Pages configuration
+
+Use `npm run build:css` as the static build step and `public` as the output directory. Keep the compatibility flags from the project Wrangler configuration. Run `npm run build` locally to verify the Pages functions and notification worker.
+
+Use separate preview and production credentials. Set the production origin to `https://govtmatch.ceeras.in` in `APP_URL` and `CLERK_AUTHORIZED_PARTIES`. Set `CLERK_PUBLISHABLE_KEY` and the verified administrator address in `SUPER_ADMIN_EMAIL`.
+
+Store `DATABASE_URL`, `SESSION_SIGNING_SECRET`, `CLERK_SECRET_KEY` and `CLERK_WEBHOOK_SIGNING_SECRET` as encrypted secrets. Configure the [Clerk webhook and optional services](INFRASTRUCTURE.md) and [Razorpay payment settings](RAZORPAY-SETUP.md) for each environment. Keep test payments and notification delivery separate from production.
+
+After deployment, verify the custom domain, sign-in, dashboard, membership and sign-out using a test account. Use the [notification guide](NOTIFICATIONS.md) before enabling delivery.

@@ -1,6 +1,6 @@
 /**
  * GovtMatch by CEERAS - Edge-Cached Data Fetchers & Invalidators
- * Keeps Google Sheets reads off the hot path for sub-50ms responses.
+ * Cache public listings only. Always fetch fresh private account data.
  */
 
 import { executeDbAction } from './database.js';
@@ -19,12 +19,12 @@ export async function getCachedPublicJobs(env, requestUrl, waitUntil) {
   return { data: res.data || [], from_edge_cache: false };
 }
 
-export async function getCachedUserProfileBundle(env, requestUrl, actor, waitUntil) {
+export async function getCachedUserProfileBundle(env, requestUrl, actor, _waitUntil) {
   const res = await executeDbAction(env, 'getUserFullProfile', {}, actor);
   return res.data;
 }
 
-export async function getCachedDashboardSummary(env, requestUrl, actor, waitUntil) {
+export async function getCachedDashboardSummary(env, requestUrl, actor, _waitUntil) {
   const res = await executeDbAction(env, 'getDashboardSummary', {}, actor);
   return res.data;
 }

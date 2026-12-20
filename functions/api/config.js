@@ -5,14 +5,15 @@ import { getEdgeCachedResponse, putEdgeCachedResponse } from '../_shared/edgeCac
 import { ALL_LOCATIONS, QUALIFICATION_TYPES, DEGREE_NAMES, SPECIALISATIONS, RECRUITMENT_CATEGORIES, SELECTION_PROCESS_OPTIONS, EMPLOYMENT_TYPES, APPLICATION_STATUSES, RESERVATION_CATEGORIES, UPDATE_TYPES } from '../_shared/masters.js';
 
 export async function onRequestGet({ request, env, waitUntil }) {
-  const cacheKey = new URL('/__edge_cache/api/config', request.url).toString();
+  const lightweight = new URL(request.url).searchParams.has('light');
+  const cacheKey = new URL('/__edge_cache/api/config' + (lightweight ? '/light' : ''), request.url).toString();
   const cached = await getEdgeCachedResponse(cacheKey);
   if (cached) return cached;
 
   let stats = null;
   const backendConfigured = isDatabaseConfigured(env);
 
-  if (backendConfigured) {
+  if (backendConfigured && !lightweight) {
     try {
       // Cap cold-start wait on /api/config to 2.5s so page boot never stalls
       const res = await Promise.race([

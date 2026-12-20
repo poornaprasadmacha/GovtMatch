@@ -1,0 +1,12 @@
+name = "govtmatch-notification-scheduler"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["global_fetch_strictly_public"]
+workers_dev = false
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[vars]
+GOVTMATCH_URL = "https://govtmatch.ceeras.in"
+# Set CRON_SECRET with Wrangler secrets. Never commit it.

@@ -1,4 +1,4 @@
-import { isNeonConfigured, neonQuery } from '../../_shared/neonClient.js';
+import { isSqlConfigured, sqlQuery } from '../../_shared/databaseClient.js';
 import { hmacSha256Hex, jsonResponse, sha256Hex } from '../../_shared/security.js';
 import { CBT_COMMUNITY_DDL } from '../../_shared/cbtCommunitySchema.js';
 import { allowExamRequest } from '../../_shared/examAnalyzer/rateLimit.js';
@@ -13,13 +13,13 @@ const headers = { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex
 let schemaPromise;
 
 function configured(env) {
-  return isNeonConfigured(env) && String(env?.EXAM_ANALYSIS_HMAC_SECRET || '').trim().length >= 32;
+  return isSqlConfigured(env) && String(env?.EXAM_ANALYSIS_HMAC_SECRET || '').trim().length >= 32;
 }
 
 async function ensureTable(env) {
   if (!schemaPromise) {
     schemaPromise = (async () => {
-      for (const sql of CBT_COMMUNITY_DDL) await neonQuery(env, sql, [], { skipBootstrap: true });
+      for (const sql of CBT_COMMUNITY_DDL) await sqlQuery(env, sql, [], { skipBootstrap: true });
     })().catch((error) => { schemaPromise = null; throw error; });
   }
   await schemaPromise;
@@ -32,7 +32,7 @@ function validProfile(profile) {
 }
 
 async function getRanks(env, cohort, profile, score) {
-  const result = await neonQuery(env, `
+  const result = await sqlQuery(env, `
     WITH pool AS (
       SELECT score,category,horizontal_category,gender,paper_language,state
       FROM cbt_community_scores WHERE cohort_hash=$1
@@ -59,7 +59,7 @@ async function getRanks(env, cohort, profile, score) {
 export async function onRequestGet({ env }) {
   if (!configured(env)) return jsonResponse({ data: { available: false } }, 200, headers);
   try {
-    await neonQuery(env, 'SELECT 1', [], { skipBootstrap: true });
+    await sqlQuery(env, 'SELECT 1', [], { skipBootstrap: true });
     return jsonResponse({ data: { available: true, minimum_sample_size: MINIMUM_SAMPLE } }, 200, headers);
   } catch {
     return jsonResponse({ data: { available: false } }, 200, headers);
@@ -117,11 +117,11 @@ export async function onRequestPost({ request, env }) {
     const candidateHash = await hmacSha256Hex(String(env.EXAM_ANALYSIS_HMAC_SECRET).trim(), `${cohort}|${candidate}`);
     await ensureTable(env);
     if (body.action === 'withdraw') {
-      const deleted = await neonQuery(env, 'DELETE FROM cbt_community_scores WHERE cohort_hash=$1 AND candidate_hash=$2 RETURNING candidate_hash', [cohort, candidateHash], { skipBootstrap: true });
+      const deleted = await sqlQuery(env, 'DELETE FROM cbt_community_scores WHERE cohort_hash=$1 AND candidate_hash=$2 RETURNING candidate_hash', [cohort, candidateHash], { skipBootstrap: true });
       return jsonResponse({ data: { removed: Boolean(deleted.rows?.length) } }, 200, headers);
     }
     const p = body.profile;
-    await neonQuery(env, `
+    await sqlQuery(env, `
       INSERT INTO cbt_community_scores (cohort_hash,candidate_hash,score,total_questions,category,horizontal_category,gender,paper_language,state)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
       ON CONFLICT (cohort_hash,candidate_hash) DO UPDATE SET score=EXCLUDED.score,total_questions=EXCLUDED.total_questions,

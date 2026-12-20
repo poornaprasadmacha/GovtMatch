@@ -1,6 +1,6 @@
 import { jsonResponse } from '../../../_shared/security.js';
 import { requireAuth } from '../../../_shared/authMiddleware.js';
-import { neonQuery } from '../../../_shared/neonClient.js';
+import { sqlQuery } from '../../../_shared/databaseClient.js';
 import { saveExamConfig } from '../../../_shared/examAnalyzer/adminConfig.js';
 
 export async function onRequestPut({ request, env, params }) {
@@ -8,7 +8,7 @@ export async function onRequestPut({ request, env, params }) {
   if (auth.errorResponse) return auth.errorResponse;
   let body;
   try { body = await request.json(); } catch { return jsonResponse({ error: 'BAD_REQUEST', message: 'Send valid JSON.' }, 400); }
-  const exists = await neonQuery(env, 'SELECT exam_id FROM exams WHERE exam_id=$1', [params.id]);
+  const exists = await sqlQuery(env, 'SELECT exam_id FROM exams WHERE exam_id=$1', [params.id]);
   if (!exists.rows?.length) return jsonResponse({ error: 'NOT_FOUND', message: 'Exam configuration not found.' }, 404);
   try {
     const saved = await saveExamConfig(env, body, auth.actor, params.id);

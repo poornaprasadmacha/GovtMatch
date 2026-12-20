@@ -1,6 +1,6 @@
 import { requireAuth } from '../../_shared/authMiddleware.js';
 import { jsonResponse } from '../../_shared/security.js';
-import { neonQuery } from '../../_shared/neonClient.js';
+import { sqlQuery } from '../../_shared/databaseClient.js';
 import { findAuthorizedSubmission } from '../../_shared/examAnalyzer/ownership.js';
 
 function sameOrigin(request) {
@@ -18,6 +18,6 @@ export async function onRequestPost({ request, env }) {
   const row = await findAuthorizedSubmission(env, request, auth.actor, String(body.submission_id || ''));
   if (!row) return jsonResponse({ error: 'NOT_FOUND', message: 'Open this scorecard before saving it.' }, 404);
   if (row.user_id && row.user_id !== auth.actor.user_id) return jsonResponse({ error: 'FORBIDDEN', message: 'This scorecard belongs to another account.' }, 403);
-  await neonQuery(env, 'UPDATE exam_submissions SET user_id=$1,save_consent=TRUE,updated_at=now() WHERE submission_id=$2 AND (user_id IS NULL OR user_id=$1)', [auth.actor.user_id, row.submission_id]);
+  await sqlQuery(env, 'UPDATE exam_submissions SET user_id=$1,save_consent=TRUE,updated_at=now() WHERE submission_id=$2 AND (user_id IS NULL OR user_id=$1)', [auth.actor.user_id, row.submission_id]);
   return jsonResponse({ data: { saved: true }, message: 'Scorecard saved to My Exam Scores.' }, 200, { 'Cache-Control': 'no-store' });
 }

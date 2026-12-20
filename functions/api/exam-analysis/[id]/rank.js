@@ -1,6 +1,6 @@
 import { getAuthenticatedActor } from '../../../_shared/authMiddleware.js';
 import { jsonResponse } from '../../../_shared/security.js';
-import { neonQuery } from '../../../_shared/neonClient.js';
+import { sqlQuery } from '../../../_shared/databaseClient.js';
 import { findAuthorizedSubmission } from '../../../_shared/examAnalyzer/ownership.js';
 import { allowExamRequest } from '../../../_shared/examAnalyzer/rateLimit.js';
 
@@ -12,7 +12,7 @@ function poolWhere(alias = 's') {
 
 async function subgroupRank(env, row, column, value, minimum) {
   if (!value) return null;
-  const group = await neonQuery(env,
+  const group = await sqlQuery(env,
     `WITH pool AS (
        SELECT s.submission_id,s.raw_score,RANK() OVER (ORDER BY s.raw_score DESC) AS rank,
          CUME_DIST() OVER (ORDER BY s.raw_score ASC)*100 AS percentile,COUNT(*) OVER () AS participants
@@ -35,7 +35,7 @@ export async function onRequestGet({ request, env, params }) {
   }
   const minimum = Math.max(10, Number(row.minimum_sample_size) || 10);
   const paramsBase = [row.exam_instance_id,row.discipline_id,row.answer_key_version_id,row.marking_scheme_id];
-  const overall = await neonQuery(env,
+  const overall = await sqlQuery(env,
     `WITH pool AS (
        SELECT s.submission_id,s.raw_score,
          RANK() OVER (ORDER BY s.raw_score DESC) AS overall_rank,
@@ -49,14 +49,14 @@ export async function onRequestGet({ request, env, params }) {
     return jsonResponse({ data: { available: false, minimum_sample_size: minimum, message: `Rank and comparison statistics appear after at least ${minimum} verified participants join this exam pool.` } }, 200, { 'Cache-Control': 'private, no-store' });
   }
   const [shiftRes, statsRes] = await Promise.all([
-    row.shift_id ? neonQuery(env,
+    row.shift_id ? sqlQuery(env,
       `WITH pool AS (
         SELECT s.submission_id,s.raw_score,RANK() OVER (ORDER BY s.raw_score DESC) AS shift_rank,
           CUME_DIST() OVER (ORDER BY s.raw_score ASC)*100 AS percentile,COUNT(*) OVER () AS participant_count
         FROM exam_submissions s WHERE ${poolWhere()} AND s.shift_id=$5
        ) SELECT shift_rank,percentile,participant_count FROM pool WHERE submission_id=$6`,
       [...paramsBase,row.shift_id,row.submission_id]) : Promise.resolve({ rows: [] }),
-    neonQuery(env,
+    sqlQuery(env,
       `SELECT COUNT(*)::int AS participant_count,AVG(raw_score)::numeric AS average_score,
         MIN(raw_score)::numeric AS lowest_score,MAX(raw_score)::numeric AS highest_score,
         percentile_cont(0.5) WITHIN GROUP (ORDER BY raw_score)::numeric AS median_score,
@@ -72,7 +72,7 @@ export async function onRequestGet({ request, env, params }) {
   const shift = shiftRes.rows?.[0];
   let shiftStats = null;
   if (row.shift_id && shift && Number(shift.participant_count) >= minimum) {
-    const res = await neonQuery(env,
+    const res = await sqlQuery(env,
       `SELECT AVG(raw_score)::numeric AS average_score,COUNT(*)::int AS participant_count
        FROM exam_submissions s WHERE ${poolWhere()} AND s.shift_id=$5`, [...paramsBase,row.shift_id]);
     shiftStats = res.rows?.[0] || null;
@@ -83,7 +83,7 @@ export async function onRequestGet({ request, env, params }) {
   const stored = typeof row.analysis_json === 'string' ? JSON.parse(row.analysis_json) : row.analysis_json || {};
   const sectionRanks = [];
   for (const section of stored.sections || []) {
-    const result = await neonQuery(env,
+    const result = await sqlQuery(env,
       `WITH pool AS (
          SELECT sub.submission_id,ss.raw_score,RANK() OVER (ORDER BY ss.raw_score DESC) AS rank,COUNT(*) OVER () AS participants
          FROM exam_submissions sub JOIN exam_section_scores ss ON ss.submission_id=sub.submission_id
@@ -93,7 +93,7 @@ export async function onRequestGet({ request, env, params }) {
     const found = result.rows?.[0];
     sectionRanks.push({ section_name: section.section_name, available: Boolean(found && Number(found.participants) >= minimum), rank: found && Number(found.participants) >= minimum ? Number(found.rank) : null, participant_count: found && Number(found.participants) >= minimum ? Number(found.participants) : null });
   }
-  const previousRes = await neonQuery(env,
+  const previousRes = await sqlQuery(env,
     'SELECT overall_rank,participant_count,captured_at FROM exam_rank_snapshots WHERE submission_id=$1 ORDER BY captured_at DESC LIMIT 1', [row.submission_id]);
   const previousSnapshot = previousRes.rows?.[0];
   const previousRank = previousSnapshot?.overall_rank;
@@ -103,17 +103,17 @@ export async function onRequestGet({ request, env, params }) {
     || Date.now()-new Date(previousSnapshot.captured_at).getTime()>30*60*1000;
   if (shouldSnapshot) {
     const snapshotId = `snapshot_${crypto.randomUUID().replace(/-/g,'').slice(0,18)}`;
-    await neonQuery(env,
+    await sqlQuery(env,
       `INSERT INTO exam_rank_snapshots (snapshot_id,submission_id,overall_rank,shift_rank,category_rank,participant_count,percentile)
        VALUES ($1,$2,$3,$4,$5,$6,$7)`,
       [snapshotId,row.submission_id,currentRank,shift && Number(shift.participant_count) >= minimum ? Number(shift.shift_rank) : null,
         categoryRank?.rank || null,Number(main.participant_count),Number(main.percentile)]);
   }
   const [historyRes,histogramRes] = await Promise.all([
-    neonQuery(env,
+    sqlQuery(env,
       `SELECT overall_rank,participant_count,percentile,captured_at FROM exam_rank_snapshots
        WHERE submission_id=$1 ORDER BY captured_at DESC LIMIT 12`, [row.submission_id]),
-    neonQuery(env,
+    sqlQuery(env,
       `WITH pool AS (
          SELECT s.raw_score FROM exam_submissions s WHERE ${poolWhere()}
        ), limits AS (SELECT MIN(raw_score) AS low,MAX(raw_score) AS high FROM pool), buckets AS (

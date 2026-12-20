@@ -9,7 +9,7 @@ export async function onRequest(context) {
   const path = url.pathname;
   const publicApi = context.request.method === 'GET' && !url.search &&
     ['/api/config', '/api/jobs', '/api/jobs/updates', '/api/plans'].includes(path);
-  const privatePage = /^\/(?:admin|dashboard|eligible-jobs|onboarding|profile|saved-jobs|applications|calendar|preferences|membership|payments|payment-success|payment-failed|my-exam-scores|login)(?:\/|\.html$|$)/i.test(path) ||
+  const privatePage = /^\/(?:admin|dashboard|eligible-jobs|onboarding|profile|saved-jobs|applications|calendar|preferences|membership|payments|payment-success|payment-failed|my-exam-scores|login|signup)(?:\/|\.html$|$)/i.test(path) ||
     (path.startsWith('/api/') && !publicApi);
   let response;
   try {

@@ -43,17 +43,14 @@ async function rawNeonSql(databaseUrl, query, params = []) {
   try {
     json = JSON.parse(text);
   } catch {
-    const err = new Error(`Neon SQL HTTP ${resp.status}: ${text.slice(0, 160)}`);
-    err.status = 502;
-    err.code = 'DB_PARSE_ERROR';
+    const err = Object.assign(new Error(`Neon SQL HTTP ${resp.status}: ${text.slice(0, 160)}`), { status: 502, code: 'DB_PARSE_ERROR' });
     throw err;
   }
 
   if (!resp.ok) {
-    const err = new Error(json.message || json.error || `Neon SQL failed (${resp.status})`);
-    err.status = resp.status >= 500 ? 502 : 400;
-    err.code = json.code || 'DB_ERROR';
-    err.pgCode = json.code || '';
+    const err = Object.assign(new Error(json.message || json.error || `Neon SQL failed (${resp.status})`), {
+      status: resp.status >= 500 ? 502 : 400, code: json.code || 'DB_ERROR', pgCode: json.code || '',
+    });
     throw err;
   }
 
@@ -63,9 +60,9 @@ async function rawNeonSql(databaseUrl, query, params = []) {
 export async function neonQuery(env, query, params = [], { skipBootstrap = false } = {}) {
   const databaseUrl = String(env?.DATABASE_URL || '').trim();
   if (!isNeonConfigured(env)) {
-    const err = new Error('Neon database is not configured. Set DATABASE_URL in environment secrets.');
-    err.status = 503;
-    err.code = 'BACKEND_UNCONFIGURED';
+    const err = Object.assign(new Error('Neon database is not configured. Set DATABASE_URL in environment secrets.'), {
+      status: 503, code: 'BACKEND_UNCONFIGURED',
+    });
     throw err;
   }
 

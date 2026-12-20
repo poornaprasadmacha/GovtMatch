@@ -758,6 +758,8 @@ export function evaluateDomicileAndCitizenship(profile, job, ruleMeta = {}) {
 
 /**
  * Master Evaluation Entry Point: evaluates a single candidate against a single JobPost.
+ * @param {{userId?: string, profile?: any, qualifications?: any[], experience?: any[],
+ * certifications?: any[], job?: any, eligibilityRules?: any[], ageRelaxations?: any[]}} options
  */
 export function evaluateCandidateForJob({
   userId = 'anonymous',
@@ -778,6 +780,7 @@ export function evaluateCandidateForJob({
   // 2. Education & Structured Rules
   const primaryRule = eligibilityRules.find((r) => r.mandatory !== false) || eligibilityRules[0];
   let ruleGroup = null;
+  /** @type {Record<string, any>} */
   let ruleMeta = {};
   if (primaryRule) {
     ruleGroup = typeof primaryRule.rule_group_json === 'string'
@@ -835,6 +838,7 @@ export function evaluateCandidateForJob({
   const missingInfo = results.filter((r) => r.status === COND_STATUS.MISSING_INFO);
   const manualVerification = results.filter((r) => r.status === COND_STATUS.NEEDS_VERIFICATION);
 
+  /** @type {string} */
   let overallStatus = OVERALL_STATUS.ELIGIBLE;
   if (failedConditions.length > 0) {
     overallStatus = OVERALL_STATUS.NOT_ELIGIBLE;

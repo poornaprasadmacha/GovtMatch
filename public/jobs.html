@@ -15,11 +15,13 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261217h">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Aboreto&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/app.min.css?v=20261226f">
-  <link rel="modulepreload" href="/assets/js/boot.js?v=20261226f">
-  <link rel="modulepreload" href="/assets/js/jobs.js?v=20261217h">
-  <link rel="modulepreload" href="/assets/js/components.js?v=20261226e">
+  <link href="https://fonts.googleapis.com/css2?family=Aboreto&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" data-webfont>
+  <link rel="stylesheet" href="/assets/css/app.min.css?v=20261230b">
+  <link rel="modulepreload" href="/assets/js/boot.js?v=20261230b">
+  <link rel="modulepreload" href="/assets/js/jobs.js?v=20261230b">
+  <link rel="modulepreload" href="/assets/js/components.js?v=20261230b">
+  <link rel="modulepreload" href="/assets/js/utils.js?v=20261230b">
+  <link rel="modulepreload" href="/assets/js/account.js?v=20261230b">
   <meta name="robots" content="noindex, nofollow">
 </head>
 <body>
@@ -49,7 +51,7 @@
     </div>
 
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-      <p id="jobs-count" style="font-size:0.75rem;color:var(--text-secondary);" role="status" aria-live="polite" aria-atomic="true">Loading jobs...</p>
+      <p id="jobs-count" style="font-size:0.75rem;color:var(--text-secondary);" role="status" aria-live="polite" aria-atomic="true">Government jobs</p>
       <div id="active-filters-bar" class="chip-bar" hidden></div>
     </div>
 
@@ -161,6 +163,6 @@
   </div>
 
   <footer id="site-footer"></footer>
-  <script type="module" src="/assets/js/boot.js?v=20261226f" data-page="jobs"></script>
+  <script type="module" src="/assets/js/boot.js?v=20261230b" data-page="jobs"></script>
 </body>
 </html>

@@ -26,7 +26,6 @@ export function rational(value = 0) {
 }
 
 const add = (a, b) => rational(`${a.n * b.d + b.n * a.d}/${a.d * b.d}`);
-const multiplyInt = (a, k) => rational(`${a.n * BigInt(k)}/${a.d}`);
 const subtract = (a, b) => rational(`${a.n * b.d - b.n * a.d}/${a.d * b.d}`);
 
 export function formatRational(value, decimals = 2) {

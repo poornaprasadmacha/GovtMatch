@@ -1,9 +1,9 @@
-import { mountPublicShell } from './components.js?v=20261226e';
-import { getCachedUserHint } from './auth.js?v=20261217h';
-import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261226b';
-import { renderCbtScorecard } from './cbt-scorecard.js?v=20261226d';
-import { findCalculator, isCompatibleCalculator, matchCalculator } from './answer-key-catalog.js?v=20261226f';
-import { isDigiAlmSheetUrl } from './response-sheet-providers.js?v=20261226b';
+import { mountPublicShell } from './components.js?v=20261230b';
+import { getCachedUserHint, getSessionState } from './auth.js?v=20261230b';
+import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261230b';
+import { renderCbtScorecard } from './cbt-scorecard.js?v=20261230b';
+import { findCalculator, isCompatibleCalculator, matchCalculator } from './answer-key-catalog.js?v=20261230b';
+import { isDigiAlmSheetUrl } from './response-sheet-providers.js?v=20261230b';
 
 async function readSheet(response) {
   const limit = 3 * 1024 * 1024;
@@ -31,6 +31,7 @@ export function initAnswerKeyCalculator() {
   fonts.href = 'https://fonts.googleapis.com/css2?family=Aboreto&family=Inter:wght@400;500;600;700&display=swap';
   document.head.append(fonts);
   mountPublicShell({ activePath: window.location.pathname, user: getCachedUserHint() });
+  getSessionState().then(({ user }) => mountPublicShell({ activePath: window.location.pathname, user }));
   const form = document.getElementById('cbt-form');
   if (!form) return;
   const button = document.getElementById('cbt-submit');

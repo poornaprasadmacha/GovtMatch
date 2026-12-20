@@ -15,8 +15,13 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261217h">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Aboreto&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/app.min.css?v=20261226f">
+  <link href="https://fonts.googleapis.com/css2?family=Aboreto&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" data-webfont>
+  <link rel="stylesheet" href="/assets/css/app.min.css?v=20261230b">
+  <link rel="modulepreload" href="/assets/js/boot.js?v=20261230b">
+  <link rel="modulepreload" href="/assets/js/components.js?v=20261230b">
+  <link rel="modulepreload" href="/assets/js/api.js?v=20261230b">
+  <link rel="modulepreload" href="/assets/js/auth.js?v=20261230b">
+  <link rel="modulepreload" href="/assets/js/account-navigation.js?v=20261230b">
 </head>
 <body>
   <div class="app-shell">
@@ -25,10 +30,10 @@
       <header id="app-topbar"></header>
       <main class="app-content">
         <h1 style="font-size:1.375rem;color:var(--navy);margin-bottom:14px;">Email &amp; Alert Preferences</h1>
-        <div id="preferences-root"><div class="skeleton-card"><div class="skeleton"></div></div></div>
+        <div id="preferences-root"></div>
       </main>
     </div>
   </div>
-  <script type="module" src="/assets/js/boot.js?v=20261226f" data-page="preferences"></script>
+  <script type="module" src="/assets/js/boot.js?v=20261230b" data-page="preferences"></script>
 </body>
 </html>

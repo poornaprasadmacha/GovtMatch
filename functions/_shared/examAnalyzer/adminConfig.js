@@ -1,4 +1,4 @@
-import { neonQuery } from '../neonClient.js';
+import { sqlQuery } from '../databaseClient.js';
 import { rational } from './scoringEngine.js';
 import { listBuiltInParsers } from './parserRegistry.js';
 
@@ -156,7 +156,7 @@ export async function saveExamConfig(env, body, actor, examId = createExamId('ex
   const config = validateExamConfig(body);
   const now = new Date().toISOString();
   const instanceId = String(config.exam_instance_id || createExamId('instance'));
-  await neonQuery(env,
+  await sqlQuery(env,
     `INSERT INTO exams (exam_id,slug,exam_name,organisation_name,recruitment_year,official_page_url,stage,normalisation_method_json,description,seo_title,meta_description,parser_key,allowed_hostnames_json,allowed_url_prefixes_json,ranking_enabled,minimum_sample_size,publication_status,created_by,created_at,updated_at)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13::jsonb,$14::jsonb,$15,$16,$17,$18,$19,$19)
      ON CONFLICT (exam_id) DO UPDATE SET slug=EXCLUDED.slug,exam_name=EXCLUDED.exam_name,organisation_name=EXCLUDED.organisation_name,
@@ -173,7 +173,7 @@ export async function saveExamConfig(env, body, actor, examId = createExamId('ex
       Boolean(config.ranking_enabled), Math.max(10, Math.min(100000, Number(config.minimum_sample_size) || 10)),
       String(config.publication_status || 'DRAFT').toUpperCase() === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT', actor.user_id, now]);
 
-  const instanceRes = await neonQuery(env,
+  const instanceRes = await sqlQuery(env,
     `INSERT INTO exam_instances (exam_instance_id,exam_id,recruitment_year,stage,status,expected_question_count,maximum_marks)
      VALUES ($1,$2,$3,$4,'ACTIVE',$5,$6)
      ON CONFLICT (exam_id,recruitment_year,stage) DO UPDATE SET expected_question_count=EXCLUDED.expected_question_count,maximum_marks=EXCLUDED.maximum_marks,status='ACTIVE',updated_at=now()
@@ -188,7 +188,7 @@ export async function saveExamConfig(env, body, actor, examId = createExamId('ex
     const name = String(item.discipline_name || item.name || '').trim().slice(0, 120);
     if (!name) continue;
     const id = String(item.discipline_id || createExamId('discipline'));
-    const res = await neonQuery(env,
+    const res = await sqlQuery(env,
       `INSERT INTO exam_disciplines (discipline_id,exam_instance_id,discipline_name,branch_name,paper_name,expected_question_count,status)
        VALUES ($1,$2,$3,$4,$5,$6,'ACTIVE')
        ON CONFLICT (exam_instance_id,discipline_name,branch_name,paper_name) DO UPDATE SET expected_question_count=EXCLUDED.expected_question_count,status='ACTIVE'
@@ -197,7 +197,7 @@ export async function saveExamConfig(env, body, actor, examId = createExamId('ex
     savedDisciplines.push(res.rows?.[0]);
   }
   const activeDisciplineIds=savedDisciplines.map((item)=>item?.discipline_id).filter(Boolean);
-  await neonQuery(env,
+  await sqlQuery(env,
     `UPDATE exam_disciplines SET status='INACTIVE' WHERE exam_instance_id=$1 AND NOT (discipline_id=ANY($2::text[]))`,
     [savedInstanceId,activeDisciplineIds]);
 
@@ -218,7 +218,7 @@ export async function saveExamConfig(env, body, actor, examId = createExamId('ex
     return matches[0];
   };
   const sectionConfigs=(Array.isArray(config.sections) ? config.sections : []).slice(0, 80);
-  const existingSectionScopes = await neonQuery(env,
+  const existingSectionScopes = await sqlQuery(env,
     'SELECT DISTINCT discipline_id FROM exam_sections WHERE exam_instance_id=$1', [savedInstanceId]);
   const sectionGroups = new Map();
   for (const item of sectionConfigs) {
@@ -231,7 +231,7 @@ export async function saveExamConfig(env, body, actor, examId = createExamId('ex
   }
   const scopeIds = new Set([...(existingSectionScopes.rows || []).map((item) => item.discipline_id || ''), ...sectionGroups.keys()]);
   for (const scopeId of scopeIds) {
-    await neonQuery(env,
+    await sqlQuery(env,
       'DELETE FROM exam_sections WHERE exam_instance_id=$1 AND discipline_id IS NOT DISTINCT FROM $2 AND NOT (section_name=ANY($3::text[]))',
       [savedInstanceId, scopeId || null, sectionGroups.get(scopeId) || []]);
   }
@@ -239,7 +239,7 @@ export async function saveExamConfig(env, body, actor, examId = createExamId('ex
     const name = String(item.section_name || item.name || '').trim().slice(0, 120);
     if (!name) continue;
     const sectionDisciplineId = findSavedDiscipline(item)?.discipline_id || disciplineId;
-    await neonQuery(env,
+    await sqlQuery(env,
       `INSERT INTO exam_sections (section_id,exam_instance_id,discipline_id,section_name,section_order,question_count)
        VALUES ($1,$2,$3,$4,$5,$6)
        ON CONFLICT (exam_instance_id,discipline_id,section_name) DO UPDATE SET section_order=EXCLUDED.section_order,question_count=EXCLUDED.question_count`,
@@ -251,7 +251,7 @@ export async function saveExamConfig(env, body, actor, examId = createExamId('ex
   for (const item of shiftConfigs) {
     const name = String(item.shift_name || item.name || '').trim().slice(0, 100);
     if (!name) continue;
-    const res = await neonQuery(env,
+    const res = await sqlQuery(env,
       `INSERT INTO exam_shifts (shift_id,exam_instance_id,shift_name,exam_date,start_time,end_time,status)
        VALUES ($1,$2,$3,$4,$5,$6,'ACTIVE')
        ON CONFLICT (exam_instance_id,shift_name,exam_date) DO UPDATE SET start_time=EXCLUDED.start_time,end_time=EXCLUDED.end_time,status='ACTIVE' RETURNING shift_id`,
@@ -259,7 +259,7 @@ export async function saveExamConfig(env, body, actor, examId = createExamId('ex
         String(item.start_time || ''), String(item.end_time || '')]);
     if (res.rows?.[0]?.shift_id) savedShiftIds.push(res.rows[0].shift_id);
   }
-  await neonQuery(env,
+  await sqlQuery(env,
     'UPDATE exam_shifts SET status=\'INACTIVE\' WHERE exam_instance_id=$1 AND NOT (shift_id=ANY($2::text[]))',
     [savedInstanceId,savedShiftIds]);
   const schemeConfigs = config.marking_schemes.length ? config.marking_schemes.map((item) => ({
@@ -274,13 +274,13 @@ export async function saveExamConfig(env, body, actor, examId = createExamId('ex
   for (const item of schemeConfigs) {
     const itemDisciplineId = findSavedDiscipline(item)?.discipline_id || disciplineId;
     const id = createExamId('scheme');
-    const res = await neonQuery(env,
+    const res = await sqlQuery(env,
       `INSERT INTO exam_marking_schemes (marking_scheme_id,exam_instance_id,discipline_id,version_label,scheme_json,status,created_by)
        VALUES ($1,$2,$3,$4,$5::jsonb,'ACTIVE',$6)
        ON CONFLICT (exam_instance_id,discipline_id,version_label) DO NOTHING
        RETURNING marking_scheme_id`,
       [id,savedInstanceId,itemDisciplineId,item.version_label,JSON.stringify(item.scheme),actor.user_id]);
-    const found = res.rows?.[0]?.marking_scheme_id || (await neonQuery(env,
+    const found = res.rows?.[0]?.marking_scheme_id || (await sqlQuery(env,
       'SELECT marking_scheme_id FROM exam_marking_schemes WHERE exam_instance_id=$1 AND discipline_id IS NOT DISTINCT FROM $2 AND version_label=$3',
       [savedInstanceId,itemDisciplineId,item.version_label])).rows?.[0]?.marking_scheme_id || id;
     markingSchemeIds.push(found);
@@ -312,11 +312,10 @@ export async function saveExamConfig(env, body, actor, examId = createExamId('ex
     const keyStatus = item.status === 'FINAL' ? 'FINAL' : 'PROVISIONAL';
     const releaseDate = /^\d{4}-\d{2}-\d{2}$/.test(String(item.release_date)) ? item.release_date : null;
     const versionLabel = String(item.version_label || 'v1').trim().slice(0, 80) || 'v1';
-    const existingKeyRes = await neonQuery(env,
+    const existingKeyRes = await sqlQuery(env,
       'SELECT answer_key_version_id,answers_json,status FROM exam_answer_key_versions WHERE exam_instance_id=$1 AND discipline_id IS NOT DISTINCT FROM $2 AND version_label=$3 LIMIT 1',
       [savedInstanceId,itemDisciplineId,versionLabel]);
     const existingKey = existingKeyRes.rows?.[0];
-    let isNew = false;
     let keyId = id;
     if (existingKey) {
       const existingAnswers = typeof existingKey.answers_json === 'string' ? JSON.parse(existingKey.answers_json) : existingKey.answers_json;
@@ -325,45 +324,36 @@ export async function saveExamConfig(env, body, actor, examId = createExamId('ex
       }
       keyId = existingKey.answer_key_version_id;
       if (existingKey.status !== 'FINAL' && keyStatus === 'FINAL') {
-        await neonQuery(env,
-          `UPDATE exam_answer_key_versions SET status='FINAL',release_date=COALESCE($2::date,release_date),
-             published_at=COALESCE(published_at,now()),source_url=CASE WHEN $3<>'' THEN $3 ELSE source_url END
+        await sqlQuery(env,
+          `UPDATE exam_answer_key_versions SET status='FINAL',published_at=NULL,release_date=COALESCE($2::date,release_date),
+             source_url=CASE WHEN $3<>'' THEN $3 ELSE source_url END
            WHERE answer_key_version_id=$1`,
           [keyId,releaseDate,String(item.source_url||'').slice(0,1000)]);
-        isNew = true;
       }
     } else {
-      const res = await neonQuery(env,
+      const res = await sqlQuery(env,
         `INSERT INTO exam_answer_key_versions (answer_key_version_id,exam_instance_id,discipline_id,version_label,answers_json,source_url,status,release_date,published_at,created_by)
-         VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8::date,CASE WHEN $7='FINAL' THEN now() ELSE NULL END,$9)
+         VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8::date,NULL,$9)
          ON CONFLICT (exam_instance_id,discipline_id,version_label) DO NOTHING RETURNING answer_key_version_id`,
         [id,savedInstanceId,itemDisciplineId,versionLabel,JSON.stringify(item.answers),String(item.source_url||'').slice(0,1000),keyStatus,releaseDate,actor.user_id]);
-      isNew = Boolean(res.rows?.length);
-      keyId = res.rows?.[0]?.answer_key_version_id || (await neonQuery(env,
+      keyId = res.rows?.[0]?.answer_key_version_id || (await sqlQuery(env,
         'SELECT answer_key_version_id FROM exam_answer_key_versions WHERE exam_instance_id=$1 AND discipline_id IS NOT DISTINCT FROM $2 AND version_label=$3',
         [savedInstanceId,itemDisciplineId,versionLabel])).rows?.[0]?.answer_key_version_id || id;
     }
     answerKeyVersionIds.push(keyId);
-    if (isNew && String(config.publication_status || '').toUpperCase() === 'PUBLISHED') {
-      const examUrl = `/marks-calculator/${config.slug}/`;
-      await neonQuery(env,
-        `INSERT INTO email_queue (queue_id,user_id,email_type,job_ids_json,deduplication_key,scheduled_at,priority,processing_status,retry_count,created_at)
-         SELECT 'EXAMKEY_' || SUBSTRING(MD5(s.user_id || $1),1,24),s.user_id,'EXAM_ANSWER_KEY_UPDATE',
-           JSONB_BUILD_ARRAY(JSONB_BUILD_OBJECT('exam_name',$2,'recruitment_year',$3,'stage',$4,'version_label',$5,'key_status',$6,'exam_url',$7,'exam_instance_id',$8))::text,
-           'EXAM_KEY_UPDATE:' || $1 || ':' || s.user_id,GREATEST(NOW(),COALESCE($9::date,NOW()::date)::timestamp)::text,2,'PENDING',0,NOW()::text
-         FROM exam_update_subscriptions s JOIN users u ON u.user_id=s.user_id
-         WHERE s.exam_instance_id=$8 AND s.active=TRUE AND u.account_status='ACTIVE'
-         ON CONFLICT (deduplication_key) DO NOTHING`,
-        [keyId,config.exam_name,config.recruitment_year,String(config.stage||''),item.version_label,keyStatus,examUrl,savedInstanceId,releaseDate]);
-    }
+  }
+  if (String(config.publication_status || '').toUpperCase() === 'PUBLISHED') {
+    await sqlQuery(env,
+      'UPDATE exam_answer_key_versions SET published_at=now() WHERE exam_instance_id=$1 AND published_at IS NULL',
+      [savedInstanceId]);
   }
   if (config.parser_key) {
     const approved = String(config.parser_usage_review_status || '').toUpperCase() === 'APPROVED';
-    await neonQuery(env,
+    await sqlQuery(env,
       'UPDATE exam_parser_configs SET enabled=FALSE,usage_review_status=\'PENDING\',updated_at=now() WHERE exam_id=$1 AND parser_key<>$2',
       [examId,config.parser_key]);
     const parserConfigId = createExamId('parsercfg');
-    await neonQuery(env,
+    await sqlQuery(env,
       `INSERT INTO exam_parser_configs (parser_config_id,exam_id,parser_key,parser_version,enabled,allowed_hostnames_json,allowed_url_prefixes_json,usage_review_status,updated_by,updated_at)
        VALUES ($1,$2,$3,'1',$4,$5::jsonb,$6::jsonb,$7,$8,now())
        ON CONFLICT (exam_id,parser_key,parser_version) DO UPDATE SET enabled=EXCLUDED.enabled,allowed_hostnames_json=EXCLUDED.allowed_hostnames_json,
@@ -371,7 +361,7 @@ export async function saveExamConfig(env, body, actor, examId = createExamId('ex
       [parserConfigId, examId, config.parser_key, Boolean(config.parser_enabled && approved), JSON.stringify(config.allowed_hostnames),
         JSON.stringify(config.allowed_url_prefixes), approved ? 'APPROVED' : 'PENDING', actor.user_id]);
   } else {
-    await neonQuery(env,
+    await sqlQuery(env,
       'UPDATE exam_parser_configs SET enabled=FALSE,usage_review_status=\'PENDING\',updated_at=now() WHERE exam_id=$1',
       [examId]);
   }

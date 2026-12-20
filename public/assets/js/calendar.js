@@ -2,20 +2,19 @@
  * GovtMatch - Personal Recruitment Calendar (.ics export, IST)
  */
 
-import { apiRequest, getConfig } from './api.js?v=20261217h';
-import { requireUserSession, logoutUser } from './auth.js?v=20261217h';
-import { mountUserShell, renderEmptyState } from './components.js?v=20261226e';
-import { esc, formatDate, downloadIcsEvent } from './utils.js?v=20261217h';
+import { apiRequest } from './api.js?v=20261230b';
+import { requireUserSession, logoutUser } from './auth.js?v=20261230b';
+import { mountUserShell, renderEmptyState } from './components.js?v=20261230b';
+import { esc, formatDate, downloadIcsEvent } from './utils.js?v=20261230b';
 
-export async function initCalendarPage() {
-  const session = await requireUserSession();
+export async function initCalendarPage({ session, read = apiRequest } = {}) {
+  session ||= await requireUserSession();
   if (!session) return;
-  const config = await getConfig();
-  mountUserShell({ activePage: 'calendar', user: session.user, onLogout: () => logoutUser(), demoMode: config.demo_mode });
+  mountUserShell({ activePage: 'calendar', user: session.user, onLogout: () => logoutUser(), demoMode: session.demo_mode });
 
   const root = document.getElementById('calendar-root');
   try {
-    const res = await apiRequest('/api/dashboard');
+    const res = await read('/api/dashboard');
     const { saved_jobs, applications, recommended_jobs, subscription, recent_updates } = res.data;
     const savedSet = new Set((saved_jobs || []).map((s) => s.job_id));
     const appSet = new Set((applications || []).map((a) => a.job_id));
@@ -23,7 +22,7 @@ export async function initCalendarPage() {
     // Build real event list (never fabricated exam dates)
     const events = [];
     const seenJobs = new Set();
-    const jobsList = [...(recommended_jobs || [])];
+    const jobsList = [...(res.data.tracked_jobs || []), ...(recommended_jobs || [])];
     jobsList.forEach((j) => {
       if (seenJobs.has(j.job_id)) return;
       seenJobs.add(j.job_id);

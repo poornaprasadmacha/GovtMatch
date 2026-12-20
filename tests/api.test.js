@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { createAppServer } from '../scripts/dev-server.mjs';
 import { signSessionToken, sha256Hex } from '../functions/_shared/security.js';
 import { createMockNeonServer } from './helpers/mockNeonServer.js';
+import { installMockNeonTransport } from './helpers/mockNeonTransport.js';
+
+test.after(installMockNeonTransport());
 
 const SAMPLE_ORGS = [
   {
@@ -114,6 +117,34 @@ test('Production API integration with Neon PostgreSQL HTTP SQL backend', async (
   });
   assert.equal(unsaveRes.status, 200);
   assert.equal(state.savedSet.has('JOB_101'), false);
+
+  const userRequest = path => fetch(baseUrl + path, { headers: { Cookie: cookieHeader }, redirect: 'manual' });
+  const userData = async path => (await (await userRequest(path)).json()).data;
+  const home = await userRequest('/');
+  assert.equal(home.status, 302);
+  assert.equal(home.headers.get('location'), '/dashboard');
+  assert.match(home.headers.get('cache-control'), /no-store/);
+  const session = await userData('/api/auth/session');
+  assert.equal(session.user.avatar, 'female');
+  assert.equal(session.user.is_premium, true);
+  assert.equal(session.user.sid_hash, undefined);
+  assert.equal((await userData('/api/subscription')).is_active, true);
+  const duplicate = await fetch(baseUrl + '/api/payments/create-order', {
+    method: 'POST', headers: { Cookie: cookieHeader, 'X-CSRF-Token': csrf },
+  });
+  assert.equal(duplicate.status, 409);
+  assert.equal((await duplicate.json()).error, 'ALREADY_ACTIVE');
+  state.subscribed = false;
+  state.gender = '';
+  const expired = (await userData('/api/auth/session')).user;
+  assert.equal(expired.avatar, 'tiger');
+  assert.equal(expired.is_premium, false);
+  assert.equal(expired.role, 'USER');
+  assert.equal((await userData('/api/subscription')).is_active, false);
+  const preview = await userData('/api/jobs/eligible');
+  assert.equal(preview.items[0].eligibility.preview_only, true);
+  assert.deepEqual(preview.saved_job_ids, []);
+  assert.equal((await userRequest('/api/admin/dashboard')).status, 403);
 
   // 3. Sitemap Index & Jobs Sub-Sitemap XML
   const smRes = await fetch(`${baseUrl}/sitemap.xml`);

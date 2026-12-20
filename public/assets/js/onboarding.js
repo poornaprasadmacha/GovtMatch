@@ -2,10 +2,10 @@
  * GovtMatch - Simplified 5-Step Mobile-First Eligibility Setup
  */
 
-import { apiRequest, getConfig } from './api.js?v=20261217h';
-import { requireUserSession, logoutUser } from './auth.js?v=20261217h';
-import { mountUserShell } from './components.js?v=20261226e';
-import { esc, safeJson, showToast } from './utils.js?v=20261217h';
+import { apiRequest, getConfig } from './api.js?v=20261230b';
+import { requireUserSession, logoutUser } from './auth.js?v=20261230b';
+import { mountUserShell } from './components.js?v=20261230b';
+import { esc, safeJson, showToast } from './utils.js?v=20261230b';
 
 const STEPS = [
   '1. Personal',
@@ -15,14 +15,14 @@ const STEPS = [
   '5. Alerts',
 ];
 
-export async function initOnboarding() {
-  const session = await requireUserSession();
+export async function initOnboarding({ session, read = apiRequest } = {}) {
+  session ||= await requireUserSession();
   if (!session) return;
   const config = await getConfig();
-  mountUserShell({ activePage: 'profile', user: session.user, onLogout: () => logoutUser(), demoMode: config.demo_mode });
+  mountUserShell({ activePage: 'profile', user: session.user, onLogout: () => logoutUser(), demoMode: session.demo_mode });
 
   const masters = config.masters || {};
-  const profileRes = await apiRequest('/api/user/profile');
+  const profileRes = await read('/api/user/profile');
   const bundle = profileRes.data;
 
   const urlStep = Number(new URLSearchParams(window.location.search).get('step'));

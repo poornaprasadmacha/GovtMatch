@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": ["node"],
+    "strict": false
+  },
+  "include": [
+    "functions/_shared/notificationPolicy.js",
+    "functions/_shared/notificationProviders.js",
+    "functions/_shared/notificationEngine.js",
+    "functions/_shared/notificationTargeting.js",
+    "functions/_shared/notificationQueue.js",
+    "functions/_shared/notificationAdmin.js",
+    "functions/_shared/notificationApi.js",
+    "functions/_shared/fileStorage.js",
+    "functions/_shared/clerkWebhook.js",
+    "functions/_shared/databaseClient.js",
+    "workers/notification-scheduler/src/index.js"
+  ]
+}

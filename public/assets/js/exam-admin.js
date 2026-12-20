@@ -1,5 +1,5 @@
-import { apiRequest } from './api.js?v=20261217h';
-import { esc, safeJson, showToast } from './utils.js?v=20261217h';
+import { apiRequest } from './api.js?v=20261230b';
+import { esc, safeJson, showToast } from './utils.js?v=20261230b';
 
 let examRows = [];
 let analyticsRows = [];
@@ -8,7 +8,6 @@ let editingId = '';
 const jsonText = (value, fallback) => JSON.stringify(safeJson(value, fallback), null, 2);
 
 export async function renderExamAnalytics(root) {
-  root.innerHTML = '<div class="skeleton-card"><div class="skeleton"></div></div>';
   try {
     const [examResult, statsResult] = await Promise.all([
       apiRequest('/api/admin/exams'),

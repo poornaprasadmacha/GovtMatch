@@ -1,5 +1,5 @@
 import { analyzeRequest } from './analyze.js';
-import { neonQuery } from '../../_shared/neonClient.js';
+import { sqlQuery } from '../../_shared/databaseClient.js';
 import { jsonResponse } from '../../_shared/security.js';
 import { allowExamRequest } from '../../_shared/examAnalyzer/rateLimit.js';
 import { getResponseSheetParser } from '../../_shared/examAnalyzer/parserRegistry.js';
@@ -45,7 +45,7 @@ function resolveInstance(parsed, candidates) {
 }
 
 async function resolveDiscipline(env, parsed, examInstanceId) {
-  const result = await neonQuery(env,
+  const result = await sqlQuery(env,
     `SELECT discipline_id,discipline_name,branch_name,paper_name
      FROM exam_disciplines WHERE exam_instance_id=$1 AND status='ACTIVE' ORDER BY discipline_name`,
     [examInstanceId]);
@@ -64,7 +64,7 @@ async function resolveDiscipline(env, parsed, examInstanceId) {
 }
 
 async function resolveShift(env, parsed, examInstanceId) {
-  const result = await neonQuery(env,
+  const result = await sqlQuery(env,
     `SELECT shift_id,shift_name,exam_date,start_time FROM exam_shifts WHERE exam_instance_id=$1 AND status='ACTIVE'`,
     [examInstanceId]);
   const shifts = result.rows || [];
@@ -113,7 +113,7 @@ export async function onRequestPost({ request, env }) {
 
   let candidates;
   try {
-    const result = await neonQuery(env,
+    const result = await sqlQuery(env,
       `SELECT e.exam_id,e.slug,e.exam_name,e.parser_key,i.exam_instance_id,i.recruitment_year,i.stage,i.expected_question_count,
          p.allowed_hostnames_json,p.allowed_url_prefixes_json
        FROM exams e JOIN exam_instances i ON i.exam_id=e.exam_id

@@ -4,10 +4,11 @@ GovtMatch is a government recruitment discovery and eligibility matching applica
 
 ## Current Stack
 
-- **Database:** Neon PostgreSQL. The schema is defined in `functions/_shared/neonSchema.js` and is initialized by the server when the database is first used.
+- **Database:** Neon PostgreSQL is the recommended deployment target. CockroachDB compatibility remains available. See the infrastructure guide before changing live connections.
 - **Authentication:** Clerk sign-in and Google Sign-In both create server-backed sessions.
 - **Payments:** Razorpay order creation, payment verification, and signed webhook processing.
-- **Email:** Resend with a database-backed email queue.
+- **Notifications:** Firebase Cloud Messaging for web push, SendPulse for transactional email, and administrator-reviewed Mailrelay digest exports.
+- **Files:** Cloudflare R2 with private bucket access and application-authorised links.
 - **Hosting:** Cloudflare Pages and Pages Functions.
 
 ## Main Features
@@ -29,11 +30,13 @@ Copy-Item .dev.vars.example .dev.vars
 npm run dev
 ```
 
-Open `http://localhost:8788`. Database-backed routes require a valid `DATABASE_URL`; sign-in, payments, and email also require their corresponding provider credentials. The example file contains placeholders and must not be used as production credentials.
+Open `http://localhost:8788`. Public pages work without a database. Persistent features require a configured database and the relevant provider credentials. Follow the infrastructure guide for safe setup and migration.
 
 ## Setup and Reference
 
-- [Neon, Clerk, Google Sign-In, Resend, and Cloudflare setup](docs/NEON-CLERK-RESEND-SETUP.md)
+- [Infrastructure, service setup and staged migration](docs/INFRASTRUCTURE.md)
+- [Notifications and file storage](docs/NOTIFICATIONS.md)
+- [Neon setup](docs/NEON-SETUP.md)
 - [Razorpay setup](docs/RAZORPAY-SETUP.md)
 - [Admin guide](docs/ADMIN-GUIDE.md)
 - [API documentation](docs/API-DOCUMENTATION.md)
@@ -48,5 +51,8 @@ Open `http://localhost:8788`. Database-backed routes require a valid `DATABASE_U
 npm run dev
 npm run build:css
 npm run build:seo
+npm run lint
+npm run typecheck
+npm run build
 npm test
 ```

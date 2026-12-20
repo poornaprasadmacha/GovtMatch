@@ -1,14 +1,15 @@
+import { hasPremium, renderAvatar, renderMembershipBadge, renderViewSwitcher } from './account.js?v=20261230b';
 /**
  * GovtMatch - Reusable UI Shell, SVG Logo, Compact Job Cards & Mobile Navigation
  */
 
-import { esc, safeJson, formatDate, daysUntil } from './utils.js?v=20261217h';
+import { esc, formatDate, daysUntil } from './utils.js?v=20261230b';
 
 export function iconSvg(id, cls = 'icon') {
   return `<svg class="${esc(cls)}" aria-hidden="true"><use href="/assets/svg/icons.svg#${esc(id)}"></use></svg>`;
 }
 
-export function renderLogo({ href = '/', dark = false } = {}) {
+export function renderLogo({ href = '/' } = {}) {
   return `
     <a class="brand-logo" href="${esc(href)}" aria-label="GovtMatch Home">
       <span class="brand-logo__shield" aria-hidden="true">
@@ -22,11 +23,6 @@ export function renderLogo({ href = '/', dark = false } = {}) {
       </span>
     </a>
   `;
-}
-
-function getUserInitials(user) {
-  const parts = String(user?.full_name || 'U').trim().split(/\s+/);
-  return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || 'U';
 }
 
 export function mountBottomNav(activePage, { authenticated = true } = {}) {
@@ -80,10 +76,10 @@ export function mountPublicShell({ activePath = window.location.pathname, user =
   const headerEl = document.getElementById('site-header');
   if (headerEl) {
     const navLinks = [
-      { href: '/', label: 'Home' },
+      { href: user ? '/dashboard' : '/', label: user ? 'Dashboard' : 'Home' },
       { href: '/jobs', label: 'Jobs' },
       { href: '/updates', label: 'Updates' },
-      { href: '/pricing', label: 'Premium' },
+      hasPremium(user) ? { href: '/membership', label: 'Membership' } : { href: '/pricing', label: 'Premium' },
     ];
     headerEl.className = 'site-header';
     headerEl.innerHTML = `
@@ -96,7 +92,7 @@ export function mountPublicShell({ activePath = window.location.pathname, user =
           <a href="/jobs" class="icon-btn" aria-label="Search jobs">${iconSvg('icon-search')}</a>
           <a href="/updates" class="icon-btn" aria-label="Recruitment updates">${iconSvg('icon-bell')}</a>
           ${user
-            ? `<a href="/profile" class="avatar-pill" aria-label="Profile">${esc(getUserInitials(user))}</a>`
+            ? `<a href="/profile" class="member-link" aria-label="Profile">${renderAvatar(user)}</a>`
             : `<a href="/login" class="icon-btn mobile-only-flex" aria-label="Sign in">${iconSvg('icon-user')}</a>
                <a href="/login" class="btn btn--primary btn--sm mobile-hidden-btn" style="margin-left:4px;">Sign In</a>`}
         </div>
@@ -106,7 +102,7 @@ export function mountPublicShell({ activePath = window.location.pathname, user =
 
   if (user) {
     const pathMap = { '/jobs': 'jobs', '/updates': 'updates', '/saved-jobs': 'saved', '/profile': 'profile', '/dashboard': 'dashboard' };
-    mountBottomNav(pathMap[activePath] || (activePath.startsWith('/jobs') ? 'jobs' : 'dashboard'), { authenticated: true });
+    mountBottomNav(pathMap[activePath] || (activePath.startsWith('/jobs') ? 'jobs' : ''), { authenticated: true });
   } else {
     const guestMap = { '/': 'home', '/jobs': 'jobs', '/job': 'jobs', '/updates': 'updates', '/pricing': 'pricing', '/login': 'login' };
     mountBottomNav(guestMap[activePath] || (activePath.startsWith('/jobs') ? 'jobs' : ''), { authenticated: false });
@@ -135,7 +131,7 @@ export function mountPublicShell({ activePath = window.location.pathname, user =
         <div class="container">
           <div class="site-footer__grid">
             <div class="site-footer__brand">
-              ${renderLogo({ href: '/', dark: true })}
+              ${renderLogo({ href: user ? '/dashboard' : '/', dark: true })}
               <p class="site-footer__tagline">Right Jobs. Right Eligibility.</p>
             </div>
             <div>
@@ -143,7 +139,7 @@ export function mountPublicShell({ activePath = window.location.pathname, user =
               <ul class="site-footer__list">
                 <li><a href="/jobs">Government Jobs</a></li>
                 <li><a href="/updates">Updates</a></li>
-                <li><a href="/pricing">Premium (&#8377;49/yr)</a></li>
+                <li>${hasPremium(user) ? '<a href="/membership">My membership</a>' : '<a href="/pricing">Premium (&#8377;49/yr)</a>'}</li>
                 <li><a href="/help">Help</a></li>
               </ul>
             </div>
@@ -186,7 +182,7 @@ export function mountUserShell({ activePage = 'dashboard', user = null, onLogout
     { key: 'updates', href: '/updates', label: 'Updates', icon: 'icon-bell' },
     { key: 'applications', href: '/applications', label: 'Applications', icon: 'icon-file' },
     { key: 'calendar', href: '/calendar', label: 'Calendar', icon: 'icon-calendar' },
-    { key: 'preferences', href: '/preferences', label: 'Email Alerts', icon: 'icon-mail' },
+    { key: 'preferences', href: '/preferences', label: 'Notifications', icon: 'icon-mail' },
     { key: 'membership', href: '/membership', label: 'Membership', icon: 'icon-credit-card' },
     { key: 'profile', href: '/profile', label: 'Profile', icon: 'icon-user' },
   ];
@@ -213,24 +209,32 @@ export function mountUserShell({ activePage = 'dashboard', user = null, onLogout
     `;
     document.getElementById('sidebar-logout-btn')?.addEventListener('click', () => {
       if (onLogout) onLogout();
+      else import('./auth.js?v=20261230b').then(({ logoutUser }) => logoutUser());
     });
   }
 
   const topbarEl = document.getElementById('app-topbar');
   if (topbarEl) {
-    const isPrem = Boolean(user?.is_premium || user?.role === 'PREMIUM' || user?.admin_role);
+
     topbarEl.className = 'app-topbar';
     topbarEl.innerHTML = `
       <div class="app-topbar__left">
         <div class="desktop-hidden-btn">${renderLogo({ href: '/dashboard' })}</div>
-        <span class="badge ${isPrem ? 'badge--teal' : 'badge--navy'}">${isPrem ? 'Premium' : 'Free'}</span>
+        ${['dashboard', 'profile', 'membership'].includes(activePage)
+          ? `<span class="workspace-title">${activePage === 'dashboard' ? 'Dashboard' : 'My account'}</span>`
+          : `<a class="topbar-plan" href="/membership">${renderMembershipBadge(user)}</a>`}
       </div>
       <div class="app-topbar__right" style="gap:4px;">
         <a href="/jobs" class="icon-btn" aria-label="Search jobs">${iconSvg('icon-search')}</a>
         <a href="/updates" class="icon-btn" aria-label="Notifications">${iconSvg('icon-bell')}</a>
-        <a href="/profile" class="avatar-pill" aria-label="Profile">${esc(getUserInitials(user))}</a>
+        <a href="/profile" class="member-link" aria-label="Profile">${renderAvatar(user)}</a>
       </div>
     `;
+  }
+
+  if (topbarEl && user?.admin_role) {
+    topbarEl.parentElement.querySelector('.view-switch')?.remove();
+    topbarEl.insertAdjacentHTML('afterend', renderViewSwitcher(user));
   }
 
   // Exact 5 primary mobile bottom navigation destinations: Home, Jobs, Saved, Updates, Profile
@@ -265,6 +269,7 @@ export function mountAdminShell({ activePage = 'overview', user = null, pageTitl
     sidebarEl.innerHTML = `
       <div class="app-sidebar__head">
         ${renderLogo({ href: '/admin', dark: true })}
+        <button type="button" id="admin-mobile-close" class="icon-btn desktop-hidden-btn" aria-label="Close menu">&times;</button>
       </div>
       <div class="sidebar-section-title">Admin</div>
       <nav class="app-sidebar__nav" aria-label="Admin Navigation">
@@ -282,6 +287,7 @@ export function mountAdminShell({ activePage = 'overview', user = null, pageTitl
     `;
     document.getElementById('admin-logout-btn')?.addEventListener('click', () => {
       if (onLogout) onLogout();
+      else import('./auth.js?v=20261230b').then(({ logoutUser }) => logoutUser());
     });
   }
 
@@ -300,9 +306,30 @@ export function mountAdminShell({ activePage = 'overview', user = null, pageTitl
         <a href="/jobs" class="btn btn--sm btn--secondary">Jobs</a>
       </div>
     `;
-    document.getElementById('admin-mobile-open')?.addEventListener('click', () => {
-      sidebarEl?.classList.toggle('is-mobile-open');
+    const toggle = document.getElementById('admin-mobile-open');
+    const setMenu = open => {
+      sidebarEl?.classList.toggle('is-mobile-open', open);
+      toggle.setAttribute('aria-expanded', String(open));
+      if (open) sidebarEl?.querySelector('a')?.focus();
+    };
+    document.getElementById('admin-mobile-close')?.addEventListener('click', () => {
+      setMenu(false);
+      toggle.focus();
     });
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-controls', sidebarEl?.id || 'admin-sidebar');
+    toggle.onclick = () => setMenu(!sidebarEl?.classList.contains('is-mobile-open'));
+    document.addEventListener('click', event => {
+      if (!sidebarEl?.contains(event.target) && !toggle.contains(event.target)) setMenu(false);
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && sidebarEl?.classList.contains('is-mobile-open')) {
+        setMenu(false);
+        toggle.focus();
+      }
+    });
+    topbarEl.parentElement.querySelector('.view-switch')?.remove();
+    topbarEl.insertAdjacentHTML('afterend', renderViewSwitcher(user, true));
 
     if (!document.getElementById('admin-mobile-tabs')) {
       const strip = document.createElement('nav');
@@ -312,7 +339,7 @@ export function mountAdminShell({ activePage = 'overview', user = null, pageTitl
       strip.innerHTML = adminNav.slice(0, 10).map((item) => `
         <a href="${item.href}" class="filter-chip ${activePage === item.key ? 'is-active' : ''}">${esc(item.label)}</a>
       `).join('');
-      topbarEl.insertAdjacentElement('afterend', strip);
+      (topbarEl.parentElement.querySelector('.view-switch') || topbarEl).insertAdjacentElement('afterend', strip);
     }
   }
 }

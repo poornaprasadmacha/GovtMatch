@@ -193,7 +193,7 @@
   display: flex;
   gap: 6px;
   overflow-x: auto;
-  scrollbar-width: thin;
+  scrollbar-width: none;
   padding-bottom: 6px;
   margin-bottom: var(--space-4);
 }
@@ -302,4 +302,161 @@
 .mobile-bottom-nav__item[aria-current="page"] {
   color: var(--primary);
   font-weight: 600;
+}
+
+.np-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr)); gap:8px 16px; }
+.notification-admin { margin-bottom:16px; }
+.notification-admin .na-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--border); }
+.notification-preview { width:min(650px,85vw); height:65vh; border:1px solid var(--border); display:block; margin-top:12px; }
+dialog:has(.notification-preview) { max-width:95vw; border:1px solid var(--border); border-radius:var(--radius-md); padding:16px; }
+@media (max-width:600px) { .notification-admin .na-row { align-items:flex-start; } }
+
+/* Shared account identity, plan state and role navigation */
+.member-link, .topbar-plan {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  border-radius: 22px;
+}
+.member-avatar {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  padding: 2px;
+  border-radius: 50%;
+  background: linear-gradient(140deg, #6bc5bd, #027f81);
+  display: inline-flex;
+}
+.member-avatar svg {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #dff4f1;
+  border: 1.5px solid #fff;
+}
+.member-avatar--gold { background: linear-gradient(145deg,#8f5d09,#ffe494 44%,#c28818 75%,#f8d77d); }
+.member-avatar--gold svg { background: #ffefc3; }
+.member-link:hover .member-avatar { outline: 2px solid var(--primary); outline-offset: 2px; }
+.plan-label {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  background: #e7efF5;
+  color: var(--navy);
+  font-size: .75rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  line-height: 1.4;
+  border-radius: 20px;
+}
+.plan-label svg { width: 15px; height: 15px; }
+.plan-label--gold {
+  color: #624006;
+  background: linear-gradient(105deg,#f7d476,#fff0be 55%,#f6d27a);
+  border: 1px solid #d8a844;
+}
+.view-switch {
+  margin: 14px 20px 0;
+  padding: 4px;
+  width: fit-content;
+  max-width: calc(100% - 40px);
+  display: flex;
+  gap: 4px;
+  background: #e3edee;
+  border-radius: 12px;
+}
+.view-switch a {
+  display: grid;
+  place-items: center;
+  min-height: 38px;
+  padding: 7px 16px;
+  font-size: .8125rem;
+  font-weight: 600;
+  color: var(--navy);
+  text-align: center;
+  border-radius: 9px;
+}
+.view-switch a:hover { background: #fff; }
+.view-switch a[aria-current] { background: var(--primary-dark); color: #fff; }
+.dashboard-welcome, .profile-intro {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 16px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(112deg, #e2f5f1, #f9fdfd 70%);
+}
+.profile-intro--gold, .dashboard-welcome--gold {
+  border-color: #e7ca80;
+  background: linear-gradient(117deg,#ffedb5,#fff9eb 50%,#fffdf6 76%,#fcebb8);
+}
+.profile-intro .member-avatar, .dashboard-welcome .member-avatar {
+  width: 68px;
+  height: 68px;
+  padding: 3px;
+}
+.profile-identity, .dashboard-greeting { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.profile-identity h2, .dashboard-greeting h1 { font-size: 1.25rem; font-weight: 700; margin: 3px 0; color: var(--navy); }
+.profile-identity p { margin: 3px 0 8px; font-size: .875rem; color: #415466; }
+.profile-identity a, .plan-detail {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: .8125rem;
+  font-weight: 600;
+}
+.dashboard-greeting .plan-detail { color: #5a4827; }
+#history { scroll-margin-top: calc(var(--topbar-height) + 1rem); }
+#history code { overflow-wrap: anywhere; white-space: normal; font-size: .8rem; }
+#dashboard-root .chip-bar { flex-wrap: wrap; gap: 6px; }
+#dashboard-root .filter-chip { min-height: 36px; }
+#dashboard-root .card--premium-gradient { flex-wrap: wrap; }
+.match-reasons, .match-preview {
+  font-size: .875rem;
+  padding: 10px 14px;
+  background: var(--gradient-soft);
+  border-radius: var(--radius-md);
+  margin: 4px 0 12px;
+}
+.match-reasons summary { cursor: pointer; color: var(--primary-dark); font-weight: 600; }
+.match-reasons p { margin-top: 8px; }
+@media (max-width: 767.98px) {
+  .view-switch { margin: 10px 14px 0; max-width: none; width: auto; }
+  .view-switch a { flex: 1; padding: 6px 4px; min-height: 42px; }
+  .dashboard-welcome, .profile-intro { padding: 15px; gap: 12px; margin-bottom: 12px; }
+  .dashboard-welcome { flex-wrap: wrap; }
+  .dashboard-welcome .btn { width: 100%; min-height: 42px; }
+  .dashboard-welcome .member-avatar, .profile-intro .member-avatar { width: 56px; height: 56px; }
+  .dashboard-greeting h1, .profile-identity h2 { font-size: 1.0625rem; }
+  .profile-identity { font-size: .8125rem; }
+  .app-topbar__left .topbar-plan { display: none; }
+  #admin-topbar { height: auto; min-height: var(--topbar-height); padding-block: 8px; }
+  #admin-topbar .badge { display: none; }
+  #admin-topbar .icon-btn { flex-shrink: 0; }
+  #admin-topbar h1 { overflow-wrap: anywhere; }
+  #dashboard-root .filter-chip { min-height: 40px; }
+}
+
+.workspace-title { color: var(--navy); font-size: .9375rem; font-weight: 600; }
+#notification-prompt:not([hidden]) { margin: 12px 0 20px; font-size: .875rem; }
+#admin-mobile-close { font-size: 1.5rem; }
+@media (min-width: 768px) {
+  #dashboard-root .dashboard-links { display: none; }
+}
+@media (max-width: 767.98px) {
+  .workspace-title { display: none; }
+  #dashboard-root .dashboard-links { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .dashboard-links .filter-chip { justify-content: center; }
+  #history td[data-label]::before { content: attr(data-label); display: inline-block; font-weight: 600; margin-right: .5rem; }
+}
+
+.dashboard-grid > *, .job-card, .job-card__title { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 374px) {
+  .dash-summary-banner { padding: 10px; }
+  .dash-summary-item { padding-inline: 6px; }
+  .dash-summary-label { font-size: .6875rem; }
 }

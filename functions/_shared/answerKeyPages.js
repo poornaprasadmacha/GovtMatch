@@ -4,7 +4,7 @@ import { getCanonicalBase } from './seoCatalog.js';
 import { buildBreadcrumbSchema, buildOrganizationSchema, buildWebSiteSchema } from './structuredData.js';
 
 const ROOT = '/answer-key-calculator';
-const VERSION = '20261226f';
+const VERSION = '20261230b';
 const esc = escapeHtml;
 const authorities = {
   'Staff Selection Commission': { url: 'https://ssc.gov.in', slug: 'ssc' },
@@ -44,7 +44,7 @@ function guide(exam) {
   </section>`;
 }
 
-export function renderAnswerKeyPage({ request, env, exam = null }) {
+export function renderAnswerKeyPage({ env, exam = null }) {
   const canonicalPath = exam ? calculatorPath(exam) : ROOT;
   const base = getCanonicalBase(env);
   const title = exam ? `${exam.name} ${exam.year} CBT Marks Calculator | GovtMatch` : 'CBT Marks Calculator for Government Exams | GovtMatch';

@@ -51,6 +51,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
     data: {
       items: isPremium ? evaluated : evaluated.slice(0, 5),
       counts,
+      saved_job_ids: (summaryData.savedJobs || []).map((item) => item.job_id),
       is_premium: isPremium,
       is_demo: false,
     },

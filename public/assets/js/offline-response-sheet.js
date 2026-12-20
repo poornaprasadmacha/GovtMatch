@@ -1,4 +1,4 @@
-import { isDigiAlmImageUrl } from './response-sheet-providers.js?v=20261226b';
+import { isDigiAlmImageUrl } from './response-sheet-providers.js?v=20261230b';
 
 const MAX_FILE_SIZE = 3 * 1024 * 1024;
 

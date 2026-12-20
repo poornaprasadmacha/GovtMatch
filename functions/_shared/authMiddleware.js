@@ -14,7 +14,7 @@ import { executeDbAction, isDatabaseConfigured } from './database.js';
 export const SESSION_COOKIE_NAME = 'gm_session';
 export const CSRF_COOKIE_NAME = 'gm_csrf';
 
-export async function getAuthenticatedActor(request, env) {
+export async function getAuthenticatedActor(request, env, { reportUnavailable = false } = {}) {
   const cookies = parseCookies(request.headers.get('Cookie'));
   const token = cookies[SESSION_COOKIE_NAME];
   if (!token) return null;
@@ -27,6 +27,7 @@ export async function getAuthenticatedActor(request, env) {
 
   // Check the backing session on every request so revocations and role changes
   // take effect immediately across all of a user's sessions.
+  if (isDatabaseConfigured(env) && !session.sid_hash) return null;
   if (isDatabaseConfigured(env) && session.sid_hash) {
     try {
       const res = await executeDbAction(env, 'validateSession', { session_id_hash: session.sid_hash });
@@ -37,13 +38,15 @@ export async function getAuthenticatedActor(request, env) {
         user_id: u.user_id,
         email: u.email,
         full_name: u.full_name,
-        role: resData.admin_role || (resData.is_premium ? 'PREMIUM' : u.role || 'USER'),
+        role: resData.admin_role || (resData.is_premium ? 'PREMIUM' : 'USER'),
+        avatar: ['male', 'female'].includes(u.gender?.toLowerCase()) ? u.gender.toLowerCase() : 'tiger',
         admin_role: resData.admin_role || null,
         is_premium: Boolean(resData.is_premium || resData.admin_role),
         onboarding_completed: Boolean(u.onboarding_completed),
         sid_hash: session.sid_hash,
       };
     } catch {
+      if (reportUnavailable) throw Object.assign(new Error('Session check unavailable.'), { status: 503, code: 'SESSION_UNAVAILABLE' });
       return null;
     }
   }

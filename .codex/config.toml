@@ -1,0 +1,6 @@
+[mcp_servers.Neon]
+type = "http"
+url = "https://mcp.neon.tech/mcp?projectId=polished-butterfly-86009252"
+
+[plugins."clerk@clerk"]
+enabled = true

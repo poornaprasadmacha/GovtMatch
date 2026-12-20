@@ -2,8 +2,8 @@
  * GovtMatch - Mobile-First Jobs Listing (Bottom Filter Sheet) & Job Details Controller
  */
 
-import { apiRequest, getConfig, fetchSwrJson } from './api.js?v=20261217h';
-import { getSessionState, getCachedUserHint } from './auth.js?v=20261217h';
+import { apiRequest, getConfig, fetchSwrJson } from './api.js?v=20261230b';
+import { getSessionState, getCachedUserHint } from './auth.js?v=20261230b';
 import {
   mountPublicShell,
   renderJobCard,
@@ -11,8 +11,8 @@ import {
   renderEligibilityBadge,
   renderAppStatusBadge,
   iconSvg,
-} from './components.js?v=20261226e';
-import { esc, safeJson, formatDate, debounce, showToast } from './utils.js?v=20261217h';
+} from './components.js?v=20261230b';
+import { esc, safeJson, formatDate, debounce, showToast } from './utils.js?v=20261230b';
 
 export async function initJobsListing() {
   mountPublicShell({ activePath: '/jobs', user: getCachedUserHint() });
@@ -299,9 +299,7 @@ export async function initJobsListing() {
     syncQuickChipsState(params);
 
     window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
-    if (countEl) countEl.textContent = 'Loading jobs...';
     listEl.setAttribute('aria-busy', 'true');
-    listEl.innerHTML = '<div class="skeleton-card" aria-label="Loading job results"><div class="skeleton" style="width:45%;"></div><div class="skeleton" style="width:80%;"></div></div>';
 
     const jobsLayout = document.querySelector('.jobs-layout');
     const renderJobsPayload = (res) => {

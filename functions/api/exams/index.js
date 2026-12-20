@@ -1,8 +1,8 @@
 import { jsonResponse } from '../../_shared/security.js';
-import { neonQuery } from '../../_shared/neonClient.js';
+import { sqlQuery } from '../../_shared/databaseClient.js';
 
 export async function onRequestGet({ env }) {
-  const result = await neonQuery(env,
+  const result = await sqlQuery(env,
     `SELECT e.exam_id,e.slug,e.exam_name,e.organisation_name,e.recruitment_year,e.stage,e.description,
        e.official_page_url,e.seo_title,e.meta_description,e.ranking_enabled,e.minimum_sample_size,e.parser_key,
        COALESCE(jsonb_agg(DISTINCT jsonb_build_object(

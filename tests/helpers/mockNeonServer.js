@@ -13,6 +13,8 @@ export function createMockNeonServer({ jobs = [], organisations = [], updates = 
 
   const state = {
     savedSet,
+    gender: 'Female',
+    subscribed: true,
     indexingEvents,
     analyticsEvents,
     setShouldFail(v) {
@@ -37,22 +39,28 @@ export function createMockNeonServer({ jobs = [], organisations = [], updates = 
 
     if (/SELECT 1 AS ok/i.test(q)) {
       rows = [{ ok: 1 }];
-    } else if (/FROM sessions WHERE session_id_hash = \$1/i.test(q)) {
-      const uid = adminSidHashes.includes(String(p[0] || '')) ? 'ADM_1' : 'USR_1';
-      rows = [{ session_id_hash: p[0], user_id: uid, expires_at: '2030-01-01T00:00:00Z', revoked_at: '' }];
+    } else if (/FROM sessions s\s+JOIN users u/i.test(q)) {
+      const isAdm = adminSidHashes.includes(String(p[0] || ''));
+      rows = [{
+        user_id: isAdm ? 'ADM_1' : 'USR_1', email: isAdm ? 'admin@ceeras.in' : 'aspirant@example.in',
+        full_name: isAdm ? 'Admin User' : 'Test User', role: isAdm ? 'SUPER_ADMIN' : 'PREMIUM',
+        admin_role: isAdm ? 'SUPER_ADMIN' : null, is_premium: state.subscribed, gender: state.gender,
+        onboarding_completed: true,
+      }];
     } else if (/FROM admins WHERE LOWER\(email\)/i.test(q)) {
       rows = p[0] === 'admin@ceeras.in' ? [{ admin_role: 'SUPER_ADMIN' }] : [];
     } else if (/FROM subscriptions/i.test(q) && /SELECT subscription_id/i.test(q)) {
-      rows = [{ subscription_id: 'SUB_1' }];
+      rows = state.subscribed ? [{ subscription_id: 'SUB_1' }] : [];
     } else if (/FROM subscriptions/i.test(q)) {
-      rows = [{ subscription_id: 'SUB_1', status: 'ACTIVE', expiry_date: '2028-01-01' }];
-    } else if (/FROM users WHERE user_id = \$1/i.test(q)) {
+      rows = [{ subscription_id: 'SUB_1', status: 'ACTIVE', expiry_date: state.subscribed ? '2099-01-01' : '2000-01-01' }];
+    } else if (/FROM users WHERE user_id = \$1|FROM users u LEFT JOIN user_profiles p ON p.user_id = u.user_id/i.test(q)) {
       const isAdm = p[0] === 'ADM_1';
       rows = [{
         user_id: isAdm ? 'ADM_1' : 'USR_1',
         email: isAdm ? 'admin@ceeras.in' : 'aspirant@example.in',
         full_name: isAdm ? 'Admin User' : 'Test User',
         role: isAdm ? 'SUPER_ADMIN' : 'PREMIUM',
+        gender: state.gender,
         account_status: 'ACTIVE',
         onboarding_completed: true,
       }];
