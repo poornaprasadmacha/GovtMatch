@@ -126,6 +126,11 @@ export async function requireAdminSession() {
   return session;
 }
 
+function safeNext(value) {
+  if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return '';
+  try { const url=new URL(value,location.origin); return url.origin===location.origin ? url.pathname+url.search+url.hash : ''; } catch { return ''; }
+}
+
 let exchangeInFlight = false;
 async function exchangeClerkSession(clerk, statusEl, adminLogin) {
   if (exchangeInFlight) return;
@@ -139,7 +144,7 @@ async function exchangeClerkSession(clerk, statusEl, adminLogin) {
       body: JSON.stringify({ token, admin_login: adminLogin }),
     });
     if (res.data && res.data.user) setCachedUserHint(res.data.user);
-    const next = new URLSearchParams(window.location.search).get('next');
+    const next = safeNext(new URLSearchParams(window.location.search).get('next'));
     window.location.href = next || res.data.redirect_to || '/dashboard';
   } catch (err) {
     exchangeInFlight = false;
@@ -147,7 +152,7 @@ async function exchangeClerkSession(clerk, statusEl, adminLogin) {
   }
 }
 
-export async function initClerkSignIn({ buttonContainerId, statusContainerId, adminLogin = false }) {
+export async function initClerkSignIn({ buttonContainerId, statusContainerId, adminLogin = false, signUp = false }) {
   const container = document.getElementById(buttonContainerId);
   const statusEl = document.getElementById(statusContainerId);
   const config = await getConfig().catch(() => ({}));
@@ -169,17 +174,43 @@ export async function initClerkSignIn({ buttonContainerId, statusContainerId, ad
         }
       });
 
-      if (container && typeof clerk.mountSignIn === 'function') {
+      const mount = signUp ? clerk.mountSignUp : clerk.mountSignIn;
+      if (container && typeof mount === 'function') {
         container.innerHTML = '';
-        clerk.mountSignIn(container, {
+        const next = safeNext(new URLSearchParams(window.location?.search || '').get('next'));
+        const suffix = next ? '?next=' + encodeURIComponent(next) : '';
+        mount.call(clerk, container, {
           routing: 'hash',
+          ...(signUp ? { signInUrl: '/login' + suffix } : { signUpUrl: '/signup' + suffix }),
           appearance: {
+            options: {
+              elevation: 'flush',
+              socialButtonsPlacement: 'top',
+              socialButtonsVariant: 'blockButton',
+              termsPageUrl: '/terms',
+              privacyPageUrl: '/privacy',
+              autoFocus: false,
+            },
             variables: {
               colorPrimary: '#027F81',
-              colorText: '#172B3A',
-              colorTextSecondary: '#64748B',
-              borderRadius: '8px',
-              fontFamily: 'Inter, sans-serif',
+              colorForeground: '#102A43',
+              colorMutedForeground: '#64748B',
+              colorBorder: '#CBD5E1',
+              colorInput: '#FFFFFF',
+              colorInputForeground: '#102A43',
+              colorRing: '#027F81',
+              borderRadius: '10px',
+              fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif',
+            },
+            elements: {
+              rootBox: { width: '100%' },
+              cardBox: { width: '100%' },
+              header: { alignItems: 'flex-start' },
+              headerTitle: { color: '#102A43', fontSize: '1.5rem', fontWeight: 700, textAlign: 'left' },
+              headerSubtitle: { color: '#64748B', textAlign: 'left' },
+              formFieldLabel: { fontWeight: 600 },
+              formButtonPrimary: { boxShadow: 'none' },
+              ...(adminLogin ? { footerAction: { display: 'none' } } : {}),
             },
           },
         });
@@ -207,7 +238,7 @@ export async function initClerkSignIn({ buttonContainerId, statusContainerId, ad
               body: JSON.stringify({ credential: response.credential, admin_login: adminLogin }),
             });
             if (res.data && res.data.user) setCachedUserHint(res.data.user);
-            const next = new URLSearchParams(window.location.search).get('next');
+            const next = safeNext(new URLSearchParams(window.location.search).get('next'));
             window.location.href = next || res.data.redirect_to || '/dashboard';
           } catch (err) {
             if (statusEl) statusEl.innerHTML = `<div class="alert alert--error">${err.message}</div>`;

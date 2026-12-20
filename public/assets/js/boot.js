@@ -5,7 +5,7 @@
 
 import { mountPublicShell } from './components.js?v=20261226e';
 import { getConfig, apiRequest } from './api.js?v=20261226e';
-import { getSessionState, initClerkSignIn, getCachedUserHint } from './auth.js?v=20261226g';
+import { getSessionState, initClerkSignIn, getCachedUserHint } from './auth.js?v=20261228a';
 import { initPwa } from './pwa.js?v=20261226e';
 import { showToast } from './utils.js?v=20261226e';
 
@@ -23,14 +23,17 @@ async function boot() {
   } else if (page === 'job') {
     const { initJobDetails } = await import('./jobs.js?v=20261226e');
     await initJobDetails();
-  } else if (page === 'login') {
-    mountPublicShell({ activePath: '/login', user: getCachedUserHint() });
+  } else if (page === 'login' || page === 'signup') {
+    const accessPath = page === 'signup' ? '/signup' : '/login';
+    mountPublicShell({ activePath: accessPath, user: getCachedUserHint() });
     const [, session] = await Promise.all([getConfig().catch(() => ({})), getSessionState()]);
-    mountPublicShell({ activePath: '/login', user: session.user });
+    mountPublicShell({ activePath: accessPath, user: session.user });
     if (session.authenticated) {
       window.location.href = '/dashboard';
     } else {
-      initClerkSignIn({ buttonContainerId: 'clerk-signin-container', statusContainerId: 'signin-status' });
+      initClerkSignIn({
+        buttonContainerId: 'clerk-signin-container', statusContainerId: 'signin-status', signUp: page === 'signup',
+      });
     }
   } else if (page === 'admin-login') {
     mountPublicShell({ user: getCachedUserHint() });

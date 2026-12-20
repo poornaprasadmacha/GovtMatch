@@ -15,38 +15,33 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Aboreto&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/app.min.css?v=20261226f">
+  <link rel="stylesheet" href="/assets/css/app.min.css?v=20261228a">
   <meta name="robots" content="noindex, nofollow">
 </head>
 <body>
   <header id="site-header"></header>
   <main class="container auth-main">
-    <div class="card" style="padding:0;overflow:hidden;border-radius:14px;">
-      <div style="padding:16px 18px;background:var(--gradient-soft);border-bottom:1px solid var(--border);">
-        <div class="brand-logo brand-logo--auth">
+    <section class="auth-panel" aria-label="GovtMatch account access">
+      <div class="auth-panel__brand">
+        <a href="/" class="brand-logo brand-logo--auth" aria-label="GovtMatch home">
           <span class="brand-logo__shield" aria-hidden="true">
-            <img src="/assets/images/shield.webp?v=20261217h" alt="GovtMatch" width="43" height="48" class="brand-logo__shield-img" decoding="async">
+            <img src="/assets/images/shield.webp?v=20261217h" alt="" width="43" height="48" class="brand-logo__shield-img" decoding="async">
           </span>
           <span class="brand-logo__text">
             <span class="brand-logo__name"><span class="brand-logo__govt">Govt</span><span class="brand-logo__match">Match</span></span>
             <span class="brand-logo__sub">by <span class="brand-logo__ceeras">CEERAS</span></span>
           </span>
-        </div>
-        <h1 style="font-size:1.125rem;color:var(--navy);margin:0;">Sign in to GovtMatch</h1>
-        <p style="font-size:0.8125rem;color:var(--text-secondary);margin:3px 0 0;">Access jobs matching your profile.</p>
+        </a>
       </div>
-      <div style="padding:18px;">
-        <div id="clerk-signin-container" style="display:flex;justify-content:center;margin-bottom:12px;">
-          <div class="skeleton" style="width:100%;height:44px;"></div>
+      <div class="auth-panel__body">
+        <div id="clerk-signin-container" class="auth-panel__form">
+          <div class="skeleton auth-panel__skeleton" aria-hidden="true"></div>
         </div>
-        <div id="signin-status"></div>
-        <p style="font-size:0.75rem;color:var(--text-secondary);margin-top:12px;">
-          By signing in, you agree to our <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.
-        </p>
+        <div id="signin-status" role="status" aria-live="polite"></div>
       </div>
-    </div>
+    </section>
   </main>
   <footer id="site-footer"></footer>
-  <script type="module" src="/assets/js/boot.js?v=20261226g" data-page="login"></script>
+  <script type="module" src="/assets/js/boot.js?v=20261228a" data-page="login"></script>
 </body>
 </html>

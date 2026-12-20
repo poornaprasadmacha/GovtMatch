@@ -53,7 +53,7 @@ console.log('Updated public page metadata and navigation.');
 
 // Static fallbacks must never be indexed as private pages or empty SSR shells.
 const noindexFiles = [
-  '404.html', 'job.html', 'jobs.html', 'updates.html', 'login.html',
+  '404.html', 'job.html', 'jobs.html', 'updates.html', 'login.html', 'signup.html',
   'dashboard.html', 'eligible-jobs.html', 'onboarding.html', 'profile.html',
   'saved-jobs.html', 'applications.html', 'calendar.html', 'preferences.html',
   'membership.html', 'payments.html', 'payment-success.html', 'payment-failed.html',

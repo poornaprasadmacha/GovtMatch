@@ -16,31 +16,34 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Aboreto&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/app.min.css?v=20261226f">
+  <link rel="stylesheet" href="/assets/css/app.min.css?v=20261228a">
 </head>
 <body>
   <header id="site-header"></header>
   <main class="container auth-main">
-    <div class="card" style="padding:18px;border-radius:14px;">
-      <div class="brand-logo brand-logo--auth">
-        <span class="brand-logo__shield" aria-hidden="true">
-          <img src="/assets/images/shield.webp?v=20261217h" alt="GovtMatch" width="43" height="48" class="brand-logo__shield-img" decoding="async">
-        </span>
-        <span class="brand-logo__text">
-          <span class="brand-logo__name"><span class="brand-logo__govt">Govt</span><span class="brand-logo__match">Match</span></span>
-          <span class="brand-logo__sub">by <span class="brand-logo__ceeras">CEERAS</span></span>
-        </span>
+    <section class="auth-panel" aria-label="Administrator account access">
+      <div class="auth-panel__brand">
+        <a href="/" class="brand-logo brand-logo--auth" aria-label="GovtMatch home">
+          <span class="brand-logo__shield" aria-hidden="true">
+            <img src="/assets/images/shield.webp?v=20261217h" alt="" width="43" height="48" class="brand-logo__shield-img" decoding="async">
+          </span>
+          <span class="brand-logo__text">
+            <span class="brand-logo__name"><span class="brand-logo__govt">Govt</span><span class="brand-logo__match">Match</span></span>
+            <span class="brand-logo__sub">by <span class="brand-logo__ceeras">CEERAS</span></span>
+          </span>
+        </a>
+        <span class="auth-panel__tag">Admin access</span>
       </div>
-      <span class="badge badge--navy" style="margin-bottom:10px;">Restricted Access</span>
-      <h1 style="font-size:1.375rem;color:var(--navy);margin-bottom:6px;">GovtMatch Admin Portal</h1>
-      <p style="font-size:0.875rem;color:var(--text-secondary);margin-bottom:18px;">Sign in using an authorised administrator account configured in the server-side Admins allowlist or Super Admin setting.</p>
-      <div id="admin-clerk-signin" style="display:flex;justify-content:center;margin-bottom:12px;">
-        <div class="skeleton" style="width:100%;height:44px;"></div>
+      <div class="auth-panel__body">
+        <p class="auth-panel__note">Use your authorised administrator account.</p>
+        <div id="admin-clerk-signin" class="auth-panel__form">
+          <div class="skeleton auth-panel__skeleton" aria-hidden="true"></div>
+        </div>
+        <div id="admin-signin-status" role="status" aria-live="polite"></div>
       </div>
-      <div id="admin-signin-status"></div>
-    </div>
+    </section>
   </main>
   <footer id="site-footer"></footer>
-  <script type="module" src="/assets/js/boot.js?v=20261226g" data-page="admin-login"></script>
+  <script type="module" src="/assets/js/boot.js?v=20261228a" data-page="admin-login"></script>
 </body>
 </html>

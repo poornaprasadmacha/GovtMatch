@@ -7,7 +7,8 @@ test('Clerk browser SDK receives its publishable key before loading', async () =
   const key = 'pk_test_example';
   const scripts = [];
   const elements = { signIn: { innerHTML: '' }, status: { innerHTML: '' } };
-  let mounted = false;
+  let mountOptions;
+  let signUpOptions;
   globalThis.window = { __internal_ClerkUICtor: {} };
   globalThis.document = {
     getElementById: id => elements[id],
@@ -18,7 +19,8 @@ test('Clerk browser SDK receives its publishable key before loading', async () =
         globalThis.window.Clerk = {
           load: async () => {},
           addListener: () => {},
-          mountSignIn: () => { mounted = true; },
+          mountSignIn: (_container, options) => { mountOptions = options; },
+          mountSignUp: (_container, options) => { signUpOptions = options; },
         };
         queueMicrotask(() => script.onload());
       },
@@ -32,7 +34,17 @@ test('Clerk browser SDK receives its publishable key before loading', async () =
     assert.equal(scripts.length, 1);
     assert.match(scripts[0].src, /\/clerk\.browser\.js$/);
     assert.equal(scripts[0].dataset.clerkPublishableKey, key);
-    assert.equal(mounted, true);
+    assert.equal(mountOptions.routing, 'hash');
+    assert.equal(mountOptions.appearance.options.elevation, 'flush');
+    assert.equal(mountOptions.appearance.options.socialButtonsPlacement, 'top');
+    assert.equal(mountOptions.appearance.options.socialButtonsVariant, 'blockButton');
+    assert.equal(mountOptions.appearance.options.termsPageUrl, '/terms');
+    assert.equal(mountOptions.appearance.options.privacyPageUrl, '/privacy');
+    assert.equal(mountOptions.signUpUrl, '/signup');
+    await initClerkSignIn({ buttonContainerId: 'signIn', statusContainerId: 'status', signUp: true });
+    assert.equal(signUpOptions.routing, 'hash');
+    assert.equal(signUpOptions.signInUrl, '/login');
+    assert.equal(signUpOptions.appearance.options.socialButtonsVariant, 'blockButton');
   } finally {
     for (const [name, value] of Object.entries(original)) {
       if (value === undefined) delete globalThis[name];
