@@ -1,5 +1,5 @@
-import { getScorecardDetails, getExamHeaderImage, imageBlobToDataUrl, downloadScorecardPng } from './cbt-scorecard-image.js?v=20261230b';
-import { parseMarkInput, formatMarkInput, scorePoints, maximumPoints } from './cbt-marking.js?v=20261230b';
+import { getScorecardDetails, getExamHeaderImage, imageBlobToDataUrl, downloadScorecardPng } from './cbt-scorecard-image.js?v=20261230c';
+import { parseMarkInput, formatMarkInput, scorePoints, maximumPoints } from './cbt-marking.js?v=20261230c';
 
 let scorecardSequence = 0;
 

@@ -1,7 +1,7 @@
-import { apiRequest } from './api.js?v=20261230b';
-import { esc, confirmAction } from './utils.js?v=20261230b';
-import { IMPORT_FIELDS, parseCsv, tableToRecords } from './notification-import-fields.js?v=20261230b';
-import { readExcel, MAX_FILE_BYTES } from './notification-import-files.js?v=20261230b';
+import { apiRequest } from './api.js?v=20261230c';
+import { esc, confirmAction } from './utils.js?v=20261230c';
+import { IMPORT_FIELDS, parseCsv, tableToRecords } from './notification-import-fields.js?v=20261230c';
+import { readExcel, MAX_FILE_BYTES } from './notification-import-files.js?v=20261230c';
 function listMessages(title, messages, kind) {
   if (!messages?.length) return '';
   return `<section class="alert alert--` + kind + `" role="status"><strong>` + esc(title) +

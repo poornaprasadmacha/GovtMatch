@@ -1,4 +1,4 @@
-import { IMPORT_FIELDS, IMPORT_FIELD_NAMES, MAX_IMPORT_ROWS, tableToRecords } from './notification-import-fields.js?v=20261230b';
+import { IMPORT_FIELDS, IMPORT_FIELD_NAMES, MAX_IMPORT_ROWS, tableToRecords } from './notification-import-fields.js?v=20261230c';
 
 export const MAX_FILE_BYTES = 6 * 1024 * 1024;
 const MAX_EXPANDED_BYTES = 20 * 1024 * 1024;

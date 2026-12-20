@@ -1,21 +1,21 @@
-import { apiRequest, getConfig } from './api.js?v=20261230b';
-import { getCachedUserHint, getSessionState, logoutUser, showSessionProblem } from './auth.js?v=20261230b';
-import { mountUserShell } from './components.js?v=20261230b';
+import { apiRequest, getConfig } from './api.js?v=20261230c';
+import { getCachedUserHint, getSessionState, logoutUser, showSessionProblem } from './auth.js?v=20261230c';
+import { mountUserShell } from './components.js?v=20261230c';
 
-const dashboard = () => import('./dashboard.js?v=20261230b');
-const profile = () => import('./profile.js?v=20261230b');
-const membership = () => import('./payments.js?v=20261230b');
+const dashboard = () => import('./dashboard.js?v=20261230c');
+const profile = () => import('./profile.js?v=20261230c');
+const membership = () => import('./payments.js?v=20261230c');
 const pages = new Map([
   ['/dashboard', { key: 'dashboard', load: dashboard, init: 'initDashboard', data: ['/api/dashboard'] }],
   ['/eligible-jobs', { key: 'eligible', load: dashboard, init: 'initEligibleJobsPage', data: ['/api/jobs/eligible'] }],
   ['/profile', { key: 'profile', load: profile, init: 'initProfilePage', data: ['/api/user/profile'] }],
   ['/saved-jobs', { key: 'saved', load: profile, init: 'initSavedJobsPage', data: ['/api/saved'] }],
   ['/applications', { key: 'applications', load: profile, init: 'initApplicationsPage', data: ['/api/applications'], config: true }],
-  ['/calendar', { key: 'calendar', load: () => import('./calendar.js?v=20261230b'), init: 'initCalendarPage', data: ['/api/dashboard'] }],
+  ['/calendar', { key: 'calendar', load: () => import('./calendar.js?v=20261230c'), init: 'initCalendarPage', data: ['/api/dashboard'] }],
   ['/membership', { key: 'membership', load: membership, init: 'initMembershipPage', data: ['/api/subscription', '/api/payments/history'] }],
-  ['/onboarding', { key: 'profile', load: () => import('./onboarding.js?v=20261230b'), init: 'initOnboarding', data: ['/api/user/profile'], config: true }],
+  ['/onboarding', { key: 'profile', load: () => import('./onboarding.js?v=20261230c'), init: 'initOnboarding', data: ['/api/user/profile'], config: true }],
   ['/preferences', { key: 'preferences', load: profile, init: 'initPreferencesPage', data: ['/api/user/notification-preferences'], config: true }],
-  ['/my-exam-scores', { key: 'exam-scores', load: () => import('./score-analyzer.js?v=20261230b'), init: 'initMyExamScores', data: ['/api/user/exam-analysis', '/api/exam-analysis/subscriptions'] }],
+  ['/my-exam-scores', { key: 'exam-scores', load: () => import('./score-analyzer.js?v=20261230c'), init: 'initMyExamScores', data: ['/api/user/exam-analysis', '/api/exam-analysis/subscriptions'] }],
 ]);
 pages.set('/payments', pages.get('/membership'));
 const entry = url => pages.get(url.pathname.replace(/(?:\.html|\/)$/, ''));
@@ -42,7 +42,7 @@ function prefetchRoute(link) {
     const page = entry(next);
     if (!page) return;
     page.load().catch(() => {});
-    if (page.key === 'preferences') import('./notification-preferences.js?v=20261230b').catch(() => {});
+    if (page.key === 'preferences') import('./notification-preferences.js?v=20261230c').catch(() => {});
     getTemplate(next).catch(() => {});
   } catch {}
 }
@@ -65,7 +65,7 @@ async function openPage(url, mode) {
       page.load(), sessionPromise, initial ? null : getTemplate(url, signal),
       Promise.allSettled(requests),
       page.config ? getConfig().catch(() => ({})) : null,
-      page.key === 'preferences' ? import('./notification-preferences.js?v=20261230b') : null,
+      page.key === 'preferences' ? import('./notification-preferences.js?v=20261230c') : null,
     ]);
     if (signal.aborted || controller !== pending) return;
     if (session.unavailable) return showSessionProblem();

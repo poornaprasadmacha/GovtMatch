@@ -1,6 +1,6 @@
 // Shared relational data actions used by the Pages Functions.
 
-import { sqlQuery, sqlOne, sqlTransaction, databaseProvider } from './databaseClient.js';
+import { sqlQuery, sqlOne, databaseProvider, ensureAdditiveDatabaseSchema } from './databaseClient.js';
 import { enqueueTransactional, notificationDatabaseReady } from './notificationQueue.js';
 import { isResendConfigured, renderEmailTemplate, sendResendEmail } from './resendEmail.js';
 import { buildJobSlug, buildOrgSlug, buildUpdateSlug, getCanonicalBase, slugify } from './seoCatalog.js';
@@ -685,7 +685,14 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
     case 'health': {
       await sqlQuery(env, 'SELECT 1 AS ok');
       if (databaseProvider(env) === 'neon') {
-        const schema = await sqlOne(env, "SELECT version FROM schema_migrations WHERE version='4.0.0'");
+        let schema = await sqlOne(env, "SELECT version FROM schema_migrations WHERE version='4.0.0'").catch(() => null);
+        if (!schema) {
+          const legacy = await sqlOne(env, "SELECT version FROM schema_migrations LIMIT 1").catch(() => null);
+          if (legacy) {
+            await ensureAdditiveDatabaseSchema(env).catch(() => {});
+            schema = await sqlOne(env, "SELECT version FROM schema_migrations WHERE version='4.0.0'").catch(() => null);
+          }
+        }
         if (!schema) throw Object.assign(new Error('Initialize the GovtMatch database schema first.'), { status: 503, code: 'SCHEMA_NOT_READY' });
       }
       return {
@@ -762,9 +769,9 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
           ]
         );
         const dedup = `WELCOME_${userId}`;
-        await queueEmailInternal(env, userId, 'WELCOME', [], dedup, 2);
-        await enqueueTransactional(env, userId, 'WELCOME', userId);
-        await tryImmediateEmailSend(env, newUser, 'WELCOME', [], dedup);
+        await queueEmailInternal(env, userId, 'WELCOME', [], dedup, 2).catch(() => false);
+        await enqueueTransactional(env, userId, 'WELCOME', userId).catch(() => false);
+        await tryImmediateEmailSend(env, newUser, 'WELCOME', [], dedup).catch(() => {});
         return { user: newUser, is_new: true, admin_role: adminRole };
       }
 
@@ -806,25 +813,27 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
     }
 
     case 'createSession': {
-      if (notificationDatabaseReady(env)) {
-        await sqlTransaction(env,async c=>{
-          const sid=String(payload.clerk_session_id || '');
-          if (sid && (await c.query('SELECT 1 FROM clerk_session_revocations WHERE clerk_session_id=$1',[sid])).rows.length)
-            throw new Error('This Clerk session was revoked. Sign in again.');
-          const user=await c.query("SELECT 1 FROM users WHERE user_id=$1 AND account_status='ACTIVE'",[payload.user_id]);
-          if (!user.rows.length) throw new Error('This account is inactive.');
-          await c.query(`INSERT INTO sessions (session_id_hash,user_id,created_at,expires_at,revoked_at,clerk_session_id)
-            VALUES ($1,$2,$3,$4,'',$5) ON CONFLICT (session_id_hash) DO NOTHING`,
-            [payload.session_id_hash,payload.user_id,nowIso(),payload.expires_at,sid]);
-        });
-        return {created:true};
+      const sid = String(payload.clerk_session_id || '');
+      if (sid && notificationDatabaseReady(env)) {
+        const revoked = await sqlOne(
+          env,
+          'SELECT 1 AS revoked FROM clerk_session_revocations WHERE clerk_session_id = $1 LIMIT 1',
+          [sid]
+        ).catch(() => null);
+        if (revoked) throw new Error('This session was revoked. Sign in again.');
       }
+      const userRow = await sqlOne(
+        env,
+        "SELECT 1 AS active FROM users WHERE user_id = $1 AND account_status = 'ACTIVE' LIMIT 1",
+        [payload.user_id]
+      );
+      if (!userRow) throw new Error('This account is inactive.');
       await sqlQuery(
         env,
-        `INSERT INTO sessions (session_id_hash, user_id, created_at, expires_at, revoked_at)
-         VALUES ($1, $2, $3, $4, '')
+        `INSERT INTO sessions (session_id_hash, user_id, created_at, expires_at, revoked_at, clerk_session_id)
+         VALUES ($1, $2, $3, $4, '', $5)
          ON CONFLICT (session_id_hash) DO NOTHING`,
-        [payload.session_id_hash, payload.user_id, nowIso(), payload.expires_at]
+        [payload.session_id_hash, payload.user_id, nowIso(), payload.expires_at, sid]
       );
       return { created: true };
     }
@@ -1556,8 +1565,8 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
           `UPDATE users SET role = 'PREMIUM', updated_at = $1 WHERE user_id = $2 AND account_status = 'ACTIVE' AND role = 'USER'`,
           [now, payRec.user_id]
         );
-        await queueEmailInternal(env, payRec.user_id, 'PAYMENT_CONFIRMATION', [], `PAYCONF_${paymentId}`, 1);
-        await enqueueTransactional(env, payRec.user_id, 'PAYMENT_CONFIRMATION', paymentId);
+        await queueEmailInternal(env, payRec.user_id, 'PAYMENT_CONFIRMATION', [], `PAYCONF_${paymentId}`, 1).catch(() => false);
+        await enqueueTransactional(env, payRec.user_id, 'PAYMENT_CONFIRMATION', paymentId).catch(() => false);
         return {
           payment: updatedPay,
           subscription: linkedSubscription,
@@ -1609,10 +1618,10 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
       );
 
       const dedup = `PAYCONF_${paymentId}`;
-      await queueEmailInternal(env, payRec.user_id, 'PAYMENT_CONFIRMATION', [], dedup, 1);
-      await enqueueTransactional(env, payRec.user_id, 'PAYMENT_CONFIRMATION', paymentId);
+      await queueEmailInternal(env, payRec.user_id, 'PAYMENT_CONFIRMATION', [], dedup, 1).catch(() => false);
+      await enqueueTransactional(env, payRec.user_id, 'PAYMENT_CONFIRMATION', paymentId).catch(() => false);
       const userObj = await sqlOne(env, 'SELECT user_id, email, full_name FROM users WHERE user_id = $1 LIMIT 1', [payRec.user_id]);
-      if (userObj) await tryImmediateEmailSend(env, userObj, 'PAYMENT_CONFIRMATION', [], dedup);
+      if (userObj) await tryImmediateEmailSend(env, userObj, 'PAYMENT_CONFIRMATION', [], dedup).catch(() => {});
 
       return { payment: updatedPay, subscription: subRecord, idempotent: false };
     }

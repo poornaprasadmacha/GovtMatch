@@ -61,9 +61,17 @@ export async function onRequestGet({ request, env, waitUntil }) {
       ({ job_id, job_title, application_start_date, application_end_date }));
   const completion = computeProfileCompletion(profileBundle);
 
+  const genderKey = String(profileBundle?.profile?.gender || '').trim().toLowerCase();
+  const avatar = ['male', 'female'].includes(genderKey) ? genderKey : (auth.actor.avatar || 'tiger');
   return jsonResponse({
     data: {
-      user: profileBundle?.user || auth.actor,
+      user: {
+        ...(profileBundle?.user || auth.actor),
+        avatar,
+        admin_role: auth.actor.admin_role || null,
+        is_premium: isPremium,
+      },
+      profile: profileBundle?.profile || null,
       subscription: profileBundle?.subscription || { status: 'NONE', is_active: false },
       is_premium: isPremium,
       profile_completion: completion,

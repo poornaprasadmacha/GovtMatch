@@ -4,13 +4,13 @@
  * third-party tokens and cookie lifecycles stay encapsulated away from UI views.
  */
 
-import { apiRequest, getConfig, readSwrCache, writeSwrCache, removeSwrCache } from './api.js?v=20261230b';
+import { apiRequest, getConfig, readSwrCache, writeSwrCache, removeSwrCache } from './api.js?v=20261230c';
 import {
   loadAuthProvider,
   prefetchAuthProvider,
-  buildAuthAppearance,
+  mountFirstPartyAuthForm,
   mountLegacyGoogleButton,
-} from './auth-provider.js?v=20261230b';
+} from './auth-provider.js?v=20261230c';
 
 const USER_HINT_KEY = 'gm_user_hint_v1';
 const USER_HINT_MAX_AGE_MS = 5 * 60 * 1000;
@@ -53,14 +53,14 @@ export async function getSessionState(signal = AbortSignal.timeout?.(15000)) {
 export async function logoutUser(redirectTo = '/login') {
   try {
     if (localStorage.getItem('gm_push_device_v1') === '1') {
-      await (await import('./push-notifications.js?v=20261230b')).forgetLocalDevice();
+      await (await import('./push-notifications.js?v=20261230c')).forgetLocalDevice();
     }
   } catch {}
   removeSwrCache(USER_HINT_KEY);
   try {
     await apiRequest('/api/auth/logout', { method: 'POST' });
   } catch {
-    const { showToast } = await import('./utils.js?v=20261230b');
+    const { showToast } = await import('./utils.js?v=20261230c');
     showToast('Couldn\u2019t sign out. Check your connection and try again.', 'error');
     return;
   }
@@ -128,56 +128,63 @@ function showAuthError(el, message) {
     INVALID_CLERK_TOKEN: 'Your sign-in expired. Please try again.',
     CLERK_PROFILE_ERROR: 'We couldn\u2019t confirm your account. Please sign in again.',
   };
-  el.firstElementChild.textContent = friendly[message?.code] || 'We couldn\u2019t sign you in. Please try again.';
+  el.firstElementChild.textContent = friendly[message?.code] || message?.message || 'We couldn\u2019t sign you in. Please try again.';
   el.querySelector('button').onclick = () => location.reload();
 }
 
-let exchangeInFlight = false;
-async function exchangeClerkSession(client, statusEl, adminLogin, next) {
-  if (exchangeInFlight) return;
-  exchangeInFlight = true;
-  let timeout;
-  const controller = new AbortController();
-  try {
-    if (statusEl) statusEl.replaceChildren();
-    const finish = async () => {
-      const token = await client.session.getToken({ skipCache: true });
-      if (!token || controller.signal.aborted) throw new Error('Session unavailable. Please sign in again.');
-      return apiRequest('/api/auth/clerk', {
-        method: 'POST',
-        signal: controller.signal,
-        body: JSON.stringify({ token, admin_login: adminLogin }),
-      });
-    };
-    const res = await Promise.race([finish(), new Promise((_, reject) => {
-      timeout = setTimeout(() => {
-        controller.abort();
-        reject(new Error('Sign-in took too long. Please try again.'));
-      }, 25000);
-    })]);
-    if (!res.data?.user) throw new Error('Unable to open your account. Please try again.');
-    setCachedUserHint(res.data.user);
-    // Avoid a redundant /api/auth/session roundtrip when the server's Set-Cookie header already populated gm_csrf.
-    if (typeof document === 'undefined' || !document.cookie.includes('gm_csrf=')) {
-      const current = await getSessionState(controller.signal);
-      if (!current.authenticated || current.user?.user_id !== res.data.user.user_id) {
-        throw new Error('We couldn\u2019t open your dashboard. Please try again.');
+let exchangePromise = null;
+async function exchangeClerkSession(client, statusEl, adminLogin, next, sessionOverride = null) {
+  if (exchangePromise) return exchangePromise;
+  exchangePromise = (async () => {
+    let timeout;
+    const controller = new AbortController();
+    try {
+      if (statusEl) {
+        statusEl.innerHTML = '<div class="alert alert--info" role="status">Opening your dashboard\u2026</div>';
       }
+      const activeSession = sessionOverride || client?.session;
+      if (!activeSession || typeof activeSession.getToken !== 'function') {
+        throw new Error('Session unavailable. Please sign in again.');
+      }
+      const finish = async () => {
+        const token = await activeSession.getToken({ skipCache: true });
+        if (!token || controller.signal.aborted) throw new Error('Session unavailable. Please sign in again.');
+        return apiRequest('/api/auth/clerk', {
+          method: 'POST',
+          signal: controller.signal,
+          body: JSON.stringify({ token, admin_login: adminLogin }),
+        });
+      };
+      const res = await Promise.race([finish(), new Promise((_, reject) => {
+        timeout = setTimeout(() => {
+          controller.abort();
+          reject(new Error('Sign-in took too long. Please try again.'));
+        }, 25000);
+      })]);
+      if (!res.data?.user) throw new Error('Unable to open your account. Please try again.');
+      setCachedUserHint(res.data.user);
+      if (typeof document === 'undefined' || !document.cookie.includes('gm_csrf=')) {
+        const current = await getSessionState(controller.signal);
+        if (!current.authenticated || current.user?.user_id !== res.data.user.user_id) {
+          throw new Error('We couldn\u2019t open your dashboard. Please try again.');
+        }
+      }
+      location.replace(adminLogin ? '/admin' : (res.data.is_new ? '/dashboard' : next || '/dashboard'));
+    } catch (err) {
+      exchangePromise = null;
+      showAuthError(statusEl, err);
+      if (statusEl && typeof client?.signOut === 'function') {
+        const change = document.createElement('button');
+        change.className = 'btn btn--ghost';
+        change.textContent = 'Use another account';
+        change.onclick = () => client.signOut({ redirectUrl: adminLogin ? '/admin/login' : '/login' });
+        statusEl.append(change);
+      }
+    } finally {
+      clearTimeout(timeout);
     }
-    location.replace(adminLogin ? '/admin' : (res.data.is_new ? '/dashboard' : next || '/dashboard'));
-  } catch (err) {
-    exchangeInFlight = false;
-    showAuthError(statusEl, err);
-    if (statusEl) {
-      const change = document.createElement('button');
-      change.className = 'btn btn--ghost';
-      change.textContent = 'Use another account';
-      change.onclick = () => client.signOut({ redirectUrl: adminLogin ? '/admin/login' : '/login' });
-      statusEl.append(change);
-    }
-  } finally {
-    clearTimeout(timeout);
-  }
+  })();
+  return exchangePromise;
 }
 
 export async function initClerkSignIn({ buttonContainerId, statusContainerId, adminLogin = false, signUp = false, config: preloadedConfig = null }) {
@@ -187,52 +194,79 @@ export async function initClerkSignIn({ buttonContainerId, statusContainerId, ad
   if (!config) return showAuthError(statusEl);
 
   if (config.clerk_publishable_key) {
-    try {
+    const next = safeNext(new URLSearchParams(window.location?.search || '').get('next'));
+    const suffix = next ? '?next=' + encodeURIComponent(next) : '';
+    const returnPath = adminLogin ? '/admin/login' : '/login';
+    const callback = returnPath + '?complete=1' + (next ? '&next=' + encodeURIComponent(next) : '');
+    const ready = (session) => session && (!session.status || session.status === 'active');
+
+    const loadClient = async () => {
       let timeout;
-      const client = await Promise.race([
+      return Promise.race([
         loadAuthProvider(config.clerk_publishable_key, config.clerk_frontend_api),
         new Promise((_, reject) => {
           timeout = setTimeout(() => reject(new Error('Sign-in took too long to load.')), 20000);
         }),
       ]).finally(() => clearTimeout(timeout));
-      if (statusEl) statusEl.innerHTML = '';
+    };
 
-      const next = safeNext(new URLSearchParams(window.location?.search || '').get('next'));
-      const suffix = next ? '?next=' + encodeURIComponent(next) : '';
-      const returnPath = adminLogin ? '/admin/login' : '/login';
-      const callback = returnPath + '?complete=1' + (next ? '&next=' + encodeURIComponent(next) : '');
-      const ready = (session) => session && (!session.status || session.status === 'active');
+    const isOAuthCallback = new URLSearchParams(window.location?.search || '').has('complete')
+      || String(window.location?.hash || '').includes('sso-callback');
+
+    if (isOAuthCallback && statusEl) {
+      statusEl.innerHTML = '<div class="alert alert--info" role="status">Completing sign-in\u2026</div>';
+    } else if (container && !isOAuthCallback) {
+      // Paint clean first-party GovtMatch UI immediately at 0ms before SDK network finish.
+      mountFirstPartyAuthForm({
+        container,
+        statusEl,
+        getClient: loadClient,
+        signUp,
+        adminLogin,
+        callback,
+        suffix,
+        onAuthenticated: (client) => exchangeClerkSession(client, statusEl, adminLogin, next, client?.session),
+      });
+    }
+
+    try {
+      const client = await loadClient();
+      if (isOAuthCallback && typeof client.handleRedirectCallback === 'function' && !ready(client.session)) {
+        await client.handleRedirectCallback({ afterSignInUrl: callback, afterSignUpUrl: callback }).catch(() => {});
+      }
 
       if (ready(client.session)) {
         container?.replaceChildren();
-        await exchangeClerkSession(client, statusEl, adminLogin, next);
+        await exchangeClerkSession(client, statusEl, adminLogin, next, client.session);
         return;
       }
 
-      // Exchange in-page email/OTP authentications immediately without reloading /login?complete=1.
-      let completing = false;
-      client.addListener(({ session }) => {
-        if (!completing && ready(session)) {
-          completing = true;
-          container?.replaceChildren();
-          exchangeClerkSession(client, statusEl, adminLogin, next);
-        }
-      });
+      if (isOAuthCallback && container) {
+        if (statusEl) statusEl.replaceChildren();
+        mountFirstPartyAuthForm({
+          container,
+          statusEl,
+          getClient: async () => client,
+          signUp,
+          adminLogin,
+          callback,
+          suffix,
+          onAuthenticated: (c) => exchangeClerkSession(c, statusEl, adminLogin, next, c?.session),
+        });
+      }
 
-      const mount = signUp ? client.mountSignUp : client.mountSignIn;
-      if (!container || typeof mount !== 'function') throw new Error('Sign-in is unavailable. Please try again.');
-      container.innerHTML = '';
-      mount.call(client, container, {
-        routing: 'hash',
-        forceRedirectUrl: callback,
-        ...(signUp
-          ? { signInUrl: '/login' + suffix, signInForceRedirectUrl: callback }
-          : { signUpUrl: '/signup' + suffix, signUpForceRedirectUrl: callback }),
-        appearance: buildAuthAppearance(adminLogin),
-      });
+      if (typeof client.addListener === 'function') {
+        let completing = false;
+        client.addListener(({ session }) => {
+          if (!completing && !exchangePromise && ready(session)) {
+            completing = true;
+            exchangeClerkSession(client, statusEl, adminLogin, next, session);
+          }
+        });
+      }
       return;
     } catch (err) {
-      if (container) container.innerHTML = '';
+      if (isOAuthCallback && container) container.innerHTML = '';
       showAuthError(statusEl, err);
       return;
     }
@@ -244,7 +278,7 @@ export async function initClerkSignIn({ buttonContainerId, statusContainerId, ad
       clientId: config.google_client_id,
       onCredential: async (response) => {
         try {
-          if (statusEl) statusEl.replaceChildren();
+          if (statusEl) statusEl.innerHTML = '<div class="alert alert--info" role="status">Signing you in\u2026</div>';
           const res = await apiRequest('/api/auth/google', {
             method: 'POST',
             body: JSON.stringify({ credential: response.credential, admin_login: adminLogin }),

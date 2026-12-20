@@ -1,13 +1,13 @@
-import { hasPremium, renderAvatar, renderMembershipBadge } from './account.js?v=20261230b';
+import { hasPremium, renderAvatar, renderMembershipBadge } from './account.js?v=20261230c';
 /**
  * GovtMatch - Settings-Style Profile, Saved Jobs, Applications & Preferences
  */
 
-import { apiRequest, getConfig } from './api.js?v=20261230b';
-import { requireUserSession, logoutUser } from './auth.js?v=20261230b';
-import { mountUserShell, renderJobCard, renderEmptyState, iconSvg } from './components.js?v=20261230b';
-import { canOfferInstall, isStandaloneMode, triggerPwaInstall } from './pwa.js?v=20261230b';
-import { esc, safeJson, formatDate, showToast, confirmAction } from './utils.js?v=20261230b';
+import { apiRequest, getConfig } from './api.js?v=20261230c';
+import { requireUserSession, logoutUser, setCachedUserHint } from './auth.js?v=20261230c';
+import { mountUserShell, renderJobCard, renderEmptyState, iconSvg } from './components.js?v=20261230c';
+import { canOfferInstall, isStandaloneMode, triggerPwaInstall } from './pwa.js?v=20261230c';
+import { esc, safeJson, formatDate, showToast, confirmAction } from './utils.js?v=20261230c';
 
 export async function initProfilePage({ session, read = apiRequest } = {}) {
   session ||= await requireUserSession();
@@ -18,10 +18,18 @@ export async function initProfilePage({ session, read = apiRequest } = {}) {
   try {
     const res = await read('/api/user/profile');
     const { user, profile, qualifications = [], experience = [], certifications = [], subscription } = res.data;
-    const member = { ...session.user, avatar: profile?.gender?.toLowerCase() || session.user.avatar };
+    const rawGender = String(profile?.gender || '').trim().toLowerCase();
+    const avatarKey = ['male', 'female'].includes(rawGender) ? rawGender : 'tiger';
+    const isPremiumMember = Boolean(hasPremium(session.user) || subscription?.is_active);
+    const member = { ...session.user, avatar: avatarKey, is_premium: isPremiumMember };
+    setCachedUserHint(member);
+    if (member.is_premium !== Boolean(session.user.is_premium) || member.avatar !== session.user.avatar) {
+      mountUserShell({ activePage: 'profile', user: member, onLogout: () => logoutUser(), demoMode: session.demo_mode });
+    }
     const showInstall = !isStandaloneMode() && canOfferInstall();
 
     root.innerHTML = `
+      <div class="profile-page ${hasPremium(member) ? 'profile-page--gold' : ''}">
       <section class="profile-intro ${hasPremium(member) ? 'profile-intro--gold' : ''}">
         ${renderAvatar(member)}
         <div class="profile-identity">
@@ -34,6 +42,14 @@ export async function initProfilePage({ session, read = apiRequest } = {}) {
       </section>
 
       <div class="settings-group">
+        <div class="settings-row settings-row--avatar">
+          <span class="settings-row__left">${iconSvg('icon-user', 'icon icon--sm')}<span><span class="settings-row__label">Gender &amp; Avatar</span><div class="settings-row__meta">Male, Female or Tiger avatar when unspecified</div></span></span>
+          <select id="profile-gender-select" class="form-control form-control--compact" aria-label="Profile gender for avatar" style="width:auto;min-width:136px;">
+            <option value="" ${!['Male', 'Female'].includes(profile?.gender) ? 'selected' : ''}>Tiger (Not set)</option>
+            <option value="Male" ${profile?.gender === 'Male' ? 'selected' : ''}>Male</option>
+            <option value="Female" ${profile?.gender === 'Female' ? 'selected' : ''}>Female</option>
+          </select>
+        </div>
         <a href="/onboarding?step=0" class="settings-row">
           <span class="settings-row__left">${iconSvg('icon-user', 'icon icon--sm')}<span><span class="settings-row__label">Personal Details</span><div class="settings-row__meta">${esc(profile?.central_category || 'Not set')} &middot; ${esc(profile?.domicile_state || 'State not set')}</div></span></span>
           ${iconSvg('icon-chevron-right', 'icon icon--sm')}
@@ -105,7 +121,46 @@ export async function initProfilePage({ session, read = apiRequest } = {}) {
           <a href="/privacy">Privacy Policy</a> &middot; <a href="/terms">Terms</a>
         </div>
       </div>
+      </div>
     `;
+
+    const genderSelect = document.getElementById('profile-gender-select');
+    genderSelect?.addEventListener('change', async () => {
+      const nextGender = genderSelect.value;
+      genderSelect.disabled = true;
+      try {
+        await apiRequest('/api/user/profile', {
+          method: 'PUT',
+          body: JSON.stringify({
+            date_of_birth: profile?.date_of_birth || '',
+            gender: nextGender,
+            nationality: profile?.nationality || 'Indian',
+            domicile_state: profile?.domicile_state || '',
+            central_category: profile?.central_category || '',
+            state_category: profile?.state_category || '',
+            obc_ncl_status: profile?.obc_ncl_status || '',
+            pwbd_status: profile?.pwbd_status || 'NO',
+            disability_category: profile?.disability_category || '',
+            ex_serviceman: profile?.ex_serviceman || 'NO',
+            government_employee: profile?.government_employee || 'NO',
+            departmental_candidate: profile?.departmental_candidate || 'NO',
+          }),
+        });
+        if (profile) profile.gender = nextGender;
+        const nextAvatar = ['male', 'female'].includes(nextGender.toLowerCase()) ? nextGender.toLowerCase() : 'tiger';
+        const updatedMember = { ...member, avatar: nextAvatar };
+        setCachedUserHint(updatedMember);
+        mountUserShell({ activePage: 'profile', user: updatedMember, onLogout: () => logoutUser(), demoMode: session.demo_mode });
+        const intro = root.querySelector('.profile-intro');
+        const oldAvatar = intro?.querySelector('.member-avatar');
+        if (oldAvatar) oldAvatar.outerHTML = renderAvatar(updatedMember);
+        showToast('Avatar updated.', 'success');
+      } catch (err) {
+        showToast(err.message || 'Couldn\u2019t update gender.', 'error');
+      } finally {
+        genderSelect.disabled = false;
+      }
+    });
 
     document.getElementById('profile-install-btn')?.addEventListener('click', () => triggerPwaInstall());
     document.getElementById('profile-logout-btn')?.addEventListener('click', () => logoutUser());
@@ -284,7 +339,7 @@ export async function initPreferencesPage({ session, read = apiRequest } = {}) {
   mountUserShell({ activePage: 'preferences', user: session.user, onLogout: () => logoutUser(), demoMode: session.demo_mode });
 
   const root = document.getElementById('preferences-root');
-  const { mountNotificationPreferences } = await import('./notification-preferences.js?v=20261230b');
+  const { mountNotificationPreferences } = await import('./notification-preferences.js?v=20261230c');
   if (await mountNotificationPreferences(root, config, read)) return;
   const res = await apiRequest('/api/user/preferences');
   const pref = res.data || {};

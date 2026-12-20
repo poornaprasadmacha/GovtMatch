@@ -1,5 +1,5 @@
-import { apiRequest } from './api.js?v=20261230b';
-import { showToast } from './utils.js?v=20261230b';
+import { apiRequest } from './api.js?v=20261230c';
+import { showToast } from './utils.js?v=20261230c';
 const FLAG='gm_push_device_v1';
 let clientPromise;
 export async function requestPushPermission() {

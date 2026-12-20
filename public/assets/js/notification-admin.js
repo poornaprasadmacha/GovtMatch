@@ -1,5 +1,5 @@
-import { apiRequest } from './api.js?v=20261230b';
-import { esc, showToast } from './utils.js?v=20261230b';
+import { apiRequest } from './api.js?v=20261230c';
+import { esc, showToast } from './utils.js?v=20261230c';
 const labels={NEW_JOB:'New jobs',DEADLINE:'Application deadlines',CORRECTION:'Correction windows',ADMIT_CARD:'Admit cards',EXAM_DATE:'Exam dates',ANSWER_KEY:'Answer keys',RESULT:'Results',SHORTLIST:'Shortlists',DOCUMENT_VERIFICATION:'Document verification',INTERVIEW:'Interviews',ANNOUNCEMENT:'Official announcements',OTHER:'Other updates'};
 const parse=v=>{try{return JSON.parse(v || '[]');}catch{return [];}};
 const api=body=>apiRequest('/api/admin/notification-system',{method:'POST',body:JSON.stringify(body)}).then(r=>r.data);

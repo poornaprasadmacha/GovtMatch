@@ -362,8 +362,9 @@ dialog:has(.notification-preview) { max-width:95vw; border:1px solid var(--borde
   width: fit-content;
   max-width: calc(100% - 40px);
   display: flex;
-  gap: 4px;
-  background: #e3edee;
+  gap: 6px;
+  background: #E8F1F1;
+  border: 1px solid var(--border-teal);
   border-radius: 12px;
 }
 .view-switch a {
@@ -376,9 +377,10 @@ dialog:has(.notification-preview) { max-width:95vw; border:1px solid var(--borde
   color: var(--navy);
   text-align: center;
   border-radius: 9px;
+  border: 1px solid transparent;
 }
-.view-switch a:hover { background: #fff; }
-.view-switch a[aria-current] { background: var(--primary-dark); color: #fff; }
+.view-switch a:hover { background: #FFFFFF; border-color: var(--border-strong); }
+.view-switch a[aria-current] { background: var(--primary-dark); color: #FFFFFF; border-color: var(--primary-dark); }
 .dashboard-welcome, .profile-intro {
   display: flex;
   gap: 16px;
@@ -390,8 +392,22 @@ dialog:has(.notification-preview) { max-width:95vw; border:1px solid var(--borde
   background: linear-gradient(112deg, #e2f5f1, #f9fdfd 70%);
 }
 .profile-intro--gold, .dashboard-welcome--gold {
-  border-color: #e7ca80;
-  background: linear-gradient(117deg,#ffedb5,#fff9eb 50%,#fffdf6 76%,#fcebb8);
+  border-color: #D4A024;
+  background: linear-gradient(120deg, #FDE68A 0%, #FEF3C7 45%, #FFFDF5 100%);
+}
+.dash-summary-banner--gold {
+  background: linear-gradient(135deg, #102A43 0%, #8F5D09 100%);
+  border-color: #D4A024;
+}
+.profile-page--gold .settings-group {
+  border-color: #E6C36A;
+  background-color: #FFFDF7;
+}
+.profile-page--gold .settings-row {
+  border-bottom-color: #F3E3B3;
+}
+.profile-page--gold .settings-row:hover {
+  background-color: #FEF7E0;
 }
 .profile-intro .member-avatar, .dashboard-welcome .member-avatar {
   width: 68px;

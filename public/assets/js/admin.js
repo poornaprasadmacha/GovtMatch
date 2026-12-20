@@ -2,10 +2,10 @@
  * GovtMatch - Complete Administration Portal Controller
  */
 
-import { apiRequest, getConfig } from './api.js?v=20261230b';
-import { requireAdminSession, logoutUser } from './auth.js?v=20261230b';
-import { mountAdminShell, renderEligibilityBadge } from './components.js?v=20261230b';
-import { esc, formatDate, showToast, confirmAction, safeJson } from './utils.js?v=20261230b';
+import { apiRequest, getConfig } from './api.js?v=20261230c';
+import { requireAdminSession, logoutUser } from './auth.js?v=20261230c';
+import { mountAdminShell, renderEligibilityBadge } from './components.js?v=20261230c';
+import { esc, formatDate, showToast, confirmAction, safeJson } from './utils.js?v=20261230c';
 
 export async function initAdminPage(pageKey, pageTitle) {
   const [session, config] = await Promise.all([requireAdminSession(), getConfig().catch(() => ({}))]);
@@ -24,16 +24,16 @@ export async function initAdminPage(pageKey, pageTitle) {
   try {
     if (pageKey === 'overview') await renderOverview(root);
     else if (pageKey === 'exam-analytics') {
-      const { renderExamAnalytics } = await import('./exam-admin.js?v=20261230b');
+      const { renderExamAnalytics } = await import('./exam-admin.js?v=20261230c');
       await renderExamAnalytics(root);
     }
     else if (pageKey === 'notifications') await renderNotifications(root);
     else if (pageKey === 'import-notifications') {
-      const { renderNotificationImport } = await import('./notification-import.js?v=20261230b');
+      const { renderNotificationImport } = await import('./notification-import.js?v=20261230c');
       renderNotificationImport(root);
     }
     else if (pageKey === 'review-notification') {
-      const { renderNotificationReview } = await import('./notification-review.js?v=20261230b');
+      const { renderNotificationReview } = await import('./notification-review.js?v=20261230c');
       await renderNotificationReview(root);
     }
     else if (pageKey === 'add-notification' || pageKey === 'edit-notification') await renderNotificationWizard(root, config);
@@ -945,7 +945,7 @@ async function renderAdminUpdates(root, config) {
 }
 
 async function renderEmails(root) {
-  const { mountNotificationAdmin } = await import('./notification-admin.js?v=20261230b');
+  const { mountNotificationAdmin } = await import('./notification-admin.js?v=20261230c');
   if (await mountNotificationAdmin(root)) return;
   const res = await apiRequest('/api/admin/email-queue');
   const { queue = [], logs = [], remaining_daily_quota } = res.data;

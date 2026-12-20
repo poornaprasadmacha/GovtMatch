@@ -2,10 +2,10 @@
  * GovtMatch - Simplified 5-Step Mobile-First Eligibility Setup
  */
 
-import { apiRequest, getConfig } from './api.js?v=20261230b';
-import { requireUserSession, logoutUser } from './auth.js?v=20261230b';
-import { mountUserShell } from './components.js?v=20261230b';
-import { esc, safeJson, showToast } from './utils.js?v=20261230b';
+import { apiRequest, getConfig } from './api.js?v=20261230c';
+import { requireUserSession, logoutUser, setCachedUserHint } from './auth.js?v=20261230c';
+import { mountUserShell } from './components.js?v=20261230c';
+import { esc, safeJson, showToast } from './utils.js?v=20261230c';
 
 const STEPS = [
   '1. Personal',
@@ -174,6 +174,8 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
             method: 'PUT',
             body: JSON.stringify(state.preferences),
           });
+          const gKey = String(state.personal.gender || '').toLowerCase();
+          setCachedUserHint({ ...session.user, avatar: ['male', 'female'].includes(gKey) ? gKey : 'tiger' });
           showToast('Profile saved.', 'success');
           window.location.href = '/dashboard';
         } else {
@@ -182,6 +184,8 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
               method: 'PUT',
               body: JSON.stringify({ ...state.personal, ...state.category }),
             });
+            const gKey = String(state.personal.gender || '').toLowerCase();
+            setCachedUserHint({ ...session.user, avatar: ['male', 'female'].includes(gKey) ? gKey : 'tiger' });
           }
           currentStep++;
           render();
@@ -218,17 +222,17 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
         <div class="form-group"><label class="form-label" for="ob-central-cat">Category</label>
           <select id="ob-central-cat" class="form-control">${cats.map((c) => `<option value="${esc(c.code)}" ${state.category.central_category === c.code ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select>
         </div>
+        <div class="form-group"><label class="form-label" for="ob-gender">Gender</label>
+          <select id="ob-gender" class="form-control">
+            <option value="">Prefer not to say (Tiger avatar)</option>
+            ${['Female', 'Male', 'Other'].map((g) => `<option value="${g}" ${state.personal.gender === g ? 'selected' : ''}>${g}</option>`).join('')}
+          </select>
+        </div>
       </div>
       <details class="accordion">
         <summary>Optional Category &amp; Special Details</summary>
         <div class="accordion__body">
           <div class="form-row">
-            <div class="form-group"><label class="form-label" for="ob-gender">Gender</label>
-              <select id="ob-gender" class="form-control">
-                <option value="">Select</option>
-                ${['Female', 'Male', 'Other'].map((g) => `<option value="${g}" ${state.personal.gender === g ? 'selected' : ''}>${g}</option>`).join('')}
-              </select>
-            </div>
             <div class="form-group"><label class="form-label" for="ob-nationality">Nationality</label>
               <select id="ob-nationality" class="form-control">
                 <option value="Indian" ${state.personal.nationality === 'Indian' ? 'selected' : ''}>Indian</option>

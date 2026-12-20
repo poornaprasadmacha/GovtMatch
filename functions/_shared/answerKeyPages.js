@@ -4,7 +4,7 @@ import { getCanonicalBase } from './seoCatalog.js';
 import { buildBreadcrumbSchema, buildOrganizationSchema, buildWebSiteSchema } from './structuredData.js';
 
 const ROOT = '/answer-key-calculator';
-const VERSION = '20261230b';
+const VERSION = '20261230c';
 const esc = escapeHtml;
 const authorities = {
   'Staff Selection Commission': { url: 'https://ssc.gov.in', slug: 'ssc' },

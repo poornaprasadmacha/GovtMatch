@@ -1,9 +1,9 @@
-import { mountPublicShell } from './components.js?v=20261230b';
-import { getCachedUserHint, getSessionState } from './auth.js?v=20261230b';
-import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261230b';
-import { renderCbtScorecard } from './cbt-scorecard.js?v=20261230b';
-import { findCalculator, isCompatibleCalculator, matchCalculator } from './answer-key-catalog.js?v=20261230b';
-import { isDigiAlmSheetUrl } from './response-sheet-providers.js?v=20261230b';
+import { mountPublicShell } from './components.js?v=20261230c';
+import { getCachedUserHint, getSessionState } from './auth.js?v=20261230c';
+import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261230c';
+import { renderCbtScorecard } from './cbt-scorecard.js?v=20261230c';
+import { findCalculator, isCompatibleCalculator, matchCalculator } from './answer-key-catalog.js?v=20261230c';
+import { isDigiAlmSheetUrl } from './response-sheet-providers.js?v=20261230c';
 
 async function readSheet(response) {
   const limit = 3 * 1024 * 1024;

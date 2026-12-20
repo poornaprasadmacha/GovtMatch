@@ -1,9 +1,9 @@
-import { hasPremium, renderAvatar, renderMembershipBadge, renderViewSwitcher } from './account.js?v=20261230b';
+import { hasPremium, renderAvatar, renderMembershipBadge, renderViewSwitcher } from './account.js?v=20261230c';
 /**
  * GovtMatch - Reusable UI Shell, SVG Logo, Compact Job Cards & Mobile Navigation
  */
 
-import { esc, formatDate, daysUntil } from './utils.js?v=20261230b';
+import { esc, formatDate, daysUntil } from './utils.js?v=20261230c';
 
 export function iconSvg(id, cls = 'icon') {
   return `<svg class="${esc(cls)}" aria-hidden="true"><use href="/assets/svg/icons.svg#${esc(id)}"></use></svg>`;
@@ -79,7 +79,7 @@ export function mountPublicShell({ activePath = window.location.pathname, user =
       { href: user ? '/dashboard' : '/', label: user ? 'Dashboard' : 'Home' },
       { href: '/jobs', label: 'Jobs' },
       { href: '/updates', label: 'Updates' },
-      hasPremium(user) ? { href: '/membership', label: 'Membership' } : { href: '/pricing', label: 'Premium' },
+      hasPremium(user) ? { href: '/membership', label: 'My membership' } : { href: '/pricing', label: 'Premium' },
     ];
     headerEl.className = 'site-header';
     headerEl.innerHTML = `
@@ -89,6 +89,7 @@ export function mountPublicShell({ activePath = window.location.pathname, user =
           ${navLinks.map((l) => `<a class="site-nav__link" href="${l.href}" ${activePath.replace(/\/$/, '') === l.href.replace(/\/$/, '') ? 'aria-current="page"' : ''}>${esc(l.label)}</a>`).join('')}
         </nav>
         <div class="site-header__actions">
+          ${['ADMIN', 'SUPER_ADMIN'].includes(user?.admin_role) ? `<a href="/admin" class="btn btn--secondary btn--sm mobile-hidden-btn">View as Admin</a>` : ''}
           <a href="/jobs" class="icon-btn" aria-label="Search jobs">${iconSvg('icon-search')}</a>
           <a href="/updates" class="icon-btn" aria-label="Recruitment updates">${iconSvg('icon-bell')}</a>
           ${user
@@ -209,7 +210,7 @@ export function mountUserShell({ activePage = 'dashboard', user = null, onLogout
     `;
     document.getElementById('sidebar-logout-btn')?.addEventListener('click', () => {
       if (onLogout) onLogout();
-      else import('./auth.js?v=20261230b').then(({ logoutUser }) => logoutUser());
+      else import('./auth.js?v=20261230c').then(({ logoutUser }) => logoutUser());
     });
   }
 
@@ -287,7 +288,7 @@ export function mountAdminShell({ activePage = 'overview', user = null, pageTitl
     `;
     document.getElementById('admin-logout-btn')?.addEventListener('click', () => {
       if (onLogout) onLogout();
-      else import('./auth.js?v=20261230b').then(({ logoutUser }) => logoutUser());
+      else import('./auth.js?v=20261230c').then(({ logoutUser }) => logoutUser());
     });
   }
 

@@ -1,5 +1,5 @@
-import { apiRequest } from './api.js?v=20261230b';
-import { esc } from './utils.js?v=20261230b';
+import { apiRequest } from './api.js?v=20261230c';
+import { esc } from './utils.js?v=20261230c';
 
 function label(key) {
   return key.replace(/_json$/, '').replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase());

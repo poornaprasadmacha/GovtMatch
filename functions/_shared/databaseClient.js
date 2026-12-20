@@ -2,6 +2,35 @@ import pg from 'pg';
 import { neon, Client as NeonClient } from '@neondatabase/serverless';
 import { isNeonConfigured } from './neonClient.js';
 
+const bootstrappedUrls = new Map();
+
+export async function ensureAdditiveDatabaseSchema(env) {
+  const key = String(env?.DATABASE_URL || '').trim();
+  if (!key) return false;
+  if (!bootstrappedUrls.has(key)) {
+    const promise = (async () => {
+      const [{ DATABASE_DDL_STATEMENTS }, { NOTIFICATION_DDL }] = await Promise.all([
+        import('./databaseSchema.js'),
+        import('./notificationSchema.js'),
+      ]);
+      const sql = neon(key, { fullResults: true });
+      for (const stmt of [...DATABASE_DDL_STATEMENTS, ...NOTIFICATION_DDL]) {
+        await sql.query(stmt, []);
+      }
+      await sql.query(
+        "INSERT INTO schema_migrations (version, description, applied_at) VALUES ('4.0.0', 'GovtMatch PostgreSQL schema (auto-reconciled)', NOW()::TEXT) ON CONFLICT (version) DO NOTHING",
+        []
+      );
+      return true;
+    })().catch((err) => {
+      bootstrappedUrls.delete(key);
+      throw err;
+    });
+    bootstrappedUrls.set(key, promise);
+  }
+  return bootstrappedUrls.get(key);
+}
+
 // Legacy access is retained only until the operator verifies and approves cutover.
 export function databaseProvider(env = {}) {
   const provider = String(env.DATABASE_PROVIDER || '').trim().toLowerCase();
@@ -83,9 +112,23 @@ export async function sqlTransaction(env, operation) {
 export async function sqlQuery(env, query, params = []) {
   const provider = databaseProvider(env);
   if (provider === 'neon') {
+    const url = String(env.DATABASE_URL);
     try {
-      return await retryTransaction(() => neon(String(env.DATABASE_URL), { fullResults: true }).query(query, params));
+      return await retryTransaction(() => neon(url, { fullResults: true }).query(query, params));
     } catch (error) {
+      if ((error.code === '42P01' || error.code === '42703') && !/schema_migrations/i.test(query)) {
+        let activeError = error;
+        try {
+          await ensureAdditiveDatabaseSchema(env);
+          return await retryTransaction(() => neon(url, { fullResults: true }).query(query, params));
+        } catch (retryError) {
+          activeError = retryError;
+        }
+        if (!activeError.code || /^(08|42|53|57|58)/.test(activeError.code)) {
+          throw Object.assign(new Error('Database temporarily unavailable.', { cause: activeError }), { status: 503, code: 'DATABASE_UNAVAILABLE' });
+        }
+        throw Object.assign(activeError, { status: String(activeError.code).startsWith('23') ? 409 : 400 });
+      }
       // Neon fetch errors do not carry an HTTP status for our route handlers.
       if (!error.code || /^(08|42|53|57|58)/.test(error.code)) {
         throw Object.assign(new Error('Database temporarily unavailable.', { cause: error }), { status: 503, code: 'DATABASE_UNAVAILABLE' });

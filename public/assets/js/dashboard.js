@@ -1,12 +1,12 @@
-import { hasPremium, renderAvatar, renderMembershipBadge } from './account.js?v=20261230b';
+import { hasPremium, renderAvatar, renderMembershipBadge } from './account.js?v=20261230c';
 /**
  * GovtMatch - User Dashboard & Eligible Jobs Controller (Mobile-First Compact)
  */
 
-import { apiRequest } from './api.js?v=20261230b';
-import { requireUserSession, logoutUser } from './auth.js?v=20261230b';
-import { mountUserShell, renderJobCard, renderEmptyState } from './components.js?v=20261230b';
-import { esc, formatDate, showToast } from './utils.js?v=20261230b';
+import { apiRequest } from './api.js?v=20261230c';
+import { requireUserSession, logoutUser, setCachedUserHint } from './auth.js?v=20261230c';
+import { mountUserShell, renderJobCard, renderEmptyState } from './components.js?v=20261230c';
+import { esc, formatDate, showToast } from './utils.js?v=20261230c';
 
 function bindDashboardBookmarks(container, savedSet) {
   container.querySelectorAll('.save-job-btn').forEach((btn) => {
@@ -51,8 +51,14 @@ export async function initDashboard({ session, read = apiRequest } = {}) {
     const comp = d.profile_completion;
     const savedSet = new Set((d.saved_jobs || []).map((x) => x.job_id));
     const firstName = session.user.full_name?.trim().split(/\s+/)[0] || 'Aspirant';
-    const member = { ...session.user, is_premium: d.is_premium ?? session.user.is_premium };
-    const premium = hasPremium(member);
+    const genderKey = String(d.profile?.gender || '').trim().toLowerCase();
+    const avatar = d.user?.avatar || (['male', 'female'].includes(genderKey) ? genderKey : session.user.avatar || 'tiger');
+    const premium = Boolean(d.is_premium || d.subscription?.is_active || hasPremium(session.user));
+    const member = { ...session.user, ...d.user, avatar, is_premium: premium, admin_role: session.user.admin_role ?? d.user?.admin_role ?? null };
+    setCachedUserHint(member);
+    if (member.is_premium !== Boolean(session.user.is_premium) || member.avatar !== session.user.avatar) {
+      mountUserShell({ activePage: 'dashboard', user: member, onLogout: () => logoutUser(), demoMode: session.demo_mode });
+    }
     const expiry = d.subscription?.is_active && d.subscription.expiry_date;
 
     // Avoid duplicating the same job across dashboard sections
@@ -73,7 +79,7 @@ export async function initDashboard({ session, read = apiRequest } = {}) {
         </div>
         <a class="btn btn--primary btn--sm" href="/jobs">Browse jobs</a>
       </section>
-      <div class="dash-summary-banner">
+      <div class="dash-summary-banner ${premium ? 'dash-summary-banner--gold' : ''}">
         <div class="dash-summary-grid">
           <a href="/eligible-jobs" class="dash-summary-item">
             <div class="dash-summary-label">Matches</div>

@@ -2,8 +2,8 @@
  * GovtMatch - Mobile-First Jobs Listing (Bottom Filter Sheet) & Job Details Controller
  */
 
-import { apiRequest, getConfig, fetchSwrJson } from './api.js?v=20261230b';
-import { getSessionState, getCachedUserHint } from './auth.js?v=20261230b';
+import { apiRequest, getConfig, fetchSwrJson } from './api.js?v=20261230c';
+import { getSessionState, getCachedUserHint } from './auth.js?v=20261230c';
 import {
   mountPublicShell,
   renderJobCard,
@@ -11,8 +11,8 @@ import {
   renderEligibilityBadge,
   renderAppStatusBadge,
   iconSvg,
-} from './components.js?v=20261230b';
-import { esc, safeJson, formatDate, debounce, showToast } from './utils.js?v=20261230b';
+} from './components.js?v=20261230c';
+import { esc, safeJson, formatDate, debounce, showToast } from './utils.js?v=20261230c';
 
 export async function initJobsListing() {
   mountPublicShell({ activePath: '/jobs', user: getCachedUserHint() });

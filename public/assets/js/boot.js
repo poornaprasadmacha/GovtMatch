@@ -3,8 +3,8 @@
  * Replaces all inline <script type="module"> blocks so strict script-src 'self' is preserved.
  */
 
-import { mountPublicShell } from './components.js?v=20261230b';
-import { apiRequest, getConfig } from './api.js?v=20261230b';
+import { mountPublicShell } from './components.js?v=20261230c';
+import { apiRequest, getConfig } from './api.js?v=20261230c';
 import {
   getSessionState,
   initClerkSignIn,
@@ -13,9 +13,9 @@ import {
   safeNext,
   showSessionProblem,
   logoutUser,
-} from './auth.js?v=20261230b';
-import { initPwa } from './pwa.js?v=20261230b';
-import { showToast, esc } from './utils.js?v=20261230b';
+} from './auth.js?v=20261230c';
+import { initPwa } from './pwa.js?v=20261230c';
+import { showToast, esc } from './utils.js?v=20261230c';
 
 // Web fonts are decorative. Start rendering with the site's local fallback stack.
 for (const link of document.querySelectorAll('link[data-webfont]')) link.media = 'all';
@@ -23,20 +23,24 @@ const bootTag = document.querySelector('script[src^="/assets/js/boot.js"]');
 const page = bootTag?.dataset.page || '';
 
 async function boot() {
-  try { if (localStorage.getItem('gm_push_device_v1')==='1' || new URL(location.href).searchParams.has('gm_delivery')) import('./push-notifications.js?v=20261230b').then(m=>m.resumePush()).catch(()=>{}); } catch {}
+  try { if (localStorage.getItem('gm_push_device_v1')==='1' || new URL(location.href).searchParams.has('gm_delivery')) import('./push-notifications.js?v=20261230c').then(m=>m.resumePush()).catch(()=>{}); } catch {}
   initPwa();
   if (page === 'home') {
+    const main = document.querySelector('main');
+    const hinted = Boolean(getCachedUserHint());
+    if (hinted && main) main.style.visibility = 'hidden';
     const [session, { initHomepage }] = await Promise.all([
       getSessionState(),
-      import('./app.js?v=20261230b'),
+      import('./app.js?v=20261230c'),
     ]);
     if (session.authenticated) return location.replace('/dashboard');
+    if (main) main.style.visibility = '';
     await initHomepage(session);
   } else if (page === 'jobs') {
-    const { initJobsListing } = await import('./jobs.js?v=20261230b');
+    const { initJobsListing } = await import('./jobs.js?v=20261230c');
     await initJobsListing();
   } else if (page === 'job') {
-    const { initJobDetails } = await import('./jobs.js?v=20261230b');
+    const { initJobDetails } = await import('./jobs.js?v=20261230c');
     await initJobDetails();
   } else if (page === 'login' || page === 'signup') {
     const accessPath = page === 'signup' ? '/signup' : '/login';
@@ -79,15 +83,15 @@ async function boot() {
       });
     }
   } else if (document.getElementById('app-topbar') && page !== 'updates') {
-    const { initAccountNavigation } = await import('./account-navigation.js?v=20261230b');
+    const { initAccountNavigation } = await import('./account-navigation.js?v=20261230c');
     await initAccountNavigation();
   } else if (page === 'score-analyzer') {
-    await import('./answer-key-calculator.js?v=20261230b');
+    await import('./answer-key-calculator.js?v=20261230c');
   } else if (page === 'updates') {
-    const { initUpdatesPage } = await import('./notifications.js?v=20261230b');
+    const { initUpdatesPage } = await import('./notifications.js?v=20261230c');
     await initUpdatesPage();
   } else if (page === 'pricing') {
-    const { initPricingPage } = await import('./payments.js?v=20261230b');
+    const { initPricingPage } = await import('./payments.js?v=20261230c');
     await initPricingPage();
   } else if (page === 'payment-success') {
     const session = await getSessionState();
@@ -122,16 +126,16 @@ async function boot() {
       }
     });
   } else if (page === 'admin') {
-    const { initAdminPage } = await import('./admin.js?v=20261230b');
+    const { initAdminPage } = await import('./admin.js?v=20261230c');
     await initAdminPage(bootTag.dataset.adminKey, bootTag.dataset.adminTitle);
   } else if (page === 'tool') {
     mountPublicShell({ activePath: '/tools', user: getCachedUserHint() });
-    const { initPublicTools } = await import('./tools.js?v=20261230b');
+    const { initPublicTools } = await import('./tools.js?v=20261230c');
     initPublicTools();
     getSessionState().then((s) => { mountPublicShell({ activePath: '/tools', user: s.user }); }).catch(() => {});
   } else if (page === 'organisations') {
     mountPublicShell({ activePath: '/organisations', user: getCachedUserHint() });
-    const { initOrganisationsDirectory } = await import('./organisations.js?v=20261230b');
+    const { initOrganisationsDirectory } = await import('./organisations.js?v=20261230c');
     initOrganisationsDirectory();
     getSessionState().then((s) => { mountPublicShell({ activePath: '/organisations', user: s.user }); }).catch(() => {});
   } else if (page === 'ssr') {

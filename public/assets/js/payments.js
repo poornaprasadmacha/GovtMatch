@@ -1,12 +1,12 @@
-import { hasPremium, renderMembershipBadge, renderAvatar } from './account.js?v=20261230b';
+import { hasPremium, renderMembershipBadge, renderAvatar } from './account.js?v=20261230c';
 /**
  * GovtMatch - Pricing, Razorpay Checkout & Membership Status
  */
 
-import { apiRequest, getConfig } from './api.js?v=20261230b';
-import { getSessionState, requireUserSession, logoutUser, getCachedUserHint } from './auth.js?v=20261230b';
-import { mountPublicShell, mountUserShell } from './components.js?v=20261230b';
-import { esc, formatDate, showToast } from './utils.js?v=20261230b';
+import { apiRequest, getConfig } from './api.js?v=20261230c';
+import { getSessionState, requireUserSession, logoutUser, getCachedUserHint } from './auth.js?v=20261230c';
+import { mountPublicShell, mountUserShell } from './components.js?v=20261230c';
+import { esc, formatDate, showToast } from './utils.js?v=20261230c';
 
 function loadRazorpaySdk() {
   return new Promise((resolve, reject) => {
@@ -92,14 +92,15 @@ export async function startRazorpayCheckout(planId = 'PLAN_ANNUAL_49', reset = (
 }
 
 export async function initPricingPage() {
-  mountPublicShell({ activePath: '/pricing', user: getCachedUserHint() });
+  const hint = getCachedUserHint();
+  if (hasPremium(hint)) return location.replace('/membership');
+  mountPublicShell({ activePath: '/pricing', user: hint });
   const [, session] = await Promise.all([
     getConfig().catch(() => ({})),
     getSessionState(),
   ]);
-  mountPublicShell({ activePath: '/pricing', user: session.user });
-
   if (hasPremium(session.user)) return location.replace('/membership');
+  mountPublicShell({ activePath: '/pricing', user: session.user });
   const button = document.getElementById('buy-premium-btn');
   if (session.unavailable) {
     button.textContent = 'Retry membership check';
