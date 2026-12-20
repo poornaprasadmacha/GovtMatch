@@ -5,7 +5,7 @@
 
 import { mountPublicShell } from './components.js?v=20261226e';
 import { getConfig, apiRequest } from './api.js?v=20261226e';
-import { getSessionState, initClerkSignIn, getCachedUserHint } from './auth.js?v=20261226e';
+import { getSessionState, initClerkSignIn, getCachedUserHint } from './auth.js?v=20261226g';
 import { initPwa } from './pwa.js?v=20261226e';
 import { showToast } from './utils.js?v=20261226e';
 

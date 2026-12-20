@@ -54,14 +54,15 @@ function parseClerkFrontendApiHost(publishableKey) {
   }
 }
 
-function loadScriptTag(src) {
+function loadScriptTag(src, publishableKey = '') {
   return new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = src;
     script.async = true;
     script.crossOrigin = 'anonymous';
+    if (publishableKey) script.dataset.clerkPublishableKey = publishableKey;
     script.onload = resolve;
-    script.onerror = reject;
+    script.onerror = () => reject(new Error('Unable to load secure sign-in. Please try again.'));
     document.head.appendChild(script);
   });
 }
@@ -69,22 +70,13 @@ function loadScriptTag(src) {
 async function getLoadedClerk(publishableKey, fapiHost) {
   if (clerkInstancePromise) return clerkInstancePromise;
   clerkInstancePromise = (async () => {
-    if (!window.Clerk) {
-      const host = fapiHost || parseClerkFrontendApiHost(publishableKey);
-      const primaryUrl = host
-        ? `https://${host}/npm/@clerk/clerk-js@5/dist/clerk.browser.js`
-        : 'https://cdnjs.cloudflare.com/ajax/libs/clerk-js/5.57.3/clerk.min.js';
-      try {
-        await loadScriptTag(primaryUrl);
-      } catch {
-        await loadScriptTag('https://cdnjs.cloudflare.com/ajax/libs/clerk-js/5.57.3/clerk.min.js');
-      }
-    }
+    const host = fapiHost || parseClerkFrontendApiHost(publishableKey);
+    if (!/^[a-zA-Z0-9.-]+$/.test(host)) throw new Error('Invalid Clerk frontend domain.');
+    if (!window.__internal_ClerkUICtor) await loadScriptTag('https://'+host+'/npm/@clerk/ui@1/dist/ui.browser.js');
+    if (!window.Clerk) await loadScriptTag('https://'+host+'/npm/@clerk/clerk-js@6/dist/clerk.browser.js', publishableKey);
     if (!window.Clerk) throw new Error('Unable to initialize authentication SDK.');
     const clerk = typeof window.Clerk === 'function' ? new window.Clerk(publishableKey) : window.Clerk;
-    if (typeof clerk.load === 'function') {
-      await clerk.load({ publishableKey });
-    }
+    if (typeof clerk.load === 'function') await clerk.load({ publishableKey, ui: { ClerkUI: window.__internal_ClerkUICtor } });
     return clerk;
   })().catch((err) => {
     clerkInstancePromise = null;

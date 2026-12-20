@@ -1,11 +1,20 @@
 name = "govtmatch"
 compatibility_date = "2026-01-01"
+compatibility_flags = ["nodejs_compat"]
 pages_build_output_dir = "public"
 
 [vars]
 APP_URL = "https://govtmatch.ceeras.in"
+CLERK_PUBLISHABLE_KEY = "pk_live_Y2xlcmsuY2VlcmFzLmluJA"
+CLERK_AUTHORIZED_PARTIES = "https://govtmatch.ceeras.in"
 PAYMENT_MODE = "test"
+DATABASE_PROVIDER = "neon"
 SUPPORT_EMAIL = "support@ceeras.in"
 EMAIL_PROVIDER = "resend"
 SENDER_EMAIL = "support@ceeras.in"
 DEMO_MODE = "false"
+
+# Add only after creating a private Standard R2 bucket and approving its costs.
+# [[r2_buckets]]
+# binding = "FILES"
+# bucket_name = "govtmatch-files"
