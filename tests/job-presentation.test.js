@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { jobDisplayTitle, jobAge, jobPay } from '../public/assets/js/job-display.js';
+import { boardColumns, deadlineHint, jobDisplayTitle, jobAge, jobPay } from '../public/assets/js/job-display.js';
 import { renderJobCardHtml, renderJobDetailSsrPage } from '../functions/_shared/ssr.js';
 import { enrichJobForSeo, matchesSearchTerms } from '../functions/_shared/jobMatcher.js';
 import { filterJobListings } from '../functions/_shared/jobFilters.js';
@@ -86,4 +86,14 @@ test('filters combine structured qualifications, branch aliases and explicit rol
   assert.deepEqual(select([sports], {qualification:'10th / SSC'}),[]);
   assert.deepEqual(select(jobs, {sort:'closing_soon'}),['sports','coal','rail']);
   assert.deepEqual(select([{...coal,application_end_date:'2020-03-01'}], {status:'CLOSED'}),['coal']);
+});
+
+test('job board groups locations and counts deadlines by the calendar date in India', () => {
+  const now = Date.parse('2026-12-20T18:31:00Z');
+  const post = { computed_application_status: 'OPEN', application_end_date: '2026-12-21',
+    locations_list: ['Delhi', 'Mumbai', 'Lucknow'], total_vacancies: 2300 };
+  assert.equal(deadlineHint(post, now), 'Closes today');
+  assert.equal(deadlineHint({...post, application_end_date:'2026-12-22'}, now), 'Closes tomorrow');
+  assert.equal(deadlineHint({...post, computed_application_status:'CLOSED'}, now), '');
+  assert.match(boardColumns(post, String), /Delhi, Mumbai \+1.*2,300.*21 Dec 2026/);
 });

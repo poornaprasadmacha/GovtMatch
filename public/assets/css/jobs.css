@@ -175,3 +175,50 @@
   .notice-key dt svg { display: none; }
   .notice-key dd { font-size: .8125rem; }
 }
+
+.board-head, .board-facts { display: none; }
+.jobs-board { min-width: 0; }
+@media (min-width: 861px) {
+  .jobs-board {
+    --board-columns: minmax(0, 1.55fr) minmax(0, 1fr) 58px 106px 40px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--bg-card);
+  }
+  .board-head, .jobs-board .job-card {
+    display: grid;
+    grid-template-columns: var(--board-columns);
+    align-items: center;
+    gap: 7px 12px;
+    padding: 16px;
+    border: none;
+    border-radius: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .board-head {
+    background: var(--gradient-soft);
+    color: var(--primary-dark);
+    font-size: .8125rem;
+    font-weight: 600;
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+  }
+  .jobs-board #jobs-list { gap: 0 !important; }
+  .jobs-board .job-card:hover { background: var(--bg-subtle); }
+  .jobs-board .job-card__top, .jobs-board .job-card__actions, .jobs-board .board-facts { display: contents; }
+  .jobs-board .job-card__identity { grid-area: 1 / 1; }
+  .jobs-board .job-card__title-row { grid-area: 2 / 1; }
+  .jobs-board .job-card__title-row > span, .jobs-board .job-card__summary-line { display: none; }
+  .jobs-board .job-card__actions .badge { grid-area: 3 / 1; justify-self: start; }
+  .jobs-board .job-card__actions .bookmark-btn { grid-area: 1 / 5 / 4; }
+  .board-facts > div { grid-row: 1 / 4; font-size: .875rem; font-variant-numeric: tabular-nums; }
+  .board-facts > div:first-child { grid-column: 2; }
+  .board-facts > div:nth-child(2) { grid-column: 3; font-weight: 700; }
+  .board-facts > div:last-child { grid-column: 4; font-weight: 600; }
+  .board-facts small { display: block; color: var(--text-secondary); margin-top: 4px; }
+  .board-facts .deadline-soon { color: var(--warning); }
+  .jobs-board .pagination { padding-inline: 16px; }
+  .jobs-board .pagination:empty { display: none; }
+}
+@media (min-width: 1025px) {
+  .jobs-layout { grid-template-columns: 246px minmax(0, 1fr); }
+}

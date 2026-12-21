@@ -36,19 +36,19 @@ export function checkCanonicalUrlRedirect(request, env, { preserveQuery = false 
   return null;
 }
 
-export async function loadAllPublicJobsSafe(env, requestUrl, waitUntil) {
+export async function loadAllPublicJobsSafe(env, requestUrl, waitUntil, includeStats = false) {
   if (!isDatabaseConfigured(env)) {
     return { jobs: [], stats: null, dbConfigured: false, dbError: null };
   }
   try {
     const [jobsRes, statsRes] = await Promise.all([
       getCachedPublicJobs(env, requestUrl, waitUntil),
-      executeDbAction(env, 'getPublicStats', {}).catch(() => ({ data: null })),
+      includeStats ? executeDbAction(env, 'getPublicStats', {}).catch(() => ({ data: null })) : null,
     ]);
     const todayStr = todayIstDateStr();
     const enriched = (jobsRes.data || []).map((j) => enrichJobForSeo(j, env, todayStr))
       .filter(job => job.computed_application_status !== 'UPDATE');
-    return { jobs: enriched, stats: statsRes.data, dbConfigured: true, dbError: null };
+    return { jobs: enriched, stats: statsRes?.data, dbConfigured: true, dbError: null };
   } catch (err) {
     return { jobs: [], stats: null, dbConfigured: true, dbError: err };
   }

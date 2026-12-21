@@ -19,7 +19,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
   }
 
   return serveCachedSsr(request, 'home', 120, waitUntil, async () => {
-    const { jobs, stats, dbError } = await loadAllPublicJobsSafe(env, request.url, waitUntil);
+    const { jobs, stats, dbError } = await loadAllPublicJobsSafe(env, request.url, waitUntil, true);
     if (dbError) return temporaryDbUnavailableResponse(env);
     const activeJobs = jobs.filter((j) => !['CLOSED', 'CANCELLED', 'ARCHIVED'].includes(j.computed_application_status));
     const html = renderHomeSsrPage({ jobs: activeJobs, stats, env });

@@ -1,4 +1,4 @@
-import { jobDisplayTitle, noticeFact, jobHighlights, jobPay, jobAge } from './job-display.js?v=20261230c';
+import { jobDisplayTitle, noticeFact, jobPay, jobAge } from './job-display.js?v=20261230c';
 /**
  * GovtMatch - Mobile-First Jobs Listing (Bottom Filter Sheet) & Job Details Controller
  */
@@ -58,10 +58,8 @@ export async function initJobsListing() {
   const listEl = document.getElementById('jobs-list');
   const pagEl = document.getElementById('jobs-pagination');
   const countEl = document.getElementById('jobs-count');
-  const previewEl = document.getElementById('job-preview-pane');
   const activeBar = document.getElementById('active-filters-bar');
   const quickChips = document.querySelectorAll('#quick-chips-bar .filter-chip');
-  let selectedJobId = null;
   let latestLoadId = 0;
   let previousFocus = null;
   let previousBodyOverflow = '';
@@ -222,36 +220,6 @@ export async function initJobsListing() {
     });
   }
 
-  function renderQuickPreview(job) {
-    if (!previewEl) return;
-    if (!job) {
-      previewEl.replaceChildren();
-      return;
-    }
-    const href = job.slug ? '/jobs/' + encodeURIComponent(job.slug) : '/job?id=' + encodeURIComponent(job.job_id);
-    const details = [
-      ...jobHighlights(job).map(([, label, value]) => [label, value]),
-      ['Qualification', noticeFact(job.qualification_summary)],
-      ['Experience', noticeFact(job.experience_summary)],
-      ['Pay', jobPay(job)],
-      ['Location', job.locations_list?.join(', ')],
-      ['Selection', job.selection_process_list?.join(' · ')],
-    ].filter(([, value]) => value);
-    const url = ['OPEN', 'CLOSING_SOON'].includes(job.computed_application_status) && job.application_url;
-    previewEl.innerHTML = `
-      <div class="notice-byline"><span>${esc(job.organisation_name || job.organisation_abbr)}</span>
-        ${renderAppStatusBadge(job.computed_application_status, job.application_end_date)}
-      </div>
-      <h2>${esc(jobDisplayTitle(job))}</h2>
-      ${job.eligibility_status ? renderEligibilityBadge(job.eligibility_status) : ''}
-      ${details.length ? `<dl class="job-facts">${details.map(([label, value]) =>
-        `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>` : ''}
-      <div class="notice-actions">
-        <a href="${esc(href)}" class="btn btn--primary">View details</a>
-        ${url && /^https?:\/\//i.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="btn btn--secondary">Apply online ${iconSvg('icon-external', 'icon icon--sm')}</a>` : ''}
-      </div>`;
-  }
-
   function syncQuickChipsState(params) {
     quickChips.forEach((chip) => {
       const q = chip.dataset.quick;
@@ -331,7 +299,6 @@ export async function initJobsListing() {
       if (sheetApplyBtn) sheetApplyBtn.textContent = 'Show matching jobs';
 
       if (items.length === 0) {
-        if (previewEl) previewEl.hidden = true;
         jobsLayout?.classList.add('jobs-layout--empty');
         const hasFilters = filterKeys
           .some((key) => params.get(key));
@@ -347,7 +314,6 @@ export async function initJobsListing() {
               ? '<button type="button" id="clear-filters-btn" class="btn btn--secondary btn--sm">Reset filters</button>'
               : '<a href="/updates" class="btn btn--secondary btn--sm">View recruitment updates</a>',
         });
-        renderQuickPreview(null);
         document.getElementById('clear-filters-btn')?.addEventListener('click', () => {
           form?.reset();
           if (mobileSearchInput) mobileSearchInput.value = '';
@@ -357,34 +323,20 @@ export async function initJobsListing() {
         return;
       }
 
-      if (previewEl) previewEl.hidden = false;
       jobsLayout?.classList.remove('jobs-layout--empty');
-
-      if (!selectedJobId || !items.some((i) => i.job_id === selectedJobId)) {
-        selectedJobId = items[0].job_id;
-      }
 
       listEl.innerHTML = items.map((j) => renderJobCard(j, {
         showSave: true,
         isSaved: savedSet.has(j.job_id),
-        selected: j.job_id === selectedJobId,
       })).join('');
       bindSaveButtons(listEl, session, savedSet);
 
       listEl.querySelectorAll('.job-card').forEach((card) => {
         card.addEventListener('click', (e) => {
           if (e.target.closest('a, button')) return;
-          if (window.innerWidth > 1180) {
-            selectedJobId = card.dataset.jobId;
-            listEl.querySelectorAll('.job-card').forEach((c) => c.classList.toggle('is-selected', c.dataset.jobId === selectedJobId));
-            renderQuickPreview(items.find((i) => i.job_id === selectedJobId));
-          } else {
-            window.location.assign(card.dataset.href);
-          }
+          window.location.assign(card.dataset.href);
         });
       });
-
-      renderQuickPreview(items.find((i) => i.job_id === selectedJobId) || items[0]);
 
       if (pag.total_pages <= 1) {
         pagEl.replaceChildren();
@@ -418,14 +370,12 @@ export async function initJobsListing() {
       if (loadId !== latestLoadId) return;
       if (err.code === 'BACKEND_UNCONFIGURED' || err.status === 503) {
         if (countEl) countEl.textContent = 'Jobs unavailable';
-        if (previewEl) previewEl.hidden = true;
         jobsLayout?.classList.add('jobs-layout--empty');
         listEl.innerHTML = renderEmptyState({
           title: 'Job listings are unavailable right now',
           description: 'Please try again in a moment.',
           actionHtml: '<button type="button" id="retry-jobs-btn" class="btn btn--secondary btn--sm">Try again</button>',
         });
-        renderQuickPreview(null);
         pagEl.innerHTML = '';
         document.getElementById('retry-jobs-btn')?.addEventListener('click', () => loadJobs(currentPage));
       } else {

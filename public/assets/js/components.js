@@ -1,4 +1,4 @@
-import { jobDisplayTitle, jobCardSummary } from './job-display.js?v=20261230c';
+import { jobDisplayTitle, boardColumns, jobCardSummary } from './job-display.js?v=20261230c';
 import { hasPremium, renderAvatar, renderMembershipBadge, renderViewSwitcher } from './account.js?v=20261230c';
 /**
  * GovtMatch - Reusable UI Shell, SVG Logo, Compact Job Cards & Mobile Navigation
@@ -443,6 +443,7 @@ export function renderJobCard(job, { showSave = true, isSaved = false, selected 
       </div>
 
       ${jobCardSummary(job, esc)}
+      ${boardColumns(job, esc)}
     </article>
   `;
 }

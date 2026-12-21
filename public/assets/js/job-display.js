@@ -102,3 +102,26 @@ export function jobCardSummary(job, escape) {
     return `<span class="job-card__summary-item"><svg class="icon icon--sm" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-${icon}"></use></svg>${escape(text)}</span>`;
   }).join('') + '</div>';
 }
+
+// The board compares calendar days in India. Exact closing times are checked by the server.
+export function deadlineHint(job, now = Date.now()) {
+  if (!job.application_end_date || !['OPEN', 'CLOSING_SOON'].includes(job.computed_application_status)) return '';
+  const indiaToday = new Date(now + 19800000).toISOString().slice(0, 10);
+  const days = (Date.parse(job.application_end_date.slice(0, 10)) - Date.parse(indiaToday)) / 86400000;
+  if (days === 0) return 'Closes today';
+  if (days === 1) return 'Closes tomorrow';
+  return days > 1 && days <= 7 ? days + ' days left' : '';
+}
+
+export function boardColumns(job, escape) {
+  const locs = job.locations_list || [];
+  const place = locs.length > 2 ? locs.slice(0, 2).join(', ') + ' +' + (locs.length - 2) : locs.join(', ');
+  const upcoming = job.computed_application_status === 'OPENING_SOON';
+  const date = jobDate(upcoming ? job.application_start_date : job.application_end_date);
+  const qualification = noticeFact(job.qualification_summary);
+  const hint = deadlineHint(job);
+  return '<div class="board-facts"><div>' + escape(qualification || '—') +
+    (place ? '<small>' + escape(place) + '</small>' : '') + '</div><div>' +
+    (Number(job.total_vacancies) > 0 ? Number(job.total_vacancies).toLocaleString('en-IN') : '—') +
+    '</div><div>' + escape(date || '—') + (upcoming ? '<small>Opens</small>' : hint ? '<small class="deadline-soon">' + escape(hint) + '</small>' : '') + '</div></div>';
+}

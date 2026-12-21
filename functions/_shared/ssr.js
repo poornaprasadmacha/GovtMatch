@@ -1,4 +1,4 @@
-import { jobDisplayTitle, jobCardSummary, noticeFact, jobHighlights, jobPay, jobDate, updateLabel } from '../../public/assets/js/job-display.js';
+import { jobDisplayTitle, boardColumns, jobCardSummary, noticeFact, jobHighlights, jobPay, jobDate, updateLabel } from '../../public/assets/js/job-display.js';
 /**
  * GovtMatch — Edge Server-Side Rendering (SSR) HTML & Structured Data Templates
  * Renders complete, crawlable HTML before JS executes while preserving existing UI/UX.
@@ -131,6 +131,7 @@ export function renderJobCardHtml(job) {
       <span style="color:var(--text-secondary);flex-shrink:0;" aria-hidden="true"><svg class="icon icon--sm"><use href="/assets/svg/icons.svg#icon-chevron-right"></use></svg></span>
     </div>
     ${jobCardSummary(job, escapeHtml)}
+      ${boardColumns(job, escapeHtml)}
   </article>`;
 }
 
@@ -700,14 +701,13 @@ export function renderJobsInteractiveSsrPage({
         </form>
       </aside>
 
-      <section>
+      <section class="jobs-board">
+        <div class="board-head" aria-hidden="true"><span>Organisation &amp; post</span><span>Qualification &amp; location</span><span>Posts</span><span>Last date</span><span></span></div>
         <div id="jobs-list" style="display:flex;flex-direction:column;gap:10px;">${cardsHtml}</div>
         <div id="jobs-pagination" class="pagination"></div>
       </section>
 
-      <aside id="job-preview-pane" class="job-preview-pane" aria-label="Selected Job Quick Preview"${jobs.length === 0 ? ' hidden' : ''}>
-        <p style="color:var(--text-secondary);font-size:0.875rem;">Select a job post to preview details.</p>
-      </aside>
+
     </div>
 
     ${relatedLinksHtml ? `<section class="card" style="margin-top:20px;padding:16px;">${relatedLinksHtml}</section>` : ''}
