@@ -1,3 +1,4 @@
+import { computeApplicationStatus } from '../_shared/jobMatcher.js';
 import { jsonResponse } from '../_shared/security.js';
 import { requireAuth } from '../_shared/authMiddleware.js';
 import { getCachedDashboardSummary } from '../_shared/dataCache.js';
@@ -30,7 +31,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
   const todayStr = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
   const sevenDaysStr = new Date(Date.now() + (5.5 * 3600 + 7 * 86400) * 1000).toISOString().slice(0, 10);
 
-  const evaluatedJobs = (jobs || []).map((job) => {
+  const evaluatedJobs = (jobs || []).filter(job => ['OPEN','CLOSING_SOON','OPENING_SOON'].includes(computeApplicationStatus(job, todayStr))).map((job) => {
     const evalRes = evaluateCandidateForJob({
       userId: auth.actor.user_id,
       profile: profileBundle?.profile || {},
@@ -57,8 +58,8 @@ export async function onRequestGet({ request, env, waitUntil }) {
 
   const tracked = new Set([...(savedJobs || []), ...(applications || [])].map(row => row.job_id));
   const trackedJobs = (jobs || []).filter(job => tracked.has(job.job_id))
-    .map(({ job_id, job_title, application_start_date, application_end_date }) =>
-      ({ job_id, job_title, application_start_date, application_end_date }));
+    .map(({ job_id, job_title, organisation_abbr, recruitment_year, application_start_date, application_end_date }) =>
+      ({ job_id, job_title, organisation_abbr, recruitment_year, application_start_date, application_end_date }));
   const completion = computeProfileCompletion(profileBundle);
 
   const genderKey = String(profileBundle?.profile?.gender || '').trim().toLowerCase();

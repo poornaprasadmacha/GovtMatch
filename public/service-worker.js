@@ -36,6 +36,7 @@ const PRECACHE_URLS = [
   '/assets/js/auth.js',
   '/assets/js/auth-provider.js',
   '/assets/js/components.js',
+  '/assets/js/job-display.js',
   '/assets/js/organisations.js',
   '/assets/js/tools.js',
   '/assets/js/utils.js',

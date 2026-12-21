@@ -139,7 +139,16 @@ async function boot() {
     initOrganisationsDirectory();
     getSessionState().then((s) => { mountPublicShell({ activePath: '/organisations', user: s.user }); }).catch(() => {});
   } else if (page === 'ssr') {
-    mountPublicShell({ user: getCachedUserHint() });
+    const jobBack = document.querySelector('.notice-back');
+    const activePath = jobBack ? '/jobs' : undefined;
+    if (jobBack && document.referrer) {
+      const previous = new URL(document.referrer);
+      if (previous.origin === location.origin && previous.pathname === '/jobs' && previous.search) {
+        jobBack.href = previous.pathname + previous.search;
+        jobBack.lastChild.textContent = 'Back to results';
+      }
+    }
+    mountPublicShell({ activePath, user: getCachedUserHint() });
     document.querySelectorAll('.job-card[data-href]').forEach((card) => {
       card.addEventListener('click', (e) => {
         if (e.target.closest('a, button')) return;
@@ -152,7 +161,7 @@ async function boot() {
       });
     });
     getSessionState().then(async (s) => {
-      mountPublicShell({ user: s.user });
+      mountPublicShell({ activePath, user: s.user });
       const eligBox = document.getElementById('ssr-job-eligibility-box');
       if (s.authenticated && eligBox?.dataset.jobId) {
         try {

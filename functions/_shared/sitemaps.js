@@ -153,7 +153,7 @@ export async function generateSubSitemap(name, env) {
   if (name === 'jobs') {
     const indexableJobs = jobs
       .filter((j) => j.publication_status === 'PUBLISHED' && j.indexable !== false && j.slug)
-      .filter((j) => !['CLOSED', 'CANCELLED', 'ARCHIVED'].includes(j.computed_application_status))
+      .filter((j) => !['UPDATE', 'CLOSED', 'CANCELLED', 'ARCHIVED'].includes(j.computed_application_status))
       .map((j) => ({
         loc: `${base}/jobs/${j.slug}`,
         lastmod: isoDateOnly(j.updated_at || j.published_at || j.created_at),

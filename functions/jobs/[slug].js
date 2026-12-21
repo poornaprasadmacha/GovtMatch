@@ -95,8 +95,10 @@ export async function onRequestGet({ request, env, params, waitUntil }) {
 
     const { jobs: allJobs } = await loadAllPublicJobsSafe(env, request.url, waitUntil);
     const relatedJobs = allJobs
-      .filter((j) => j.job_id !== enriched.job_id && !['CLOSED', 'CANCELLED', 'ARCHIVED'].includes(j.computed_application_status))
-      .filter((j) => j.organisation_id === enriched.organisation_id || j.recruitment_scope === enriched.recruitment_scope)
+      .filter((j) => j.job_id !== enriched.job_id && ['OPEN', 'CLOSING_SOON'].includes(j.computed_application_status))
+      .filter(j => (j.organisation_id && j.organisation_id === enriched.organisation_id) ||
+        (j.recruitment_category && j.recruitment_category === enriched.recruitment_category))
+      .sort((a, b) => Number(b.organisation_id === enriched.organisation_id) - Number(a.organisation_id === enriched.organisation_id))
       .slice(0, 4);
 
     const html = renderJobDetailSsrPage({
@@ -105,7 +107,7 @@ export async function onRequestGet({ request, env, params, waitUntil }) {
       relatedUpdates: enriched.updates || [],
       env,
     });
-    const indexable = enriched.indexable !== false && !['CLOSED', 'CANCELLED', 'ARCHIVED'].includes(enriched.computed_application_status);
+    const indexable = enriched.indexable !== false && !['UPDATE', 'CLOSED', 'CANCELLED', 'ARCHIVED'].includes(enriched.computed_application_status);
     return htmlResponse(html, 200, {
       'Cache-Control': 'public, max-age=0, must-revalidate',
       ...(indexable ? {} : { 'X-Robots-Tag': 'noindex, follow' }),

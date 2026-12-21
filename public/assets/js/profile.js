@@ -1,3 +1,4 @@
+import { jobDisplayTitle } from './job-display.js?v=20261230c';
 import { hasPremium, renderAvatar, renderMembershipBadge } from './account.js?v=20261230c';
 /**
  * GovtMatch - Settings-Style Profile, Saved Jobs, Applications & Preferences
@@ -267,7 +268,7 @@ export async function initApplicationsPage({ session, read = apiRequest } = {}) 
             <div class="card" data-app-id="${esc(a.application_id)}">
               <div class="card__header" style="margin-bottom:8px;">
                 <div>
-                  <h3 class="card__title">${esc(a.job?.job_title || a.job_id)}</h3>
+                  <h3 class="card__title">${esc(a.job ? jobDisplayTitle(a.job) : a.job_id)}</h3>
                   <div class="card__subtitle">${esc(a.job?.organisation_name || '')} &middot; Closes ${esc(formatDate(a.job?.application_end_date))}</div>
                 </div>
                 <span class="badge badge--teal">${esc(a.application_status)}</span>

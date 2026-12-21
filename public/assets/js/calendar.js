@@ -1,3 +1,4 @@
+import { jobDisplayTitle } from './job-display.js?v=20261230c';
 /**
  * GovtMatch - Personal Recruitment Calendar (.ics export, IST)
  */
@@ -28,10 +29,10 @@ export async function initCalendarPage({ session, read = apiRequest } = {}) {
       seenJobs.add(j.job_id);
       const isTracked = savedSet.has(j.job_id) || appSet.has(j.job_id);
       if (j.application_start_date) {
-        events.push({ date: j.application_start_date, title: `Opening: ${j.job_title}`, type: 'OPENING', tracked: isTracked, jobId: j.job_id });
+        events.push({ date: j.application_start_date, title: `Opening: ${jobDisplayTitle(j)}`, type: 'OPENING', tracked: isTracked, jobId: j.job_id });
       }
       if (j.application_end_date) {
-        events.push({ date: j.application_end_date, title: `Deadline: ${j.job_title}`, type: 'DEADLINE', tracked: isTracked, jobId: j.job_id });
+        events.push({ date: j.application_end_date, title: `Deadline: ${jobDisplayTitle(j)}`, type: 'DEADLINE', tracked: isTracked, jobId: j.job_id });
       }
     });
     (recent_updates || []).forEach((u) => {

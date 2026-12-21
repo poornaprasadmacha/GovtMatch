@@ -936,17 +936,6 @@ textarea.form-control {
   display: none;
 }
 
-@keyframes gmSheetUp {
-  from {
-    opacity: 0;
-    transform: translateY(24px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 .filter-sheet-backdrop.is-open {
   display: flex;
   align-items: flex-end;
@@ -963,7 +952,6 @@ textarea.form-control {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: gmSheetUp 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .filter-sheet__head {

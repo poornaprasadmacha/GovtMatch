@@ -1,3 +1,4 @@
+import { computeApplicationStatus, todayIstDateStr } from '../../_shared/jobMatcher.js';
 import { jsonResponse } from '../../_shared/security.js';
 import { requireAuth } from '../../_shared/authMiddleware.js';
 import { getCachedDashboardSummary } from '../../_shared/dataCache.js';
@@ -11,7 +12,8 @@ export async function onRequestGet({ request, env, waitUntil }) {
   const { profileBundle, jobs } = summaryData;
   const isPremium = Boolean(auth.actor.is_premium || profileBundle?.subscription?.is_active);
 
-  const evaluated = (jobs || []).map((job) => {
+  const today = todayIstDateStr();
+  const evaluated = (jobs || []).filter(job => ['OPEN','CLOSING_SOON','OPENING_SOON'].includes(computeApplicationStatus(job, today))).map((job) => {
     const evalResult = evaluateCandidateForJob({
       userId: auth.actor.user_id,
       profile: profileBundle?.profile || {},

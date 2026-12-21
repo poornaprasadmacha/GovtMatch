@@ -23,6 +23,7 @@ Read this file first. Reuse the existing theme and update this file when a lasti
 
 - Use plain Indian English, one main heading and short helpful instructions. Avoid repeated introductions, keyword lists, promotional claims and long dash separators.
 - Examples include “Paste your response sheet link to check your marks.”, “Check my marks”, “No open vacancies right now.” and “Your shift rank” followed by the real participant count.
+- Use `public/assets/js/job-display.js` for concise aspirant-facing job titles and facts, and `public/assets/css/jobs.css` for the jobs layout. Keep original titles searchable and editable. Share filtering through `functions/_shared/jobFilters.js` between initial HTML and the API. Omit missing facts and give one clear link to the official notice.
 - Preserve official eligibility conditions and deadlines. Say when information is unavailable. Never invent age limits, vacancies, scores or ranks.
 
 ## Search and privacy

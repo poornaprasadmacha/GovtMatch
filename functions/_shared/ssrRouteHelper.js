@@ -46,7 +46,8 @@ export async function loadAllPublicJobsSafe(env, requestUrl, waitUntil) {
       executeDbAction(env, 'getPublicStats', {}).catch(() => ({ data: null })),
     ]);
     const todayStr = todayIstDateStr();
-    const enriched = (jobsRes.data || []).map((j) => enrichJobForSeo(j, env, todayStr));
+    const enriched = (jobsRes.data || []).map((j) => enrichJobForSeo(j, env, todayStr))
+      .filter(job => job.computed_application_status !== 'UPDATE');
     return { jobs: enriched, stats: statsRes.data, dbConfigured: true, dbError: null };
   } catch (err) {
     return { jobs: [], stats: null, dbConfigured: true, dbError: err };

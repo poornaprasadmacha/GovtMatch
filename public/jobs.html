@@ -29,10 +29,11 @@
   <header id="site-header"></header>
 
   <main id="main-content" class="container" style="padding-top:14px;padding-bottom:28px;">
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
-      <form id="mobile-search-bar" style="flex:1;display:flex;gap:6px;" role="search">
+    <h1 class="jobs-heading">Government jobs</h1>
+    <div class="jobs-search">
+      <form id="mobile-search-bar" style="flex:1;display:flex;gap:6px;" action="/jobs" method="get" role="search">
         <label for="mobile-search-input" class="sr-only">Search jobs</label>
-        <input id="mobile-search-input" type="search" class="form-control" placeholder="Search jobs, qualifications...">
+        <input id="mobile-search-input" name="q" type="search" class="form-control" placeholder="Search jobs">
       </form>
       <button type="button" id="toggle-filters-btn" class="btn btn--secondary btn--sm desktop-hidden-btn" aria-haspopup="dialog" aria-controls="filter-sheet-backdrop" aria-expanded="false">
         <svg class="icon icon--sm" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-sliders"></use></svg>
@@ -50,18 +51,16 @@
       <button type="button" class="filter-chip" data-quick="cbt_only">CBT Only</button>
     </div>
 
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-      <p id="jobs-count" style="font-size:0.75rem;color:var(--text-secondary);" role="status" aria-live="polite" aria-atomic="true">Government jobs</p>
+    <div class="job-results-head">
+      <p id="jobs-count" role="status"></p>
       <div id="active-filters-bar" class="chip-bar" hidden></div>
     </div>
 
     <div class="jobs-layout">
       <aside id="filter-panel" class="filter-panel">
         <form id="jobs-filter-form">
-          <div class="form-group">
-            <label class="form-label" for="f-q">Keyword</label>
-            <input id="f-q" name="q" type="search" class="form-control" placeholder="Title, org, branch">
-          </div>
+          <input id="f-q" name="q" hidden>
+          <input name="org" hidden><input name="selection_process" hidden><input name="eligibility" hidden>
           <div class="form-group">
             <label class="form-label" for="filter-qualification">Qualification</label>
             <select id="filter-qualification" name="qualification" class="form-control"><option value="">All</option></select>
@@ -89,9 +88,8 @@
             <select id="filter-state" name="state" class="form-control"><option value="">All India</option></select>
           </div>
           <div class="form-group">
-            <label class="form-label" for="f-age">Your age (base limits)</label>
+            <label class="form-label" for="f-age">Your Age</label>
             <input id="f-age" name="age" type="number" min="14" max="70" class="form-control" placeholder="e.g. 25">
-            <small class="form-hint">Uses the notification’s base age range; category relaxations are not included.</small>
           </div>
           <div class="form-group">
             <label class="form-label" for="f-emp">Employment Type</label>
@@ -99,6 +97,7 @@
               <option value="">All</option>
               <option>Permanent</option>
               <option>Contractual</option>
+              <option>Fixed-Term</option>
               <option>Apprenticeship</option>
               <option>Trainee</option>
             </select>
@@ -106,7 +105,7 @@
           <div class="form-group">
             <label class="form-label" for="f-status">Application Status</label>
             <select id="f-status" name="status" class="form-control">
-              <option value="">All</option>
+              <option value="">Current jobs</option>
               <option value="OPEN">Open</option>
               <option value="CLOSING_SOON">Closing Soon</option>
               <option value="OPENING_SOON">Opening Soon</option>
@@ -115,7 +114,7 @@
           </div>
           <div class="form-group">
             <label class="form-label" for="f-salary">Minimum Pay (&#8377;)</label>
-            <input id="f-salary" name="min_salary" type="number" min="0" step="5000" class="form-control" placeholder="e.g. 35000">
+            <input id="f-salary" name="min_salary" type="number" min="0" step="1" class="form-control" placeholder="e.g. 35000">
           </div>
           <div class="form-group">
             <label class="form-label" for="f-sort">Sort</label>

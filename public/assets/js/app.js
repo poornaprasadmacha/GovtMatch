@@ -50,7 +50,7 @@ export async function initHomepage(sessionState = getSessionState()) {
     getConfig({ includeStats: true }),
     sessionState,
     fetchSwrJson('/api/jobs?limit=12&sort=latest', {
-      cacheKey: 'gm_home_jobs_v1',
+      cacheKey: 'gm_home_jobs_v2',
       maxAgeMs: 10 * 60 * 1000,
       onData: renderHomeJobs,
     }),

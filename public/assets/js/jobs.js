@@ -1,3 +1,4 @@
+import { jobDisplayTitle, noticeFact, jobHighlights, jobPay, jobAge } from './job-display.js?v=20261230c';
 /**
  * GovtMatch - Mobile-First Jobs Listing (Bottom Filter Sheet) & Job Details Controller
  */
@@ -50,12 +51,9 @@ export async function initJobsListing() {
   fillSelect('filter-state', masters.locations);
 
   let savedSet = new Set();
-  if (session.authenticated) {
-    try {
-      const sRes = await apiRequest('/api/saved');
-      savedSet = new Set((sRes.data || []).map((s) => s.job_id));
-    } catch {}
-  }
+  const savedReady = session.authenticated
+    ? apiRequest('/api/saved').then(res => { savedSet = new Set((res.data || []).map(row => row.job_id)); }).catch(() => {})
+    : Promise.resolve();
 
   const listEl = document.getElementById('jobs-list');
   const pagEl = document.getElementById('jobs-pagination');
@@ -75,7 +73,13 @@ export async function initJobsListing() {
     for (const el of form.elements) {
       if (!el.name) continue;
       if (el.type === 'checkbox') el.checked = urlParams.get(el.name) === 'true';
-      else if (urlParams.has(el.name)) el.value = urlParams.get(el.name);
+      else if (urlParams.has(el.name)) {
+        const value = urlParams.get(el.name);
+        if (el.tagName === 'SELECT' && !Array.from(el.options).some(option => option.value === value)) {
+          el.add(new Option(value, value));
+        }
+        el.value = value;
+      }
     }
   }
   if (mobileSearchInput && form?.elements.q) {
@@ -83,8 +87,11 @@ export async function initJobsListing() {
   }
 
   // Move filter form cleanly into bottom sheet when opened on mobile/tablet, and restore on desktop resize
+  let sheetValues;
   function openFilterSheet() {
+    if (sheetBackdrop?.classList.contains('is-open')) return;
     if (!form || !sheetBody || !sheetBackdrop) return;
+    sheetValues = new FormData(form);
     previousFocus = document.activeElement;
     previousBodyOverflow = document.body.style.overflow;
     if (!sheetBody.contains(form)) sheetBody.appendChild(form);
@@ -95,8 +102,15 @@ export async function initJobsListing() {
     closeSheetBtn?.focus();
   }
 
-  function closeFilterSheet({ restoreFocus = true } = {}) {
-    if (!sheetBackdrop) return;
+  function closeFilterSheet({ restoreFocus = true, apply = false } = {}) {
+    if (!sheetBackdrop?.classList.contains('is-open')) return;
+    if (!apply && sheetValues) {
+      for (const el of form.elements) {
+        if (!el.name) continue;
+        if (el.type === 'checkbox') el.checked = sheetValues.has(el.name);
+        else el.value = sheetValues.get(el.name) || '';
+      }
+    }
     sheetBackdrop.classList.remove('is-open');
     sheetBackdrop.hidden = true;
     document.body.style.overflow = previousBodyOverflow;
@@ -148,17 +162,19 @@ export async function initJobsListing() {
     }
   });
   sheetApplyBtn?.addEventListener('click', () => {
-    closeFilterSheet();
+    if (!form.reportValidity()) return;
+    closeFilterSheet({ apply: true });
     loadJobs(1);
   });
   sheetResetBtn?.addEventListener('click', () => {
     form?.reset();
+    closeFilterSheet({ apply: true });
     if (mobileSearchInput) mobileSearchInput.value = '';
     loadJobs(1);
   });
 
+  const filterKeys = Array.from(form.elements, el => el.name).filter(key => key && key !== 'sort');
   function updateFilterCount(params) {
-    const filterKeys = ['q', 'category', 'scope', 'state', 'qualification', 'specialisation', 'age', 'employment_type', 'status', 'min_salary', 'eligible_only', 'fresher', 'cbt_only', 'no_interview', 'gate_required'];
     const count = filterKeys.filter((k) => Boolean(params.get(k))).length;
     if (filterBtnLabel) filterBtnLabel.textContent = count > 0 ? `Filters (${count})` : 'Filters';
   }
@@ -166,7 +182,7 @@ export async function initJobsListing() {
   function renderActiveFilterPills(params) {
     if (!activeBar) return;
     const labels = {
-      q: 'Search', category: 'Sector', scope: 'Type', state: 'State',
+      org: 'Organisation', selection_process: 'Selection', eligibility: 'Eligibility', category: 'Sector', scope: 'Type', state: 'State',
       qualification: 'Qual', specialisation: 'Branch', age: 'Age',
       employment_type: 'Role', status: 'Status', min_salary: 'Pay',
       eligible_only: 'Eligible', fresher: 'Freshers', cbt_only: 'CBT',
@@ -176,7 +192,8 @@ export async function initJobsListing() {
     for (const [k, label] of Object.entries(labels)) {
       const v = params.get(k);
       if (v) {
-        pills.push(`<span class="active-filter-pill">${esc(label)}: ${v === 'true' ? 'Yes' : esc(v)} <button type="button" data-clear="${esc(k)}" aria-label="Remove ${esc(label)}">&times;</button></span>`);
+        const display = form.elements[k]?.selectedOptions?.[0]?.textContent || v.replaceAll('_', ' ');
+        pills.push(`<span class="active-filter-pill">${v === 'true' ? esc(label) : esc(display)} <button type="button" data-clear="${esc(k)}" aria-label="Remove ${esc(label)}">&times;</button></span>`);
       }
     }
     if (pills.length === 0) {
@@ -208,37 +225,31 @@ export async function initJobsListing() {
   function renderQuickPreview(job) {
     if (!previewEl) return;
     if (!job) {
-      previewEl.innerHTML = '<p style="color:var(--text-secondary);font-size:0.875rem;">Select a job to preview eligibility and dates.</p>';
+      previewEl.replaceChildren();
       return;
     }
-    const selProc = safeJson(job.selection_process_json, []);
-    const fees = safeJson(job.application_fee_json, {});
-    const relaxations = job.age_relaxations || [];
+    const href = job.slug ? '/jobs/' + encodeURIComponent(job.slug) : '/job?id=' + encodeURIComponent(job.job_id);
+    const details = [
+      ...jobHighlights(job).map(([, label, value]) => [label, value]),
+      ['Qualification', noticeFact(job.qualification_summary)],
+      ['Experience', noticeFact(job.experience_summary)],
+      ['Pay', jobPay(job)],
+      ['Location', job.locations_list?.join(', ')],
+      ['Selection', job.selection_process_list?.join(' · ')],
+    ].filter(([, value]) => value);
+    const url = ['OPEN', 'CLOSING_SOON'].includes(job.computed_application_status) && job.application_url;
     previewEl.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px;">
-        <div>
-          <div style="font-size:0.75rem;color:var(--text-secondary);font-weight:500;">${esc(job.organisation_name || '')}</div>
-          <h2 style="font-size:1rem;color:var(--navy);line-height:1.3;margin-top:2px;">${esc(job.job_title)}</h2>
-        </div>
+      <div class="notice-byline"><span>${esc(job.organisation_name || job.organisation_abbr)}</span>
         ${renderAppStatusBadge(job.computed_application_status, job.application_end_date)}
       </div>
-      ${job.eligibility_status ? `<div style="margin-bottom:10px;">${renderEligibilityBadge(job.eligibility_status)}</div>` : ''}
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-        <a href="/job?id=${encodeURIComponent(job.job_id)}" class="btn btn--primary btn--sm">Full Breakdown</a>
-        ${job.application_url ? `<a href="${esc(job.application_url)}" target="_blank" rel="noopener noreferrer" class="btn btn--secondary btn--sm">Apply Online ${iconSvg('icon-external', 'icon icon--sm')}</a>` : ''}
-        ${job.notification_pdf_url ? `<a href="${esc(job.notification_pdf_url)}" target="_blank" rel="noopener noreferrer" class="btn btn--ghost btn--sm">PDF</a>` : ''}
-      </div>
-      <div style="border-top:1px solid var(--border);padding-top:10px;font-size:0.8125rem;display:flex;flex-direction:column;gap:8px;">
-        <div><strong style="color:var(--navy);">Advt No.:</strong> ${esc(job.advertisement_number || 'See PDF')}</div>
-        <div><strong style="color:var(--navy);">Qualification:</strong> ${esc(job.qualification_summary || 'See PDF')}</div>
-        <div><strong style="color:var(--navy);">Experience:</strong> ${esc(job.experience_summary || 'Fresher')}</div>
-        <div><strong style="color:var(--navy);">Age:</strong> ${esc(job.minimum_age ?? 18)}–${esc(job.maximum_age ?? 'N/A')} yrs (${esc(formatDate(job.age_cutoff_date))})</div>
-        ${relaxations.length > 0 ? `<div><strong style="color:var(--navy);">Relaxations:</strong> ${relaxations.map((r) => `${esc(r.applicable_category)} +${esc(r.relaxation_years)}y`).join(', ')}</div>` : ''}
-        <div><strong style="color:var(--navy);">Deadline:</strong> ${esc(formatDate(job.application_end_date))}</div>
-        <div><strong style="color:var(--navy);">Stages:</strong> ${(Array.isArray(selProc) && selProc.length > 0) ? selProc.map(esc).join(', ') : 'See PDF'}</div>
-        ${Object.keys(fees).length > 0 ? `<div><strong style="color:var(--navy);">Fee:</strong> ${Object.entries(fees).map(([k, v]) => `${esc(k)} ₹${esc(v)}`).join(', ')}</div>` : ''}
-      </div>
-    `;
+      <h2>${esc(jobDisplayTitle(job))}</h2>
+      ${job.eligibility_status ? renderEligibilityBadge(job.eligibility_status) : ''}
+      ${details.length ? `<dl class="job-facts">${details.map(([label, value]) =>
+        `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>` : ''}
+      <div class="notice-actions">
+        <a href="${esc(href)}" class="btn btn--primary">View details</a>
+        ${url && /^https?:\/\//i.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="btn btn--secondary">Apply online ${iconSvg('icon-external', 'icon icon--sm')}</a>` : ''}
+      </div>`;
   }
 
   function syncQuickChipsState(params) {
@@ -246,7 +257,6 @@ export async function initJobsListing() {
       const q = chip.dataset.quick;
       let active = false;
       if (q === 'all') {
-        const filterKeys = ['q', 'category', 'scope', 'state', 'qualification', 'specialisation', 'age', 'employment_type', 'status', 'min_salary', 'eligible_only', 'fresher', 'cbt_only', 'no_interview', 'gate_required'];
         active = !filterKeys.some((key) => params.get(key));
       }
       else if (q === 'eligible') active = params.get('eligible_only') === 'true';
@@ -255,6 +265,7 @@ export async function initJobsListing() {
       else if (q === 'psu') active = params.get('scope') === 'PSU';
       else active = params.get(q) === 'true';
       chip.classList.toggle('is-active', active);
+      chip.setAttribute('aria-pressed', String(active));
     });
   }
 
@@ -298,7 +309,12 @@ export async function initJobsListing() {
     renderActiveFilterPills(params);
     syncQuickChipsState(params);
 
-    window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
+    const visible = new URLSearchParams(params);
+    visible.delete('limit');
+    if (page === 1) visible.delete('page');
+    if (visible.get('sort') === 'latest') visible.delete('sort');
+    const next = window.location.pathname + (visible.size ? '?' + visible : '');
+    window.history.replaceState({}, '', next);
     listEl.setAttribute('aria-busy', 'true');
 
     const jobsLayout = document.querySelector('.jobs-layout');
@@ -317,7 +333,7 @@ export async function initJobsListing() {
       if (items.length === 0) {
         if (previewEl) previewEl.hidden = true;
         jobsLayout?.classList.add('jobs-layout--empty');
-        const hasFilters = ['q', 'category', 'scope', 'state', 'qualification', 'specialisation', 'age', 'employment_type', 'status', 'min_salary', 'eligible_only', 'fresher', 'cbt_only', 'no_interview', 'gate_required']
+        const hasFilters = filterKeys
           .some((key) => params.get(key));
         const needsSignIn = params.get('eligible_only') === 'true' && !session.authenticated;
         listEl.innerHTML = renderEmptyState({
@@ -362,12 +378,18 @@ export async function initJobsListing() {
             selectedJobId = card.dataset.jobId;
             listEl.querySelectorAll('.job-card').forEach((c) => c.classList.toggle('is-selected', c.dataset.jobId === selectedJobId));
             renderQuickPreview(items.find((i) => i.job_id === selectedJobId));
+          } else {
+            window.location.assign(card.dataset.href);
           }
         });
       });
 
       renderQuickPreview(items.find((i) => i.job_id === selectedJobId) || items[0]);
 
+      if (pag.total_pages <= 1) {
+        pagEl.replaceChildren();
+        return;
+      }
       pagEl.innerHTML = `
         <span style="font-size:0.75rem;color:var(--text-secondary);">Page ${pag.page} of ${pag.total_pages}</span>
         <div style="display:flex;gap:8px;">
@@ -383,12 +405,13 @@ export async function initJobsListing() {
       const qs = params.toString();
       if (!session.authenticated && (qs === 'page=1&limit=12' || qs === 'sort=latest&page=1&limit=12')) {
         await fetchSwrJson(`/api/jobs?${qs}`, {
-          cacheKey: 'gm_jobs_listing_p1_v1',
+          cacheKey: 'gm_jobs_listing_p1_v2',
           maxAgeMs: 10 * 60 * 1000,
           onData: renderJobsPayload,
         });
       } else {
         const res = await apiRequest(`/api/jobs?${qs}`);
+        await savedReady;
         renderJobsPayload(res);
       }
     } catch (err) {
@@ -417,11 +440,13 @@ export async function initJobsListing() {
   }
 
   const debouncedSearch = debounce((val) => {
-    if (form?.elements.q) form.elements.q.value = val;
-    loadJobs(1);
+    if (val === mobileSearchInput?.value && form.elements.q.value === val) loadJobs(1);
   }, 260);
 
-  mobileSearchInput?.addEventListener('input', (e) => debouncedSearch(e.target.value));
+  mobileSearchInput?.addEventListener('input', (e) => {
+    form.elements.q.value = e.target.value;
+    debouncedSearch(e.target.value);
+  });
   mobileSearchForm?.addEventListener('submit', (e) => {
     e.preventDefault();
     if (form?.elements.q && mobileSearchInput) form.elements.q.value = mobileSearchInput.value;
@@ -429,13 +454,16 @@ export async function initJobsListing() {
   });
 
   form?.addEventListener('input', (e) => {
-    if (e.target.name === 'q' && mobileSearchInput) mobileSearchInput.value = e.target.value;
-    if (window.innerWidth > 1024) {
-      if (e.target.name === 'q') debouncedSearch(e.target.value);
+    if (window.innerWidth > 1024 && form.checkValidity()) {
+      if (e.target.type === 'number') debouncedSearch(mobileSearchInput.value);
       else loadJobs(1);
     }
   });
-  form?.addEventListener('submit', (e) => { e.preventDefault(); loadJobs(1); });
+  form?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    closeFilterSheet({ apply: true });
+    loadJobs(1);
+  });
   document.getElementById('reset-filters-btn')?.addEventListener('click', () => {
     form?.reset();
     if (mobileSearchInput) mobileSearchInput.value = '';
@@ -472,10 +500,8 @@ export async function initJobDetails() {
   try {
     const res = await apiRequest(`/api/jobs/${encodeURIComponent(jobId)}`);
     const { job, eligibility } = res.data;
-    document.title = `${job.job_title} | GovtMatch`;
-    document.body.classList.add('has-sticky-job-bar');
+    document.title = `${jobDisplayTitle(job)} | GovtMatch`;
 
-    const locations = safeJson(job.locations_json, ['All India']);
     const fees = safeJson(job.application_fee_json, {});
     const selProc = safeJson(job.selection_process_json, []);
     const catVac = safeJson(job.category_vacancies_json, {});
@@ -499,29 +525,15 @@ export async function initJobDetails() {
         : '';
     const relaxations = job.age_relaxations || [];
     const updates = job.updates || [];
-    const salaryText = job.salary_min
-      ? `₹${Number(job.salary_min).toLocaleString('en-IN')}${job.salary_max ? '–' + Number(job.salary_max).toLocaleString('en-IN') : ''}`
-      : (job.pay_level || 'As per rules');
-    const ageLimitText = job.maximum_age ? `${job.minimum_age ?? 18}–${job.maximum_age} yrs` : 'See PDF';
-    const isClosed = job.computed_application_status === 'CLOSED' || job.computed_application_status === 'CANCELLED';
-
-    if (job.publication_status === 'PUBLISHED' && job.job_title && job.organisation_name) {
-      const ld = {
-        '@context': 'https://schema.org/',
-        '@type': 'JobPosting',
-        title: job.job_title,
-        description: `${job.qualification_summary || ''} ${job.experience_summary || ''}`.trim(),
-        datePosted: job.application_start_date || job.created_at?.slice(0, 10),
-        validThrough: job.application_end_date || undefined,
-        employmentType: job.employment_type || 'FULL_TIME',
-        hiringOrganization: { '@type': 'Organization', name: job.organisation_name, sameAs: job.official_source_url || undefined },
-        jobLocation: { '@type': 'Place', address: { '@type': 'PostalAddress', addressCountry: 'IN', addressRegion: Array.isArray(locations) ? locations.join(', ') : String(locations) } },
-      };
-      const script = document.createElement('script');
-      script.type = 'application/ld+json';
-      script.textContent = JSON.stringify(ld);
-      document.head.appendChild(script);
-    }
+    const isClosed = !['OPEN','CLOSING_SOON'].includes(job.computed_application_status);
+    const facts = [
+      ['Vacancies', Number(job.total_vacancies) > 0 && job.total_vacancies],
+      ['Qualification', noticeFact(job.qualification_summary)],
+      ['Age limit', jobAge(job)],
+      ['Experience', noticeFact(job.experience_summary)],
+      ['Pay', jobPay(job)],
+      ['Last date', job.application_end_date && formatDate(job.application_end_date)],
+    ].filter(([, value]) => value);
 
     container.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
@@ -535,15 +547,8 @@ export async function initJobDetails() {
 
       <div class="card" style="margin-bottom:12px;">
         <div style="font-size:0.75rem;color:var(--text-secondary);font-weight:500;">${esc(job.organisation_name)} ${job.advertisement_number ? '&middot; ' + esc(job.advertisement_number) : ''}</div>
-        <h1 style="font-size:1.125rem;color:var(--navy);line-height:1.3;margin:4px 0 8px;">${esc(job.job_title)}</h1>
-        <div class="grid-2 compact-2col-grid" style="background:var(--bg-subtle);padding:10px;border-radius:6px;border:1px solid var(--border);gap:8px 12px;font-size:0.8125rem;">
-          <div><div style="font-size:0.6875rem;color:var(--text-secondary);">Vacancies</div><strong>${esc(job.total_vacancies || 'See PDF')}</strong></div>
-          <div><div style="font-size:0.6875rem;color:var(--text-secondary);">Qualification</div><strong>${esc(job.qualification_summary || 'See PDF')}</strong></div>
-          <div><div style="font-size:0.6875rem;color:var(--text-secondary);">Age Limit</div><strong>${esc(ageLimitText)}</strong></div>
-          <div><div style="font-size:0.6875rem;color:var(--text-secondary);">Experience</div><strong>${esc(job.experience_summary || 'Fresher')}</strong></div>
-          <div><div style="font-size:0.6875rem;color:var(--text-secondary);">Salary</div><strong>${esc(salaryText)}</strong></div>
-          <div><div style="font-size:0.6875rem;color:var(--text-secondary);">Last Date</div><strong style="color:var(--navy);">${esc(formatDate(job.application_end_date))}</strong></div>
-        </div>
+        <h1 style="font-size:1.125rem;color:var(--navy);line-height:1.3;margin:4px 0 8px;">${esc(jobDisplayTitle(job))}</h1>
+        <dl class="job-facts">${facts.map(([label,value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
       </div>
 
       <section class="card ${eligibility?.overall_status === 'ELIGIBLE' ? 'card--success-gradient' : eligibility?.overall_status === 'NEEDS_VERIFICATION' ? 'card--warning-gradient' : eligibility ? 'card--info-gradient' : ''}" style="margin-bottom:12px;">
@@ -605,7 +610,7 @@ export async function initJobDetails() {
         </div>
       </details>
 
-      <div class="sticky-job-bar">
+      <div class="notice-actions">
         ${job.notification_pdf_url
           ? `<a href="${esc(job.notification_pdf_url)}" target="_blank" rel="noopener noreferrer" class="btn btn--secondary" style="flex:1;">Official PDF</a>`
           : `<button type="button" disabled class="btn btn--secondary" style="flex:1;">No PDF</button>`}
@@ -627,7 +632,7 @@ export async function initJobDetails() {
 
     document.getElementById('detail-share-btn')?.addEventListener('click', async () => {
       try {
-        if (navigator.share) await navigator.share({ title: job.job_title, url: window.location.href });
+        if (navigator.share) await navigator.share({ title: jobDisplayTitle(job), url: window.location.href });
         else if (navigator.clipboard) {
           await navigator.clipboard.writeText(window.location.href);
           showToast('Link copied.', 'success');

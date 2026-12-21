@@ -1,9 +1,10 @@
+import { jobDisplayTitle, jobCardSummary } from './job-display.js?v=20261230c';
 import { hasPremium, renderAvatar, renderMembershipBadge, renderViewSwitcher } from './account.js?v=20261230c';
 /**
  * GovtMatch - Reusable UI Shell, SVG Logo, Compact Job Cards & Mobile Navigation
  */
 
-import { esc, formatDate, daysUntil } from './utils.js?v=20261230c';
+import { esc, daysUntil } from './utils.js?v=20261230c';
 
 export function iconSvg(id, cls = 'icon') {
   return `<svg class="${esc(cls)}" aria-hidden="true"><use href="/assets/svg/icons.svg#${esc(id)}"></use></svg>`;
@@ -361,9 +362,10 @@ export function renderEligibilityBadge(status) {
 }
 
 export function renderAppStatusBadge(status, endDate) {
+  if (status === 'UPDATE') return '<span class="badge">Update</span>';
   if (status === 'CANCELLED') return `<span class="badge badge--error">Cancelled</span>`;
   if (status === 'CLOSED') return `<span class="badge">Closed</span>`;
-  if (status === 'OPENING_SOON') return `<span class="badge badge--info">Soon</span>`;
+  if (status === 'OPENING_SOON') return `<span class="badge badge--info">Opening soon</span>`;
   const days = daysUntil(endDate);
   if (days !== null && days >= 0 && days <= 7) {
     return `<span class="badge badge--warning">${days === 0 ? 'Closes today' : `${days}d left`}</span>`;
@@ -373,7 +375,7 @@ export function renderAppStatusBadge(status, endDate) {
 
 export function getOrgMonogram(name, abbr) {
   const src = String(abbr || name || 'GM').replace(/sample[- ]?/i, '').trim();
-  if (abbr && src.length <= 5) return src.toUpperCase();
+  if (abbr && src.length <= 4) return src.toUpperCase();
   const words = src.split(/\s+/).filter(Boolean);
   if (words.length >= 2) return (words[0][0] + words[1][0] + (words[2]?.[0] || '')).toUpperCase();
   return src.slice(0, 3).toUpperCase();
@@ -413,21 +415,14 @@ export function getOrgLogoPath(slug, abbr) {
 
 export function renderJobCard(job, { showSave = true, isSaved = false, selected = false } = {}) {
   const eligStatus = job.eligibility_status || job.eligibility?.overall_status || null;
-  const monogram = getOrgMonogram(job.organisation_name, job.organisation_abbr);
   const logoPath = getOrgLogoPath(job.organisation_slug, job.organisation_abbr);
-  const salaryText = job.salary_min
-    ? `₹${Number(job.salary_min).toLocaleString('en-IN')}+`
-    : (job.pay_level || '');
-  const expText = job.experience_summary || 'Fresher';
-  const deadline = formatDate(job.application_end_date);
-  const vacText = job.total_vacancies ? `${job.total_vacancies} posts` : '';
   const jobUrl = job.slug ? `/jobs/${encodeURIComponent(job.slug)}` : `/job?id=${encodeURIComponent(job.job_id)}`;
 
   return `
     <article class="job-card ${selected ? 'is-selected' : ''}" data-job-id="${esc(job.job_id)}" data-href="${esc(jobUrl)}">
       <div class="job-card__top">
         <div class="job-card__identity">
-          ${logoPath ? `<div class="org-logo-box org-logo-box--sm"><img src="${esc(logoPath)}" alt="${esc(job.organisation_abbr || job.organisation_name || 'Organisation')} logo" loading="lazy" decoding="async"></div>` : `<div class="org-monogram" aria-hidden="true">${esc(monogram)}</div>`}
+          ${logoPath ? `<div class="org-logo-box org-logo-box--sm"><img src="${esc(logoPath)}" alt="${esc(job.organisation_abbr || job.organisation_name || 'Organisation')} logo" loading="lazy" decoding="async"></div>` : `<span class="org-monogram" aria-hidden="true">${iconSvg('icon-building', 'icon icon--sm')}</span>`}
           <span class="job-card__org">${esc(job.organisation_name || job.organisation_abbr || 'Government Organisation')}</span>
         </div>
         <div class="job-card__actions">
@@ -442,18 +437,12 @@ export function renderJobCard(job, { showSave = true, isSaved = false, selected 
 
       <div class="job-card__title-row">
         <h3 class="job-card__title">
-          <a href="${esc(jobUrl)}" class="job-card-link">${esc(job.job_title)}</a>
+          <a href="${esc(jobUrl)}" class="job-card-link">${esc(jobDisplayTitle(job))}</a>
         </h3>
         <span style="color:var(--text-secondary);flex-shrink:0;" aria-hidden="true">${iconSvg('icon-chevron-right', 'icon icon--sm')}</span>
       </div>
 
-      <div class="job-card__summary-line">
-        <span class="job-card__summary-item">${iconSvg('icon-file', 'icon icon--sm')} ${esc(job.qualification_summary || 'Check official PDF')}</span>
-        <span class="job-card__summary-item">&middot; ${esc(expText)}</span>
-        ${vacText ? `<span class="job-card__summary-item">&middot; ${esc(vacText)}</span>` : ''}
-        ${salaryText ? `<span class="job-card__summary-item">&middot; ${esc(salaryText)}</span>` : ''}
-        <span class="job-card__summary-item" style="color:var(--navy);font-weight:500;">${iconSvg('icon-clock', 'icon icon--sm')} ${esc(deadline)}</span>
-      </div>
+      ${jobCardSummary(job, esc)}
     </article>
   `;
 }

@@ -1,3 +1,4 @@
+import { jobDisplayTitle } from './job-display.js?v=20261230c';
 import { hasPremium, renderAvatar, renderMembershipBadge } from './account.js?v=20261230c';
 /**
  * GovtMatch - User Dashboard & Eligible Jobs Controller (Mobile-First Compact)
@@ -153,7 +154,7 @@ export async function initDashboard({ session, read = apiRequest } = {}) {
               ? '<p style="font-size:0.8125rem;color:var(--text-secondary);">No additional deadlines within 7 days.</p>'
               : closingJobs.map((j) => `
                 <a href="/job?id=${encodeURIComponent(j.job_id)}" style="display:block;padding:8px 0;border-bottom:1px solid var(--border);text-decoration:none;">
-                  <div style="font-weight:600;font-size:0.8125rem;color:var(--navy);">${esc(j.job_title)}</div>
+                  <div style="font-weight:600;font-size:0.8125rem;color:var(--navy);">${esc(jobDisplayTitle(j))}</div>
                   <div style="font-size:0.75rem;color:var(--warning);">Closes ${esc(formatDate(j.application_end_date))}</div>
                 </a>
               `).join('')}

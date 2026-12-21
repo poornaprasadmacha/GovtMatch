@@ -1,3 +1,5 @@
+import { jobDisplayTitle, updateLabel } from '../../public/assets/js/job-display.js';
+import { BRANCH_ALIASES } from './masters.js';
 /**
  * GovtMatch — Job SEO Enrichment, Filtering, Search Aliases & Category Matching
  */
@@ -25,6 +27,9 @@ import {
 } from './seoCatalog.js';
 
 export const SEARCH_ALIASES = [
+  ['cil', 'coal india'],
+  ['mt', 'management trainee', 'management trainees'],
+  ['rrcer', 'rrc er', 'eastern railway'],
   ['btech', 'b.tech', 'b.e', 'be', 'engineering degree'],
   ['mtech', 'm.tech', 'm.e', 'me'],
   ['cse', 'computer science', 'computer engineering', 'comp sci'],
@@ -79,6 +84,7 @@ export function daysUntilIst(dateStr) {
 export function computeApplicationStatus(job, todayStr = todayIstDateStr()) {
   if (job.publication_status === 'CANCELLED') return 'CANCELLED';
   if (job.publication_status === 'ARCHIVED') return 'ARCHIVED';
+  if (updateLabel(job)) return 'UPDATE';
   if (job.application_end_date && job.application_end_date < todayStr) return 'CLOSED';
   if (job.application_end_date === todayStr && todayStr === todayIstDateStr() &&
       /^([01]\d|2[0-3]):[0-5]\d$/.test(job.application_end_time || '') &&
@@ -99,7 +105,10 @@ export function enrichJobForSeo(job, env = {}, todayStr = todayIstDateStr()) {
   const acceptedQuals = safeJson(job.accepted_qualifications_json, []);
   const acceptedBranches = safeJson(job.accepted_branches_json, []);
   const status = computeApplicationStatus(job, todayStr);
-  const selText = selectionProcess.join(' ').toLowerCase();
+  const selText = (Array.isArray(selectionProcess) ? selectionProcess.join(' ') : String(selectionProcess)).toLowerCase();
+  const hasInterview = job.interview_required === true || /\binterviews?\b/.test(selText.replace(/\b(?:no|without) interviews?\b/g, ''));
+  const cbt = /\b(?:cbt|computer[ -]based test)\b/.test(selText);
+  const cbtStages = Array.isArray(selectionProcess) && selectionProcess.every(stage => /^(?:cbt|computer[ -]based test)(?:[ -]?(?:i{1,3}|\d+))?$/i.test(String(stage).trim()));
   const addCond = String(job.additional_conditions || '').toLowerCase();
 
   return {
@@ -118,41 +127,77 @@ export function enrichJobForSeo(job, env = {}, todayStr = todayIstDateStr()) {
     selection_process_list: Array.isArray(selectionProcess) ? selectionProcess : [],
     accepted_qualifications_list: Array.isArray(acceptedQuals) ? acceptedQuals : [],
     accepted_branches_list: Array.isArray(acceptedBranches) ? acceptedBranches : [],
-    is_cbt_only: Boolean(job.cbt_only) || (selText.includes('cbt') && !selText.includes('interview')),
-    is_without_interview: job.interview_required === false && !selText.includes('interview'),
-    is_gate_required: Boolean(job.gate_required) || selText.includes('gate') || addCond.includes('gate score'),
-    is_fresher_eligible: Boolean(job.experience_summary && /fresher|no prior experience|0 year/i.test(job.experience_summary)),
+    is_cbt_only: !hasInterview && (job.cbt_only === true || (cbt && cbtStages)),
+    is_without_interview: !hasInterview && (job.interview_required === false || /\b(?:without|no) interview\b/.test(selText)),
+    is_gate_required: job.gate_required === true || /\bgate\b/.test(selText) || /\bgate score\b/.test(addCond.replace(/\b(?:no|without) gate score|gate score (?:is )?not required/g, '')),
+    is_fresher_eligible: /\b(?:freshers?|no (?:prior )?experience|0 years?)\b/i.test(job.experience_summary || '') && !/freshers? (?:are )?not|no experience (?:will|shall) be counted/i.test(job.experience_summary),
   };
 }
 
-export function matchesSearchTerms(job, rawQuery) {
-  const terms = expandSearchTerms(rawQuery);
-  if (terms.length === 0) return true;
-  const hay = [
-    job.job_title,
-    job.organisation_name,
-    job.organisation_abbr,
-    job.advertisement_number,
-    job.qualification_summary,
-    job.department,
-    job.recruitment_category,
-    job.recruitment_scope,
-    job.experience_summary,
-    job.locations_json,
-    job.selection_process_json,
-    job.accepted_qualifications_json,
-    job.accepted_branches_json,
-  ]
-    .filter(Boolean)
-    .join(' ')
-    .toLowerCase();
+// Match whole words so IT, ME, BE and AP never match inside unrelated words.
+function words(value) {
+  return String(value ?? '').toLowerCase().replace(/\./g, '').replace(/&/g, ' and ')
+    .replace(/[^\p{L}\p{M}\p{N}+]+/gu, ' ').trim();
+}
+const contains = (hay, term) => !!words(term) && ` ${hay} `.includes(` ${words(term)} `);
+const branchGroups = Object.entries(BRANCH_ALIASES).map(([name, aliases]) => [name, ...aliases]);
+const degrees = [
+  ['8th Standard', '8th', 'class viii'],
+  ['10th / SSC', '10th', 'matric', 'matriculation', 'sslc', 'class x', 'ssc'],
+  ['12th / Intermediate', '12th', 'intermediate', '10+2', 'hsc', 'class xii', 'higher secondary'],
+  ['ITI', 'ncvt', 'scvt', 'trade certificate'],
+  ['Polytechnic Diploma', 'polytechnic', 'diploma'],
+  ['Engineering Degree', 'btech', 'be', 'bachelor of technology', 'bachelor of engineering'],
+  ["Bachelor's Degree", 'bachelor', 'graduate', 'graduation', 'any degree', 'btech', 'be', 'bsc', 'bcom', 'ba', 'bba', 'bca'],
+  ["Master's Degree", 'master', 'postgraduate', 'post graduate', 'mtech', 'me', 'msc', 'mcom', 'ma', 'mba', 'mca'],
+];
+function ruleFields(job, keys) {
+  return (Array.isArray(job.eligibility_rules) ? job.eligibility_rules : []).flatMap(rule => {
+    const group = safeJson(rule.rule_group_json, {}) || {};
+    const education = group.education || group;
+    return keys.flatMap(key => education[key] || []);
+  });
+}
 
-  // First try all whitespace-separated user tokens (expanded via aliases)
-  const rawTokens = String(rawQuery || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
-  return rawTokens.every((token) => {
-    const group = SEARCH_ALIASES.find((g) => g.includes(token));
-    if (group) return group.some((alias) => hay.includes(alias));
-    return hay.includes(token);
+function educationText(job, branch) {
+  const fields = branch
+    ? [job.department, job.accepted_branches_list, ...ruleFields(job, ['specialisations', 'branches'])]
+    : [job.accepted_qualifications_list, ...ruleFields(job, ['degrees', 'qualification_types'])];
+  return words([job.qualification_summary, ...fields].join(' '));
+}
+
+export function matchEducation(job, value, branch = false) {
+  const term = words(value);
+  const group = (branch ? branchGroups : degrees).find(g =>
+    words(g[0]) === term || (branch && g.some(x => words(x) === term)));
+  const hay = educationText(job, branch);
+  if ((group || [term]).some(alias => contains(hay, alias))) return true;
+  // An explicit discipline in the post name also identifies the branch.
+  return branch && (group || [term]).some(alias => contains(words(job.job_title), alias));
+}
+
+export function matchesSearchTerms(job, rawQuery) {
+  const query = words(rawQuery);
+  if (!query) return true;
+  const hay = words([
+    job.job_title, jobDisplayTitle(job), job.organisation_name, job.organisation_abbr,
+    job.advertisement_number, job.recruitment_year, job.notification_title, job.department,
+    job.recruitment_category, job.recruitment_scope, job.employment_type, job.experience_summary,
+    job.locations_list || job.locations_json, job.selection_process_list || job.selection_process_json,
+    job.accepted_qualifications_json, job.accepted_branches_json, educationText(job, false), educationText(job, true),
+  ].filter(Boolean).join(' '));
+  if (contains(hay, query)) return true;
+  const groups = [...SEARCH_ALIASES, ...branchGroups];
+  // Expand multiword names as a unit before matching individual search terms.
+  let rest = ` ${query} `;
+  for (const group of groups) {
+    const phrase = group.map(words).find(term => term.includes(' ') && contains(rest, term));
+    if (phrase && group.some(alias => contains(hay, alias))) rest = rest.replace(` ${phrase} `, ' ');
+  }
+  return rest.trim().split(' ').filter(Boolean).every(token => {
+    const group = groups.find(g => g.some(alias => words(alias) === token));
+    if (group) return group.some(alias => contains(hay, alias));
+    return token.length < 3 ? contains(hay, token) : hay.includes(token);
   });
 }
 
@@ -188,10 +233,8 @@ export function filterJobsByQualification(jobs, qualSlug, todayStr = todayIstDat
     .filter((j) => {
       const ej = enrichJobForSeo(j, {}, todayStr);
       if (!['OPEN', 'CLOSING_SOON'].includes(ej.computed_application_status)) return false;
-      const explicitList = ej.accepted_qualifications_list.map((x) => String(x).toLowerCase());
-      const rulesHay = JSON.stringify(ej.eligibility_rules || []).toLowerCase();
-      const hay = `${ej.qualification_summary || ''} ${rulesHay} ${explicitList.join(' ')}`.toLowerCase();
-      return qCfg.matchTerms.some((term) => hay.includes(term));
+      const hay = educationText(ej, false);
+      return qCfg.matchTerms.some(term => contains(hay, term));
     });
 }
 
@@ -203,10 +246,7 @@ export function filterJobsByBranch(jobs, branchSlug, todayStr = todayIstDateStr(
     .filter((j) => {
       const ej = enrichJobForSeo(j, {}, todayStr);
       if (!['OPEN', 'CLOSING_SOON'].includes(ej.computed_application_status)) return false;
-      const explicitList = ej.accepted_branches_list.map((x) => String(x).toLowerCase());
-      const rulesHay = JSON.stringify(ej.eligibility_rules || []).toLowerCase();
-      const hay = `${ej.qualification_summary || ''} ${ej.department || ''} ${rulesHay} ${explicitList.join(' ')}`.toLowerCase();
-      return bCfg.matchTerms.some((term) => hay.includes(term));
+      return bCfg.matchTerms.some(term => matchEducation(ej, term, true));
     });
 }
 

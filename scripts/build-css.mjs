@@ -12,6 +12,7 @@ const order = [
   'admin.css',
   'responsive.css',
   'links.css',
+  'jobs.css',
 ];
 
 const combined = order
