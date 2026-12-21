@@ -5,7 +5,7 @@ export function hasPremium(user) {
 
 export function renderMembershipBadge(user) {
   return hasPremium(user)
-    ? '<span class="plan-label plan-label--gold"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M2 5l4.8 3.6L10 2l3.2 6.6L18 5l-1.7 9H3.7zM4 15.5h12v2H4z"/></svg>Premium</span>'
+    ? '<span class="plan-label plan-label--active">Premium</span>'
     : '<span class="plan-label">Free</span>';
 }
 
@@ -31,7 +31,7 @@ function portrait(female) {
 export function renderAvatar(user) {
   const kind = user?.avatar;
   const art = ['male', 'female'].includes(kind) ? portrait(kind === 'female') : tiger;
-  return `<span class="member-avatar${hasPremium(user) ? ' member-avatar--gold' : ''}" aria-hidden="true">
+  return `<span class="member-avatar" aria-hidden="true">
     <svg viewBox="0 0 64 64" width="64" height="64">${art}</svg>
   </span>`;
 }

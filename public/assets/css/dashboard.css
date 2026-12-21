@@ -335,8 +335,6 @@ dialog:has(.notification-preview) { max-width:95vw; border:1px solid var(--borde
   background: #dff4f1;
   border: 1.5px solid #fff;
 }
-.member-avatar--gold { background: linear-gradient(145deg,#8f5d09,#ffe494 44%,#c28818 75%,#f8d77d); }
-.member-avatar--gold svg { background: #ffefc3; }
 .member-link:hover .member-avatar { outline: 2px solid var(--primary); outline-offset: 2px; }
 .plan-label {
   display: inline-flex;
@@ -350,12 +348,7 @@ dialog:has(.notification-preview) { max-width:95vw; border:1px solid var(--borde
   line-height: 1.4;
   border-radius: 20px;
 }
-.plan-label svg { width: 15px; height: 15px; }
-.plan-label--gold {
-  color: #624006;
-  background: linear-gradient(105deg,#f7d476,#fff0be 55%,#f6d27a);
-  border: 1px solid #d8a844;
-}
+.plan-label--active { color: var(--primary-dark); background: var(--primary-light); }
 .view-switch {
   margin: 14px 20px 0;
   padding: 4px;
@@ -390,24 +383,6 @@ dialog:has(.notification-preview) { max-width:95vw; border:1px solid var(--borde
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: linear-gradient(112deg, #e2f5f1, #f9fdfd 70%);
-}
-.profile-intro--gold, .dashboard-welcome--gold {
-  border-color: #D4A024;
-  background: linear-gradient(120deg, #FDE68A 0%, #FEF3C7 45%, #FFFDF5 100%);
-}
-.dash-summary-banner--gold {
-  background: linear-gradient(135deg, #102A43 0%, #8F5D09 100%);
-  border-color: #D4A024;
-}
-.profile-page--gold .settings-group {
-  border-color: #E6C36A;
-  background-color: #FFFDF7;
-}
-.profile-page--gold .settings-row {
-  border-bottom-color: #F3E3B3;
-}
-.profile-page--gold .settings-row:hover {
-  background-color: #FEF7E0;
 }
 .profile-intro .member-avatar, .dashboard-welcome .member-avatar {
   width: 68px;

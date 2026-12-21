@@ -41,9 +41,9 @@ export async function initAdminPage(pageKey, pageTitle) {
     else if (pageKey === 'rules') await renderEligibilityRulesTool(root, config);
     else if (pageKey === 'organisations') await renderOrganisations(root, config);
     else if (pageKey === 'updates') await renderAdminUpdates(root, config);
-    else if (pageKey === 'users') await renderAdminTable(root, '/api/admin/users', 'Registered Users', ['user_id', 'email', 'full_name', 'role', 'account_status', 'onboarding_completed', 'created_at']);
-    else if (pageKey === 'subscriptions') await renderAdminTable(root, '/api/admin/subscriptions', 'Memberships & Subscriptions', ['subscription_id', 'user_id', 'plan_id', 'start_date', 'expiry_date', 'status']);
-    else if (pageKey === 'payments') await renderAdminTable(root, '/api/admin/payments', 'Payment Records', ['payment_record_id', 'user_id', 'razorpay_order_id', 'razorpay_payment_id', 'amount_paise', 'payment_status', 'verification_status', 'refund_status']);
+    else if (pageKey === 'users') await renderAdminTable(root, '/api/admin/users', 'Users', ['full_name', 'email']);
+    else if (pageKey === 'subscriptions') await renderAdminTable(root, '/api/admin/subscriptions', 'Memberships', ['full_name', 'email', 'start_date', 'expiry_date', 'status']);
+    else if (pageKey === 'payments') await renderAdminTable(root, '/api/admin/payments', 'Payments', ['full_name', 'email', 'created_at', 'amount_paise', 'payment_status']);
     else if (pageKey === 'emails') await renderEmails(root);
     else if (pageKey === 'seo') await renderSeoManagement(root);
     else if (pageKey === 'reports') await renderReports(root);
@@ -1053,16 +1053,27 @@ async function renderSettings(root) {
 }
 
 async function renderAdminTable(root, endpoint, title, cols) {
+  const labels = { full_name: 'Name', email: 'Email', created_at: 'Date', start_date: 'Starts', expiry_date: 'Expires', status: 'Status', amount_paise: 'Amount', payment_status: 'Status' };
+  const label = key => labels[key] || key.replaceAll('_', ' ');
+  const display = (key, value) => {
+    if (value == null || value === '') return '—';
+    if (key === 'amount_paise') return '₹' + (Number(value) / 100).toLocaleString('en-IN');
+    if (['start_date', 'expiry_date', 'created_at'].includes(key) && labels[cols[0]]) return formatDate(value);
+    if (['payment_status', 'status'].includes(key)) {
+      return value === 'CAPTURED' ? 'Paid' : String(value).toLowerCase().replaceAll('_', ' ').replace(/^./, c => c.toUpperCase());
+    }
+    return value;
+  };
   const res = await apiRequest(endpoint);
   const rows = res.data || [];
   root.innerHTML = `
     <div class="card">
       <h2 class="card__title" style="margin-bottom:12px;">${esc(title)} (${rows.length})</h2>
       <div class="table-wrap"><table class="data-table data-table--mobile-cards">
-        <thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead>
+        <thead><tr>${cols.map((c) => `<th>${esc(label(c))}</th>`).join('')}</tr></thead>
         <tbody>
           ${rows.length === 0 ? `<tr><td colspan="${cols.length}" style="text-align:center;color:var(--text-secondary);">No records found.</td></tr>`
-            : rows.map((r) => `<tr>${cols.map((c) => `<td>${esc(r[c] ?? '')}</td>`).join('')}</tr>`).join('')}
+            : rows.map((r) => `<tr>${cols.map((c) => `<td data-label="${esc(label(c))}">${esc(display(c, r[c]))}</td>`).join('')}</tr>`).join('')}
         </tbody>
       </table></div>
     </div>

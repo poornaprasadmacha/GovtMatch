@@ -70,7 +70,7 @@ export async function initDashboard({ session, read = apiRequest } = {}) {
     closingJobs.forEach((j) => seen.add(j.job_id));
 
     root.innerHTML = `
-      <section class="dashboard-welcome ${premium ? 'dashboard-welcome--gold' : ''}">
+      <section class="dashboard-welcome">
         <a href="/profile" class="member-link" aria-label="Edit profile">${renderAvatar(member)}</a>
         <div class="dashboard-greeting">
           <h1>Hi, ${esc(firstName)}</h1>
@@ -80,7 +80,7 @@ export async function initDashboard({ session, read = apiRequest } = {}) {
         </div>
         <a class="btn btn--primary btn--sm" href="/jobs">Browse jobs</a>
       </section>
-      <div class="dash-summary-banner ${premium ? 'dash-summary-banner--gold' : ''}">
+      <div class="dash-summary-banner">
         <div class="dash-summary-grid">
           <a href="/eligible-jobs" class="dash-summary-item">
             <div class="dash-summary-label">Matches</div>
@@ -107,16 +107,6 @@ export async function initDashboard({ session, read = apiRequest } = {}) {
             <div class="progress-bar" style="height:6px;"><div class="progress-bar__fill" style="width:${esc(comp.percentage)}%;"></div></div>
           </div>
         </a>
-      ` : ''}
-
-      ${!premium ? `
-        <div class="card card--premium-gradient" style="margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
-          <div>
-            <div style="font-size:0.875rem;font-weight:700;color:#FFFFFF;">GovtMatch Premium &middot; &#8377;49/year</div>
-            <div style="font-size:0.75rem;color:#CBD5E1;">See all matches and check each eligibility rule.</div>
-          </div>
-          <a href="/pricing" class="btn btn--white btn--sm">Upgrade</a>
-        </div>
       ` : ''}
 
       <div class="chip-bar dashboard-links" style="margin-bottom:14px;">

@@ -103,9 +103,6 @@ async function boot() {
     const session = await getSessionState();
     if (session.user?.is_premium) return location.replace('/membership');
     mountPublicShell({ user: session.user });
-    const reason = new URLSearchParams(window.location.search).get('reason');
-    const el = document.getElementById('fail-reason');
-    if (reason && el) el.textContent = reason;
   } else if (page === 'contact') {
     mountPublicShell({ activePath: '/contact', user: getCachedUserHint() });
     getSessionState().then(s => mountPublicShell({ activePath: '/contact', user: s.user }));

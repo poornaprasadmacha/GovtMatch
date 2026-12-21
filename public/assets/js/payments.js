@@ -80,14 +80,12 @@ export async function startRazorpayCheckout(planId = 'PLAN_ANNUAL_49', reset = (
         ondismiss: () => { reset(); showToast('Checkout closed.'); },
       },
     });
-    rzp.on('payment.failed', (resp) => {
-      window.location.href = `/payment-failed?reason=${encodeURIComponent(resp.error?.description || 'Payment failed')}`;
-    });
+    rzp.on('payment.failed', () => { location.assign('/payment-failed'); });
     rzp.open();
   } catch (err) {
     if (err.code === 'ALREADY_ACTIVE') return location.replace('/membership');
     reset();
-    showToast(err.message, 'error');
+    showToast('Checkout could not open. Please try again shortly.', 'error');
   }
 }
 
@@ -121,13 +119,13 @@ export async function initMembershipPage({ session, read = apiRequest } = {}) {
   try {
     const [subRes, payRes] = await Promise.allSettled([read('/api/subscription'), read('/api/payments/history')]);
     const sub = subRes.value?.data;
-    const payments = payRes.value?.data || [];
+    const payments = (payRes.value?.data || []).filter(p => ['CAPTURED', 'REFUNDED'].includes(p.payment_status));
     const active = Boolean(sub?.is_active || hasPremium(session.user));
     const member = { ...session.user, is_premium: active };
     const checking = new URLSearchParams(location.search).has('check');
     const unconfirmed = subRes.status === 'rejected' || checking;
     root.innerHTML = `
-      <section class="profile-intro ${active ? 'profile-intro--gold' : ''}">
+      <section class="profile-intro">
         ${renderAvatar(member)}
         <div class="profile-identity">
           ${renderMembershipBadge(member)}
@@ -136,7 +134,7 @@ export async function initMembershipPage({ session, read = apiRequest } = {}) {
             ? `<p>${sub?.is_active ? 'Valid until ' + esc(formatDate(sub.expiry_date)) + '. Renew manually after expiry.' : member.admin_role ? 'Included with your administrator account.' : 'Membership details are being refreshed.'}</p>
                <a href="/eligible-jobs">Explore matches</a>`
             : unconfirmed
-              ? '<p>We couldn’t confirm your membership. If you paid, check your payment history before trying again.</p><a href="/membership">Refresh status</a>'
+              ? '<p>We couldn’t confirm your membership. If money was debited, do not pay again. Check your membership shortly or contact support.</p><a href="/membership">Refresh status</a>'
               : `<p>${sub?.expiry_date ? 'Previous plan ended ' + esc(formatDate(sub.expiry_date)) + '. ' : ''}See all matches and eligibility explanations for ₹49 a year.</p>
                 <button type="button" id="renew-premium-btn" class="btn btn--primary btn--sm">Upgrade for ₹49</button>`}
         </div>
@@ -145,16 +143,15 @@ export async function initMembershipPage({ session, read = apiRequest } = {}) {
       <div id="history" class="card">
         <h3 class="card__title" style="margin-bottom:8px;">Payment History</h3>
         ${payRes.status === 'rejected' ? '<p>Payment history unavailable. <a href="/membership#history">Retry</a></p>' : payments.length === 0
-          ? '<p style="font-size:0.8125rem;color:var(--text-secondary);">No payments yet.</p>'
+          ? '<p style="font-size:0.8125rem;color:var(--text-secondary);">No completed payments yet.</p>'
           : `<table class="data-table data-table--mobile-cards">
-              <thead><tr><th>Date</th><th>Payment ID</th><th>Amount</th><th>Status</th></tr></thead>
+              <thead><tr><th>Date</th><th>Amount</th><th>Status</th></tr></thead>
               <tbody>
                 ${payments.map((p) => `
                   <tr>
                     <td data-label="Date">${esc(formatDate(p.created_at))}</td>
-                    <td data-label="Payment ID"><code>${esc(p.razorpay_payment_id || p.razorpay_order_id)}</code></td>
-                    <td data-label="Amount">&#8377;${esc(Math.round(Number(p.amount_paise || 0) / 100))}</td>
-                    <td data-label="Status"><span class="badge ${p.payment_status === 'CAPTURED' ? 'badge--success' : 'badge--warning'}">${esc(p.payment_status)}</span></td>
+                    <td data-label="Amount">&#8377;${esc((Number(p.amount_paise) / 100).toLocaleString('en-IN'))}</td>
+                    <td data-label="Status"><span class="badge ${p.payment_status === 'CAPTURED' ? 'badge--success' : 'badge--warning'}">${p.payment_status === 'REFUNDED' ? 'Refunded' : 'Paid'}</span></td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -164,6 +161,6 @@ export async function initMembershipPage({ session, read = apiRequest } = {}) {
     bindCheckout(document.getElementById('renew-premium-btn'));
     if (location.hash === '#history') document.getElementById('history')?.scrollIntoView();
   } catch (err) {
-    root.innerHTML = `<div class="alert alert--error">${esc(err.message)}</div>`;
+    root.innerHTML = '<div class="alert alert--error">Membership details are unavailable. <a href="/membership">Try again</a></div>';
   }
 }

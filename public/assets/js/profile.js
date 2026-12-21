@@ -30,8 +30,8 @@ export async function initProfilePage({ session, read = apiRequest } = {}) {
     const showInstall = !isStandaloneMode() && canOfferInstall();
 
     root.innerHTML = `
-      <div class="profile-page ${hasPremium(member) ? 'profile-page--gold' : ''}">
-      <section class="profile-intro ${hasPremium(member) ? 'profile-intro--gold' : ''}">
+      <div class="profile-page">
+      <section class="profile-intro">
         ${renderAvatar(member)}
         <div class="profile-identity">
           <h2>${esc(user.full_name || 'Aspirant')}</h2>
@@ -43,14 +43,6 @@ export async function initProfilePage({ session, read = apiRequest } = {}) {
       </section>
 
       <div class="settings-group">
-        <div class="settings-row settings-row--avatar">
-          <span class="settings-row__left">${iconSvg('icon-user', 'icon icon--sm')}<span><span class="settings-row__label">Gender &amp; Avatar</span><div class="settings-row__meta">Male, Female or Tiger avatar when unspecified</div></span></span>
-          <select id="profile-gender-select" class="form-control form-control--compact" aria-label="Profile gender for avatar" style="width:auto;min-width:136px;">
-            <option value="" ${!['Male', 'Female'].includes(profile?.gender) ? 'selected' : ''}>Tiger (Not set)</option>
-            <option value="Male" ${profile?.gender === 'Male' ? 'selected' : ''}>Male</option>
-            <option value="Female" ${profile?.gender === 'Female' ? 'selected' : ''}>Female</option>
-          </select>
-        </div>
         <a href="/onboarding?step=0" class="settings-row">
           <span class="settings-row__left">${iconSvg('icon-user', 'icon icon--sm')}<span><span class="settings-row__label">Personal Details</span><div class="settings-row__meta">${esc(profile?.central_category || 'Not set')} &middot; ${esc(profile?.domicile_state || 'State not set')}</div></span></span>
           ${iconSvg('icon-chevron-right', 'icon icon--sm')}
@@ -83,11 +75,7 @@ export async function initProfilePage({ session, read = apiRequest } = {}) {
           ${iconSvg('icon-chevron-right', 'icon icon--sm')}
         </a>
         <a href="/membership" class="settings-row">
-          <span class="settings-row__left">${iconSvg('icon-shield', 'icon icon--sm')}<span class="settings-row__label">Membership</span></span>
-          ${iconSvg('icon-chevron-right', 'icon icon--sm')}
-        </a>
-        <a href="/membership#history" class="settings-row">
-          <span class="settings-row__left">${iconSvg('icon-credit-card', 'icon icon--sm')}<span class="settings-row__label">Payment History</span></span>
+          <span class="settings-row__left">${iconSvg('icon-shield', 'icon icon--sm')}<span class="settings-row__label">Membership &amp; payments</span></span>
           ${iconSvg('icon-chevron-right', 'icon icon--sm')}
         </a>
       </div>
@@ -124,44 +112,6 @@ export async function initProfilePage({ session, read = apiRequest } = {}) {
       </div>
       </div>
     `;
-
-    const genderSelect = document.getElementById('profile-gender-select');
-    genderSelect?.addEventListener('change', async () => {
-      const nextGender = genderSelect.value;
-      genderSelect.disabled = true;
-      try {
-        await apiRequest('/api/user/profile', {
-          method: 'PUT',
-          body: JSON.stringify({
-            date_of_birth: profile?.date_of_birth || '',
-            gender: nextGender,
-            nationality: profile?.nationality || 'Indian',
-            domicile_state: profile?.domicile_state || '',
-            central_category: profile?.central_category || '',
-            state_category: profile?.state_category || '',
-            obc_ncl_status: profile?.obc_ncl_status || '',
-            pwbd_status: profile?.pwbd_status || 'NO',
-            disability_category: profile?.disability_category || '',
-            ex_serviceman: profile?.ex_serviceman || 'NO',
-            government_employee: profile?.government_employee || 'NO',
-            departmental_candidate: profile?.departmental_candidate || 'NO',
-          }),
-        });
-        if (profile) profile.gender = nextGender;
-        const nextAvatar = ['male', 'female'].includes(nextGender.toLowerCase()) ? nextGender.toLowerCase() : 'tiger';
-        const updatedMember = { ...member, avatar: nextAvatar };
-        setCachedUserHint(updatedMember);
-        mountUserShell({ activePage: 'profile', user: updatedMember, onLogout: () => logoutUser(), demoMode: session.demo_mode });
-        const intro = root.querySelector('.profile-intro');
-        const oldAvatar = intro?.querySelector('.member-avatar');
-        if (oldAvatar) oldAvatar.outerHTML = renderAvatar(updatedMember);
-        showToast('Avatar updated.', 'success');
-      } catch (err) {
-        showToast(err.message || 'Couldn\u2019t update gender.', 'error');
-      } finally {
-        genderSelect.disabled = false;
-      }
-    });
 
     document.getElementById('profile-install-btn')?.addEventListener('click', () => triggerPwaInstall());
     document.getElementById('profile-logout-btn')?.addEventListener('click', () => logoutUser());

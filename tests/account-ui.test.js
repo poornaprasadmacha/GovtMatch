@@ -12,7 +12,8 @@ test('Account display honours current access even with a stale role and uses loc
   assert.notEqual(male, renderAvatar({}));
   assert.equal(renderAvatar({ avatar: 'other' }), renderAvatar({}));
   assert.doesNotMatch(female + male, /https?:/);
-  assert.match(renderAvatar({ is_premium:true }), /member-avatar--gold/);
+  assert.equal(renderAvatar({ is_premium:true }), renderAvatar({}));
+  assert.match(renderMembershipBadge({ is_premium:true }), /plan-label--active/);
 });
 
 test('Only administrator sessions get the two workspace links', () => {

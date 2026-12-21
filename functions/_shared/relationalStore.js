@@ -2260,7 +2260,7 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
       await requireAdminActor(env, actor, false);
       const r = await sqlQuery(
         env,
-        `SELECT user_id, email, full_name, role, account_status, onboarding_completed, created_at, last_login_at
+        `SELECT full_name, email
          FROM users ORDER BY created_at DESC LIMIT 500`
       );
       return r.rows || [];
@@ -2268,12 +2268,12 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
 
     case 'listAdminPayments': {
       await requireAdminActor(env, actor, false);
-      return (await sqlQuery(env, 'SELECT * FROM payments ORDER BY created_at DESC LIMIT 500')).rows || [];
+      return (await sqlQuery(env, 'SELECT u.full_name, u.email, p.created_at, p.amount_paise, p.payment_status FROM payments p LEFT JOIN users u ON u.user_id = p.user_id ORDER BY p.created_at DESC LIMIT 500')).rows || [];
     }
 
     case 'listAdminSubscriptions': {
       await requireAdminActor(env, actor, false);
-      return (await sqlQuery(env, 'SELECT * FROM subscriptions ORDER BY created_at DESC LIMIT 500')).rows || [];
+      return (await sqlQuery(env, 'SELECT u.full_name, u.email, s.start_date, s.expiry_date, s.status FROM subscriptions s LEFT JOIN users u ON u.user_id = s.user_id ORDER BY s.created_at DESC LIMIT 500')).rows || [];
     }
 
     case 'listEmailQueue': {
