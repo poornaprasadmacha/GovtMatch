@@ -349,6 +349,7 @@ dialog:has(.notification-preview) { max-width:95vw; border:1px solid var(--borde
   border-radius: 20px;
 }
 .plan-label--active { color: var(--primary-dark); background: var(--primary-light); }
+.profile-page .profile-identity .plan-label--active { color: #896000; background: transparent; }
 .view-switch {
   margin: 14px 20px 0;
   padding: 4px;
@@ -374,7 +375,7 @@ dialog:has(.notification-preview) { max-width:95vw; border:1px solid var(--borde
 }
 .view-switch a:hover { background: #FFFFFF; border-color: var(--border-strong); }
 .view-switch a[aria-current] { background: var(--primary-dark); color: #FFFFFF; border-color: var(--primary-dark); }
-.dashboard-welcome, .profile-intro {
+.profile-intro {
   display: flex;
   gap: 16px;
   align-items: center;
@@ -384,13 +385,13 @@ dialog:has(.notification-preview) { max-width:95vw; border:1px solid var(--borde
   border-radius: var(--radius-lg);
   background: linear-gradient(112deg, #e2f5f1, #f9fdfd 70%);
 }
-.profile-intro .member-avatar, .dashboard-welcome .member-avatar {
+.profile-intro .member-avatar {
   width: 68px;
   height: 68px;
   padding: 3px;
 }
-.profile-identity, .dashboard-greeting { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.profile-identity h2, .dashboard-greeting h1 { font-size: 1.25rem; font-weight: 700; margin: 3px 0; color: var(--navy); }
+.profile-identity { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.profile-identity h2 { font-size: 1.25rem; font-weight: 700; margin: 3px 0; color: var(--navy); }
 .profile-identity p { margin: 3px 0 8px; font-size: .875rem; color: #415466; }
 .profile-identity a, .plan-detail {
   display: inline-flex;
@@ -400,7 +401,7 @@ dialog:has(.notification-preview) { max-width:95vw; border:1px solid var(--borde
   font-size: .8125rem;
   font-weight: 600;
 }
-.dashboard-greeting .plan-detail { color: #5a4827; }
+.dashboard-greeting { margin: 0 0 14px; color: var(--navy); font-size: clamp(1.125rem, 3vw, 1.375rem); font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
 #history { scroll-margin-top: calc(var(--topbar-height) + 1rem); }
 #history code { overflow-wrap: anywhere; white-space: normal; font-size: .8rem; }
 #dashboard-root .chip-bar { flex-wrap: wrap; gap: 6px; }
@@ -418,11 +419,9 @@ dialog:has(.notification-preview) { max-width:95vw; border:1px solid var(--borde
 @media (max-width: 767.98px) {
   .view-switch { margin: 10px 14px 0; max-width: none; width: auto; }
   .view-switch a { flex: 1; padding: 6px 4px; min-height: 42px; }
-  .dashboard-welcome, .profile-intro { padding: 15px; gap: 12px; margin-bottom: 12px; }
-  .dashboard-welcome { flex-wrap: wrap; }
-  .dashboard-welcome .btn { width: 100%; min-height: 42px; }
-  .dashboard-welcome .member-avatar, .profile-intro .member-avatar { width: 56px; height: 56px; }
-  .dashboard-greeting h1, .profile-identity h2 { font-size: 1.0625rem; }
+  .profile-intro { padding: 15px; gap: 12px; margin-bottom: 12px; }
+  .profile-intro .member-avatar { width: 56px; height: 56px; }
+  .profile-identity h2 { font-size: 1.0625rem; }
   .profile-identity { font-size: .8125rem; }
   .app-topbar__left .topbar-plan { display: none; }
   #admin-topbar { height: auto; min-height: var(--topbar-height); padding-block: 8px; }

@@ -1,5 +1,5 @@
 import { jobDisplayTitle } from './job-display.js?v=20261230c';
-import { hasPremium, renderAvatar, renderMembershipBadge } from './account.js?v=20261230c';
+import { hasPremium } from './account.js?v=20261230c';
 /**
  * GovtMatch - User Dashboard & Eligible Jobs Controller (Mobile-First Compact)
  */
@@ -60,7 +60,6 @@ export async function initDashboard({ session, read = apiRequest } = {}) {
     if (member.is_premium !== Boolean(session.user.is_premium) || member.avatar !== session.user.avatar) {
       mountUserShell({ activePage: 'dashboard', user: member, onLogout: () => logoutUser(), demoMode: session.demo_mode });
     }
-    const expiry = d.subscription?.is_active && d.subscription.expiry_date;
 
     // Avoid duplicating the same job across dashboard sections
     const seen = new Set();
@@ -70,16 +69,7 @@ export async function initDashboard({ session, read = apiRequest } = {}) {
     closingJobs.forEach((j) => seen.add(j.job_id));
 
     root.innerHTML = `
-      <section class="dashboard-welcome">
-        <a href="/profile" class="member-link" aria-label="Edit profile">${renderAvatar(member)}</a>
-        <div class="dashboard-greeting">
-          <h1>Hi, ${esc(firstName)}</h1>
-          <a href="/membership" class="plan-detail">${renderMembershipBadge(member)}
-            ${expiry ? 'Valid until ' + esc(formatDate(expiry)) : ''}
-          </a>
-        </div>
-        <a class="btn btn--primary btn--sm" href="/jobs">Browse jobs</a>
-      </section>
+      <h1 class="dashboard-greeting">Hi, ${esc(firstName)}</h1>
       <div class="dash-summary-banner">
         <div class="dash-summary-grid">
           <a href="/eligible-jobs" class="dash-summary-item">
