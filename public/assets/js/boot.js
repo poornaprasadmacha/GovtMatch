@@ -1,3 +1,4 @@
+import './search-choices.js?v=1';
 /**
  * GovtMatch - CSP-Compliant External Module Bootstrapper
  * Replaces all inline <script type="module"> blocks so strict script-src 'self' is preserved.

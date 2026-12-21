@@ -1,3 +1,4 @@
+import { enableCustomChoices } from './search-choices.js?v=1';
 /**
  * GovtMatch - Simplified 5-Step Mobile-First Eligibility Setup
  */
@@ -214,10 +215,7 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
       <div class="form-row">
         <div class="form-group">
           <label class="form-label" for="ob-domicile">Domicile State / UT</label>
-          <input id="ob-domicile" list="ob-state-list" class="form-control" value="${esc(state.personal.domicile_state)}" placeholder="Search state or UT">
-          <datalist id="ob-state-list">
-            ${locs.map((l) => `<option value="${esc(l.name)}"></option>`).join('')}
-          </datalist>
+          <input id="ob-domicile" autocomplete="off" autocorrect="off" spellcheck="false" class="form-control" value="${esc(state.personal.domicile_state)}" placeholder="Search state or UT">
         </div>
         <div class="form-group"><label class="form-label" for="ob-central-cat">Category</label>
           <select id="ob-central-cat" class="form-control">${cats.map((c) => `<option value="${esc(c.code)}" ${state.category.central_category === c.code ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select>
@@ -273,6 +271,7 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
       </details>
       ${renderNavButtons()}
     `;
+    enableCustomChoices(document.getElementById('ob-domicile'), locs.map(l => l.name || l));
     bindNav();
   }
 
@@ -297,14 +296,12 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
         <div class="form-row">
           <div class="form-group"><label class="form-label">Level</label><select id="q-type" class="form-control">${qTypes.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select></div>
           <div class="form-group">
-            <label class="form-label">Degree / Course</label>
-            <input id="q-degree" list="ob-degree-list" class="form-control" placeholder="Search degree">
-            <datalist id="ob-degree-list">${degrees.map((d) => `<option value="${esc(d)}"></option>`).join('')}</datalist>
+            <label class="form-label" for="q-degree">Degree / Course</label>
+            <input id="q-degree" autocomplete="off" autocorrect="off" spellcheck="false" class="form-control" placeholder="Select or type a course">
           </div>
           <div class="form-group">
-            <label class="form-label">Branch / Stream</label>
-            <input id="q-spec" list="ob-spec-list" class="form-control" placeholder="Search branch">
-            <datalist id="ob-spec-list">${specs.map((s) => `<option value="${esc(s)}"></option>`).join('')}</datalist>
+            <label class="form-label" for="q-spec">Branch / Stream</label>
+            <input id="q-spec" autocomplete="off" autocorrect="off" spellcheck="false" class="form-control" placeholder="Select or type a branch">
           </div>
         </div>
         <div class="form-row">
@@ -343,6 +340,8 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
       ${renderNavButtons()}
     `;
 
+    enableCustomChoices(document.getElementById('q-degree'), degrees);
+    enableCustomChoices(document.getElementById('q-spec'), specs);
     document.getElementById('ob-add-qual-form').onsubmit = async (e) => {
       e.preventDefault();
       try {
@@ -452,7 +451,7 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
     const emps = masters.employment_types || [];
     bodyEl.innerHTML = `
       <h2 class="card__title" style="margin-bottom:10px;">Preferences</h2>
-      <div class="form-group"><label class="form-label">Sectors</label>
+      <div class="form-group"><label class="form-label">Sectors</label><input type="search" class="form-control" aria-label="Search sectors" placeholder="Search sectors" data-choice-filter="pref-cats">
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px;">
           ${cats.map((c) => `<label class="checkbox-label"><input type="checkbox" name="pref-cats" value="${esc(c)}" ${state.preferences.recruitment_categories.includes(c) ? 'checked' : ''}> ${esc(c)}</label>`).join('')}
         </div>

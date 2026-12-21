@@ -1280,3 +1280,47 @@ textarea.form-control {
 }
 
 
+
+/* Searchable choices stay outside scrolling filter panels. */
+input.choice-search {
+  min-width: 0;
+  width: 100%;
+  padding-right: 32px;
+  background-image: url('/assets/svg/choice-arrow.svg');
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 14px;
+  text-overflow: ellipsis;
+}
+.choice-list {
+  position: fixed;
+  z-index: 10000;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  background: #ffffff;
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+.choice-list [role="option"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  min-height: 44px;
+  border-radius: 8px;
+  color: var(--navy);
+  cursor: pointer;
+}
+.choice-list [aria-selected="true"] { font-weight: 600; color: var(--primary-dark); }
+.choice-list [aria-selected="true"]::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--primary); }
+.choice-list .is-current, .choice-list [role="option"]:hover { background: var(--primary-light); }
+.choice-search[aria-expanded="true"] { border-color: var(--primary); }
+.checkbox-label[hidden], select[hidden] { display: none !important; }
+@media (max-width: 768px) { input.choice-search { font-size: 16px; } }
+
+.choice-list .choice-add { color: var(--primary-dark); font-weight: 600; border-top: 1px solid var(--border); }

@@ -1,3 +1,4 @@
+import { syncChoices } from './search-choices.js?v=1';
 import { jobDisplayTitle, noticeFact, jobPay, jobAge } from './job-display.js?v=20261230c';
 /**
  * GovtMatch - Mobile-First Jobs Listing (Bottom Filter Sheet) & Job Details Controller
@@ -109,6 +110,7 @@ export async function initJobsListing() {
         else el.value = sheetValues.get(el.name) || '';
       }
     }
+    syncChoices(form);
     sheetBackdrop.classList.remove('is-open');
     sheetBackdrop.hidden = true;
     document.body.style.overflow = previousBodyOverflow;
@@ -258,6 +260,7 @@ export async function initJobsListing() {
   });
 
   async function loadJobs(page = 1) {
+    syncChoices(form);
     const loadId = ++latestLoadId;
     currentPage = page;
     const params = new URLSearchParams();

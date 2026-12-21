@@ -1,3 +1,4 @@
+import './search-choices.js?v=1';
 import { mountPublicShell } from './components.js?v=20261230c';
 import { getCachedUserHint, getSessionState } from './auth.js?v=20261230c';
 import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261230c';
