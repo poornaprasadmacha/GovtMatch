@@ -76,7 +76,16 @@ All public pages render full HTML with metadata, canonical tags, breadcrumbs, an
 2. **Submit Sitemap:** Submit `https://govtmatch.ceeras.in/sitemap.xml` in both Google Search Console and Bing Webmaster Tools.
 3. **Rich Results Validation:** Test a published `/jobs/{slug}` URL in Google Rich Results Test to verify `JobPosting` and `BreadcrumbList`.
 4. **Core Web Vitals & Coverage:** Monitor LCP (`<= 2.5s`), INP (`<= 200ms`), CLS (`<= 0.1`), and Indexing reports inside Search Console once live traffic begins.
-5. **Optional IndexNow:** Set `INDEXNOW_KEY` in Cloudflare Secrets; `/indexnow.txt` automatically serves the verification key for Bing/IndexNow submissions.
+5. **Optional IndexNow**. Set up the production environment as described below.
+
+### IndexNow on Cloudflare Pages
+
+- Deploy the Pages code first. Set `APP_URL` to the canonical HTTPS origin. Use the existing production database and shared scheduler `CRON_SECRET`. Keep `INDEXNOW_KEY` unset on previews.
+- Generate a dedicated public verification key with `node -e "console.log(require('node:crypto').randomBytes(16).toString('hex'))"`. Set it as `INDEXNOW_KEY` on production Pages and redeploy. The key is public by design. Never reuse a password or another service key.
+- Verify [indexnow.txt](https://govtmatch.ceeras.in/indexnow.txt) returns only that value with HTTP 200. With no valid key the route returns 404 and the scheduled check does no database work.
+- After approval, redeploy the existing notification scheduler using `npx wrangler deploy --config workers/notification-scheduler/wrangler.toml`. It calls the protected `POST /api/cron/indexnow` once every five minutes independently of candidate alerts. The Worker needs no IndexNow key. Search checks add one Pages request per tick and read the public inventory even when nothing changes. Monitor database compute and transfer usage.
+- The first check submits existing public job, update and calculator pages in batches of at most 100. Later checks cover changes, slug moves, expiry and removals. The same database row tracks each URL across versions. Transient failures back off for 5, 15, 60 and 240 minutes. Review failures under Admin → SEO. The manual queue button can also process Google events if configured.
+- HTTP 200 or 202 means submission received, not guaranteed indexing. Verify activity in Bing Webmaster Tools. Remove the key and redeploy Pages to pause IndexNow. See the [IndexNow protocol](https://www.indexnow.org/documentation).
 
 ---
 

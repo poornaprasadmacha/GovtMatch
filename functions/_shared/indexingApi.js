@@ -1,9 +1,11 @@
 /**
  * GovtMatch — Google Indexing API v3 & IndexNow Queue Integration
  * Handles OAuth2 Service Account JWT signing using Web Crypto API (Cloudflare Workers compatible).
- * Only submits qualifying individual job detail URLs (/jobs/{slug}).
+ * Google uses individual job URLs. IndexNow reconciles the public inventory separately.
  */
 
+import { isIndexNowConfigured, runIndexNow } from './indexNow.js';
+export { isIndexNowConfigured };
 import { sqlQuery, sqlOne } from './databaseClient.js';
 import { getCanonicalBase } from './seoCatalog.js';
 
@@ -40,14 +42,10 @@ export function isGoogleIndexingConfigured(env) {
   return Boolean(email && key && email.includes('@') && key.includes('PRIVATE KEY'));
 }
 
-export function isIndexNowConfigured(env) {
-  const key = String(env?.INDEXNOW_KEY || '').trim();
-  return Boolean(key && key.length >= 8 && !key.includes('YOUR_'));
-}
-
 export function isQualifyingJobUrl(url, env = {}) {
   try {
     const u = new URL(url, getCanonicalBase(env));
+    if(u.origin!==getCanonicalBase(env) || u.username || u.password || u.search || u.hash) return false;
     // Strictly allow only individual job URLs /jobs/{slug} (never category, state, branch, qual, tools, guides)
     const parts = u.pathname.replace(/^\/+|\/+$/g, '').split('/');
     if (parts.length !== 2 || parts[0] !== 'jobs') return false;
@@ -130,26 +128,23 @@ export async function enqueueIndexingEvent(env, { url, entityType = 'JOB', entit
   const now = new Date().toISOString();
   const dateKey = now.slice(0, 13); // hourly dedup bucket unless explicit key supplied
   const dedupBase = dedupWindowKey || `${actionType}:${url}:${dateKey}`;
-  const inserted = [];
-
-  for (const provider of ['google', ...(isIndexNowConfigured(env) ? ['indexnow'] : [])]) {
-    const dedupKey = `${provider}:${dedupBase}`;
-    const res = await sqlOne(
-      env,
-      `INSERT INTO indexing_events (
-         event_id, url, entity_type, entity_id, action_type, provider, deduplication_key,
-         status, retry_count, created_at, updated_at
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,'PENDING',0,$8,$8)
-       ON CONFLICT (deduplication_key) DO NOTHING
-       RETURNING *`,
-      [genEventId('IDX'), url, entityType, String(entityId || ''), actionType, provider, dedupKey, now]
-    );
-    if (res) inserted.push(res);
-  }
-  return { queued: inserted.length > 0, events: inserted };
+  const provider = 'google';
+  const dedupKey = `${provider}:${dedupBase}`;
+  const res = await sqlOne(
+    env,
+    `INSERT INTO indexing_events (
+       event_id, url, entity_type, entity_id, action_type, provider, deduplication_key,
+       status, retry_count, created_at, updated_at
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,'PENDING',0,$8,$8)
+     ON CONFLICT (deduplication_key) DO NOTHING
+     RETURNING *`,
+    [genEventId('IDX'), url, entityType, String(entityId || ''), actionType, provider, dedupKey, now]
+  );
+  return { queued:Boolean(res), events:res?[res]:[] };
 }
 
 export async function processIndexingQueue(env, limit = 25) {
+  const indexNow = await runIndexNow(env,limit);
   const todayPrefix = new Date().toISOString().slice(0, 10);
   const dailyQuotaRow = await sqlOne(env, `SELECT setting_value FROM settings WHERE setting_key = 'GOOGLE_INDEXING_DAILY_QUOTA' LIMIT 1`);
   const dailyQuota = Math.max(1, Number(dailyQuotaRow?.setting_value || 200));
@@ -163,7 +158,7 @@ export async function processIndexingQueue(env, limit = 25) {
 
   const pendingRes = await sqlQuery(
     env,
-    `SELECT * FROM indexing_events WHERE status = 'PENDING' ORDER BY created_at ASC LIMIT $1`,
+    `SELECT * FROM indexing_events WHERE provider = 'google' AND status = 'PENDING' ORDER BY created_at ASC LIMIT $1`,
     [limit]
   );
   const pending = pendingRes.rows || [];
@@ -233,52 +228,14 @@ export async function processIndexingQueue(env, limit = 25) {
           [nextStatus, String(err.message || 'INDEXING_ERROR').slice(0, 240), retries, now, ev.event_id]
         );
       }
-    } else if (ev.provider === 'indexnow' && indexNowConfigured) {
-      try {
-        const base = getCanonicalBase(env);
-        const host = new URL(base).host;
-        const resp = await fetch('https://api.indexnow.org/indexnow', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            host,
-            key: String(env.INDEXNOW_KEY).trim(),
-            keyLocation: `${base}/indexnow.txt`,
-            urlList: [ev.url],
-          }),
-        });
-        if (resp.ok) {
-          submitted++;
-          await sqlQuery(
-            env,
-            `UPDATE indexing_events SET status = 'SUBMITTED', http_status = $1, submitted_at = $2, updated_at = $2 WHERE event_id = $3`,
-            [resp.status, now, ev.event_id]
-          );
-        } else {
-          failed++;
-          const retries = Number(ev.retry_count || 0) + 1;
-          await sqlQuery(
-            env,
-            `UPDATE indexing_events SET status = $1, http_status = $2, error_message = $3, retry_count = $4, updated_at = $5 WHERE event_id = $6`,
-            [retries >= 3 ? 'FAILED' : 'PENDING', resp.status, `IndexNow HTTP ${resp.status}`, retries, now, ev.event_id]
-          );
-        }
-      } catch (err) {
-        failed++;
-        const retries = Number(ev.retry_count || 0) + 1;
-        await sqlQuery(
-          env,
-          `UPDATE indexing_events SET status = $1, error_message = $2, retry_count = $3, updated_at = $4 WHERE event_id = $5`,
-          [retries >= 3 ? 'FAILED' : 'PENDING', String(err.message || 'INDEXNOW_ERROR').slice(0, 200), retries, now, ev.event_id]
-        );
-      }
     }
+
   }
 
   return {
-    processed: pending.length,
-    submitted,
-    failed,
+    processed: pending.length+indexNow.processed,
+    submitted:submitted+indexNow.submitted,
+    failed:failed+indexNow.failed,
     skipped,
     google_configured: googleConfigured,
     indexnow_configured: indexNowConfigured,

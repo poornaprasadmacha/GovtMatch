@@ -20,7 +20,9 @@ const combined = order
   .join('\n')
   .replace(/\/\*[\s\S]*?\*\//g, '')
   .replace(/\s{2,}/g, ' ')
-  .replace(/\s*([{}:;,])\s*/g, '$1')
+  // A space before :is(), :not() or :has() can be a descendant combinator.
+  .replace(/\s*([{};,])\s*/g, '$1')
+  .replace(/:\s+/g, ':')
   .replace(/;}/g, '}')
   .trim();
 

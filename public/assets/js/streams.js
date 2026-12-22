@@ -158,8 +158,10 @@ const dateLabel = value => {
 };
 
 function categoryTable(values, label, esc, horizontal=false) {
-  const entries = Object.entries(values || {});
-  if (!entries.length) return '';
+  const entries = Object.entries(values || {}).filter(([key,n])=>
+    /^[a-z][a-z0-9 _/-]*$/i.test(key) && !/^(?:total|seats|vacancies|total_vacancies|count|streams|version)$/i.test(key) &&
+    (typeof n==='number'||typeof n==='string') && /^\d+$/.test(String(n)));
+  if (!entries.some(([,n])=>Number(n)>0)) return '';
   return `<table class="stream-counts" aria-label="${esc(label)}">
     <thead><tr>${entries.map(([key])=>`<th scope="col">${esc(key.replaceAll('_','-'))}</th>`).join('')}</tr></thead>
     <tbody><tr>${entries.map(([key,count])=>`<td aria-label="${esc(key.replaceAll('_','-')+' '+count)}"${horizontal?'':' data-category="'+esc(key)+'"'}>${esc(count)}</td>`).join('')}</tr></tbody>
@@ -167,9 +169,7 @@ function categoryTable(values, label, esc, horizontal=false) {
 }
 
 function branchList(branches, esc) {
-  const list = items => '<ul>'+items.map(b=>'<li>'+esc(b)+'</li>').join('')+'</ul>';
-  if (branches.length <= 3) return list(branches);
-  return list(branches.slice(0,2))+`<details><summary>${branches.length-2} more branches</summary>${list(branches.slice(2))}</details>`;
+  return '<ul>'+branches.map(b=>'<li>'+esc(b)+'</li>').join('')+'</ul>';
 }
 
 export function vacancyTables(job,esc) {
@@ -178,12 +178,19 @@ export function vacancyTables(job,esc) {
   if(!data) return '';
   const tables=[['Category totals',data.total||data],['Fresh vacancies',data.fresh],['Backlog',data.backlog],
     ['Horizontal reservation',data.horizontal],['PwBD suitability',Object.fromEntries((Array.isArray(data.pwbd_suitability)?data.pwbd_suitability:[]).map(v=>[v.category,v.count]))]];
+  const pools=streamsOf(job);
   const html=tables.map(([name,map],i)=>{
     const counts=Object.fromEntries(Object.entries(map||{}).filter(([,n])=>/^\d+$/.test(String(n))));
+    const same=pools.length===1 && (i===0?pools[0].categories:i===3?pools[0].horizontal:null);
+    if(same && Object.keys(counts).every(key=>same[key]===counts[key])) return null;
     const table=categoryTable(counts,name,esc,i>=3);
-    return table?'<h3>'+name+'</h3>'+table:'';
-  }).join('');
-  return html?'<section class="stream-list" '+(streamsOf(job).length?'':'data-post="0"')+'><h2>Vacancies by category</h2>'+html+'</section>':'';
+    return table?{name,table}:null;
+  }).filter(Boolean);
+  if(!html.length) return '';
+  const single=html.length===1;
+  const title=single && html[0].name!=='Category totals'?html[0].name:'Vacancies by category';
+  return '<section class="stream-list" '+(pools.length?'':'data-post="0"')+'><h2>'+title+'</h2>'+
+    html.map(item=>(single?'':'<h3>'+item.name+'</h3>')+item.table).join('')+'</section>';
 }
 
 export function noticePosts(job,jobs,esc,title=p=>p.job_title) {
@@ -209,11 +216,13 @@ export function renderStreams(job,esc,matches=[]) {
     const n=p.min_experience_months??experienceHint(p.note);
     return n==null?'—':n===0?'None':durationLabel(n)+(p.min_experience_months==null?' · check':'');
   };
-  const overview=pools.length>1?`<table class="post-summary" aria-label="Posts and vacancies">
-    <thead><tr><th scope="col">Post</th><th scope="col">Seats</th><th scope="col">Experience</th></tr></thead>
+  const hasWork=pools.some(p=>work(p)!=='—');
+  const hasSeats=pools.some(p=>p.seats>0);
+  const overview=pools.length>1 && (hasSeats || hasWork)?`<table class="post-summary" aria-label="Posts and vacancies">
+    <thead><tr><th scope="col">Post</th>${hasSeats?'<th scope="col">Seats</th>':''}${hasWork?'<th scope="col">Experience</th>':''}</tr></thead>
     <tbody>${pools.map((p,i)=>`<tr data-post="${i}" data-summary>
       <th scope="row"><a href="#post-${i}">${esc(p.name)}</a><div data-verdict></div></th>
-      <td>${p.seats==null?'—':esc(p.seats)}</td><td data-work>${esc(work(p))}</td></tr>`).join('')}</tbody></table>`:'';
+      ${hasSeats?'<td>'+(p.seats==null?'—':esc(p.seats))+'</td>':''}${hasWork?'<td data-work>'+esc(work(p))+'</td>':''}</tr>`).join('')}</tbody></table>`:'';
   function group(p,index) {
     const date=sharedDate(p.routes);
     const branches=p.routes.some(r=>r.branches.length);
@@ -223,11 +232,11 @@ export function renderStreams(job,esc,matches=[]) {
       return `<tr data-stream="${id}" class="stream-route${matches.some(m=>m.row===id)?' is-match':''}">
         <th scope="row">${esc(r.name)}</th>
         <td>${esc(r.degrees.join(' / '))}${r.min!=null?'<small>Minimum '+esc(r.min)+'%</small>':''}${r.since&&!date?passed(r.since):''}</td>
-        ${branches?'<td>'+(r.branches.length?branchList(r.branches,esc):'—')+'</td>':''}
+        ${branches?'<td class="accepted-branches">'+(r.branches.length?'<span aria-hidden="true">Accepted branches</span>'+branchList(r.branches,esc):'—')+'</td>':''}
       </tr>`;
     }).join('');
     return `<article id="post-${index}" data-post="${index}" data-subjects="${esc(p.routes.flatMap(r=>r.branches.map(branch)).join(' '))}">
-      <div class="stream-heading"><h3>${esc(p.name)}</h3><b>${p.seats==null?'Count unconfirmed':esc(p.seats)+(p.seats===1?' seat':' seats')}</b></div>
+      <div class="stream-heading"><h3>${esc(p.name)}</h3>${p.seats==null?'':'<b>'+esc(p.seats)+(p.seats===1?' seat':' seats')+'</b>'}</div>
       <div data-verdict></div>
       ${p.minimum_age!=null || p.maximum_age!=null?'<small>Age '+esc(p.minimum_age??job.minimum_age??'—')+' to '+esc(p.maximum_age??job.maximum_age??'—')+(p.age_cutoff_date?' on '+esc(dateLabel(p.age_cutoff_date)):'')+'</small>':''}
       ${p.min_experience_months!=null || experienceHint(p.note)?'<p data-work>Experience · '+esc(work(p))+(p.post_qualification_only?' after qualification':'')+(p.experience_domains?.length?' · '+esc(p.experience_domains.join(', ')):'')+(p.experience_cutoff?' up to '+esc(dateLabel(p.experience_cutoff)):'')+'</p>':''}
@@ -237,13 +246,13 @@ export function renderStreams(job,esc,matches=[]) {
       ${horizontal?'<small>Horizontal reservations within these seats</small>'+horizontal:''}
       ${rows?`<table class="stream-options" aria-label="${esc(p.name)} qualifications">
         <thead><tr><th scope="col">Discipline</th><th scope="col">Course</th>${branches?'<th scope="col">Accepted branches</th>':''}</tr></thead>
-        <tbody>${rows}</tbody></table>`:'<small>Check the criteria in the notice</small>'}
+        <tbody>${rows}</tbody></table>`:''}
       ${p.note?'<p>'+esc(p.note)+'</p>':''}
       ${commonSource?'':'<small>'+esc(p.source)+'</small>'}
       <button type="button" class="btn btn--ghost btn--sm" data-check-post hidden>View my checklist</button>
     </article>`;
   }
-  return `<section class="stream-list"><h2>Vacancies by stream</h2>
+  return `<section class="stream-list"><h2>${!hasSeats?'Qualifications':pools.some(p=>p.routes.length>1)?'Vacancies by stream':'Post details'}</h2>
     ${since?passed(since):''}
     ${pools.length>=5?'<input class="form-control" type="search" data-find-stream aria-label="Find a stream or post" placeholder="Find a stream or post"><p hidden role="status">No matching group. Try another stream.</p>':''}
     ${mapped<Number(job.total_vacancies)?'<p>Details available for '+mapped+' of '+Number(job.total_vacancies)+' seats. Check the notice for the remaining posts.</p>':''}

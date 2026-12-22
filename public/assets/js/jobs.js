@@ -462,14 +462,25 @@ export async function initJobDetails() {
     const relaxations = job.age_relaxations || [];
     const updates = job.updates || [];
     const isClosed = !['OPEN','CLOSING_SOON'].includes(job.computed_application_status);
+    const description=noticeFact(job.job_description);
+    const distinct=value=>noticeFact(value) && !description.includes(noticeFact(value)) && noticeFact(value);
     const facts = [
       ['Vacancies', Number(job.total_vacancies) > 0 && job.total_vacancies],
-      ['Qualification', noticeFact(job.qualification_summary)],
+      ['Qualification', distinct(job.qualification_summary)],
       ['Age limit', jobAge(job)],
-      ['Experience', noticeFact(job.experience_summary)],
+      ['Age cut-off',job.age_cutoff_date && formatDate(job.age_cutoff_date)],
+      ['Age relaxation',relaxations.map(r=>[r.applicable_category,r.relaxation_years!=null && '+'+r.relaxation_years+' years',r.maximum_relaxed_age && 'up to '+r.maximum_relaxed_age].filter(Boolean).join(' ')).join(' · ')],
+      ['Experience', distinct(job.experience_summary)],
       ['Pay', jobPay(job)],
-      ['Last date', job.application_end_date && formatDate(job.application_end_date)],
+      ['Selection',Array.isArray(selProc) && selProc.map(noticeFact).filter(Boolean).join(' · ')],
+      ['Fees',Object.entries(fees||{}).filter(([,v])=>v!=='' && v!=null && typeof v!=='object').map(([k,v])=>k+' '+(Number.isFinite(Number(v))?'₹':'')+v).join(' · ')],
+      ['Notification date',job.notification_date && formatDate(job.notification_date)],
+      ['Start date',job.application_start_date && formatDate(job.application_start_date)],
+      ['Last date',job.application_end_date && formatDate(job.application_end_date)+(job.application_end_time?' · '+job.application_end_time+' IST':'')],
+      ['Conditions',distinct(job.additional_conditions)],
     ].filter(([, value]) => value);
+    const external=(url,label,style)=>/^https?:\/\//i.test(url)?
+      `<a class="btn btn--${style}" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`:'';
 
     container.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
@@ -481,80 +492,27 @@ export async function initJobDetails() {
         </div>
       </div>
 
-      <div class="card" style="margin-bottom:12px;">
-        <div style="font-size:0.75rem;color:var(--text-secondary);font-weight:500;">${esc(job.organisation_name)} ${job.advertisement_number ? '&middot; ' + esc(job.advertisement_number) : ''}</div>
-        <h1 style="font-size:1.125rem;color:var(--navy);line-height:1.3;margin:4px 0 8px;">${esc(jobDisplayTitle(job))}</h1>
-        <dl class="job-facts">${facts.map(([label,value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
+      <div class="notice-heading">
+        <div class="notice-byline">${esc(job.organisation_name)} ${job.advertisement_number ? '&middot; ' + esc(job.advertisement_number) : ''}</div>
+        <h1>${esc(jobDisplayTitle(job))}</h1>
       </div>
-
-      ${renderStreams(job,esc,eligibility?.stream_matches)}
-      <section id="personal-checklist">
-        ${renderEligibilitySection(eligibility, session)}
-      </section>
-
-      <details class="accordion" open>
-        <summary>Educational Qualifications ${iconSvg('icon-chevron-right', 'icon icon--sm')}</summary>
-        <div class="accordion__body">
-          <p>${esc(job.qualification_summary || 'Refer to official notification PDF.')}</p>
+      <div class="notice-content">
+        <div class="notice-actions">
+          ${isClosed?'':external(job.application_url,'Apply online','primary')}
+          ${external(job.notification_pdf_url,'Official PDF','secondary')}
+          ${job.official_source_url!==job.notification_pdf_url && job.official_source_url!==job.application_url?external(job.official_source_url,'Official website','secondary'):''}
         </div>
-      </details>
-
-      <details class="accordion">
-        <summary>Age &amp; Relaxation ${iconSvg('icon-chevron-right', 'icon icon--sm')}</summary>
-        <div class="accordion__body">
-          <p>Minimum: ${esc(job.minimum_age ?? 'Not specified')} yrs &middot; Maximum (UR): ${esc(job.maximum_age ?? 'Not specified')} yrs</p>
-          <p style="font-size:0.75rem;color:var(--text-secondary);margin-top:4px;">Cut-off date: ${esc(formatDate(job.age_cutoff_date))}</p>
-          ${relaxations.length > 0 ? `<ul style="margin-top:6px;padding-left:16px;">${relaxations.map((r) => `<li>${esc(r.applicable_category)}: +${esc(r.relaxation_years)} yrs${r.maximum_relaxed_age ? ' (max ' + esc(r.maximum_relaxed_age) + ')' : ''}</li>`).join('')}</ul>` : ''}
+        ${description?'<p class="job-description">'+esc(job.job_description)+'</p>':''}
+        ${renderStreams(job,esc,eligibility?.stream_matches)}
+        ${categoryVacancyHtml}
+        <dl class="job-facts">${facts.map(([label,value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
+        <section id="personal-checklist">${renderEligibilitySection(eligibility, session)}</section>
+        ${updates.map(u=>`<div><strong>${esc(u.update_type)}</strong> ${u.slug?'<a href="/updates/'+encodeURIComponent(u.slug)+'">'+esc(u.update_title)+'</a>':esc(u.update_title)}</div>`).join('')}
+        <div class="notice-foot">
+          ${job.source_verified_at?'<span>Source checked '+esc(formatDate(job.source_verified_at))+'</span>':''}
+          ${session.authenticated ? '<button type="button" id="detail-track-btn" class="btn btn--secondary btn--sm">Track application</button>' : ''}
+          <button type="button" id="report-issue-btn" class="btn btn--ghost btn--sm">Report an error</button>
         </div>
-      </details>
-
-      <details class="accordion">
-        <summary>Experience &amp; Additional Conditions ${iconSvg('icon-chevron-right', 'icon icon--sm')}</summary>
-        <div class="accordion__body">
-          <p>${esc(job.experience_summary || 'Check the experience requirements in the notice.')}</p>
-          ${job.additional_conditions ? `<p style="margin-top:6px;">${esc(job.additional_conditions)}</p>` : ''}
-        </div>
-      </details>
-
-      <details class="accordion">
-        <summary>Application Fees &amp; Selection Process ${iconSvg('icon-chevron-right', 'icon icon--sm')}</summary>
-        <div class="accordion__body">
-          <p><strong>Stages:</strong> ${(Array.isArray(selProc) && selProc.length > 0) ? selProc.map(esc).join(', ') : 'Refer to PDF'}</p>
-          ${Object.keys(fees).length > 0 ? `<p style="margin-top:6px;"><strong>Fees:</strong> ${Object.entries(fees).map(([k, v]) => `${esc(k)} ₹${esc(v)}`).join(' · ')}</p>` : ''}
-          ${categoryVacancyHtml}
-        </div>
-      </details>
-
-      <details class="accordion">
-        <summary>Important Dates ${iconSvg('icon-chevron-right', 'icon icon--sm')}</summary>
-        <div class="accordion__body">
-          <p>Opening: ${esc(formatDate(job.application_start_date))}</p>
-          <p style="margin-top:4px;">Closing: ${esc(formatDate(job.application_end_date))} ${job.application_end_time ? '(' + esc(job.application_end_time) + ' IST)' : ''}</p>
-        </div>
-      </details>
-
-      <details class="accordion">
-        <summary>Official Notification &amp; Updates ${iconSvg('icon-chevron-right', 'icon icon--sm')}</summary>
-        <div class="accordion__body">
-          <p style="font-size:0.75rem;color:var(--text-secondary);">Source verified: ${esc(job.source_verified_at || 'Pending')}</p>
-          ${job.official_source_url ? `<p style="margin-top:6px;"><a href="${esc(job.official_source_url)}" target="_blank" rel="noopener noreferrer">Official Website ${iconSvg('icon-external', 'icon icon--sm')}</a></p>` : ''}
-          ${updates.map((u) => `<div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--border);"><strong>${esc(u.update_type)}:</strong> ${esc(u.update_title)}</div>`).join('')}
-          <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
-            ${session.authenticated ? `<button type="button" id="detail-track-btn" class="btn btn--secondary btn--sm">Track Application</button>` : ''}
-            <button type="button" id="report-issue-btn" class="btn btn--ghost btn--sm">Report Issue</button>
-          </div>
-        </div>
-      </details>
-
-      <div class="notice-actions">
-        ${job.notification_pdf_url
-          ? `<a href="${esc(job.notification_pdf_url)}" target="_blank" rel="noopener noreferrer" class="btn btn--secondary" style="flex:1;">Official PDF</a>`
-          : `<button type="button" disabled class="btn btn--secondary" style="flex:1;">No PDF</button>`}
-        ${isClosed
-          ? `<button type="button" disabled class="btn btn--secondary" style="flex:1.4;">Applications Closed</button>`
-          : (job.application_url
-              ? `<a href="${esc(job.application_url)}" target="_blank" rel="noopener noreferrer" class="btn btn--primary" style="flex:1.4;">Apply Online ${iconSvg('icon-external', 'icon icon--sm')}</a>`
-              : `<button type="button" disabled class="btn btn--primary" style="flex:1.4;">Apply Link Unavailable</button>`)}
       </div>
     `;
 

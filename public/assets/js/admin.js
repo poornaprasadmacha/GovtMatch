@@ -1136,8 +1136,9 @@ async function renderSeoManagement(root) {
 
     <div class="card" style="padding:14px;margin-bottom:16px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
-        <h2 class="card__title">Google Indexing API &amp; Sitemap Queue</h2>
+        <h2 class="card__title">Search submissions</h2>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <span class="badge">${d.indexnow_configured ? 'IndexNow configured' : 'IndexNow off'}</span>
           <a href="/sitemap.xml" target="_blank" class="btn btn--secondary btn--sm">View Sitemap Index</a>
           <a href="/robots.txt" target="_blank" class="btn btn--secondary btn--sm">Robots.txt</a>
           <button type="button" id="seo-process-idx-btn" class="btn btn--primary btn--sm">Process Indexing Queue</button>
@@ -1149,7 +1150,7 @@ async function renderSeoManagement(root) {
           ${(d.indexing_events || []).length === 0 ? '<tr><td colspan="6" style="text-align:center;color:var(--text-secondary);">No indexing events queued yet.</td></tr>'
             : d.indexing_events.slice(0, 25).map((e) => `
               <tr>
-                <td>${esc(e.provider)}</td>
+                <td>${e.provider==='indexnow'?'IndexNow':esc(e.provider)}</td>
                 <td><code>${esc(e.action_type)}</code></td>
                 <td style="max-width:260px;overflow-wrap:anywhere;">${esc(e.url)}</td>
                 <td><span class="badge ${e.status === 'SUBMITTED' ? 'badge--success' : e.status === 'FAILED' ? 'badge--error' : 'badge--warning'}">${esc(e.status)}</span></td>

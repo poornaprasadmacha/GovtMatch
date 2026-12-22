@@ -7,7 +7,7 @@ import { sqlQuery, sqlOne, databaseProvider, ensureAdditiveDatabaseSchema } from
 import { enqueueTransactional, notificationDatabaseReady } from './notificationQueue.js';
 import { isResendConfigured, renderEmailTemplate, sendResendEmail } from './resendEmail.js';
 import { buildJobSlug, buildOrgSlug, buildUpdateSlug, getCanonicalBase, slugify } from './seoCatalog.js';
-import { enqueueIndexingEvent, processIndexingQueue } from './indexingApi.js';
+import { enqueueIndexingEvent, processIndexingQueue, isIndexNowConfigured } from './indexingApi.js';
 import { evaluateCandidateForJob, OVERALL_STATUS } from './eligibility.js';
 import { safeAnalyticsPayload } from './analyticsPrivacy.js';
 import { validateNotificationImport } from './notificationImport.js';
@@ -2422,7 +2422,7 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
            ORDER BY j.updated_at DESC LIMIT 300`
         ),
         sqlQuery(env, 'SELECT * FROM seo_landing_pages ORDER BY updated_at DESC LIMIT 200'),
-        sqlQuery(env, 'SELECT * FROM indexing_events ORDER BY created_at DESC LIMIT 100'),
+        sqlQuery(env, 'SELECT * FROM indexing_events ORDER BY updated_at DESC LIMIT 100'),
         sqlQuery(
           env,
           `SELECT COUNT(*)::int AS broken_count FROM job_posts j
@@ -2473,6 +2473,7 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
         jobs,
         landing_pages: landingsRes.rows || [],
         indexing_events: idxEvents,
+        indexnow_configured: isIndexNowConfigured(env),
         analytics_summary: analyticsRes.rows || [],
       };
     }

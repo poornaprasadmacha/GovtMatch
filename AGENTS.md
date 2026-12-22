@@ -18,6 +18,7 @@ Read this file first. Reuse the existing theme and update this file when a lasti
 - Keep mobile layouts compact and readable. Check narrow screens and desktop. Let long text wrap and keep controls usable with touch and keyboard.
 - Hide visible scrollbars in shared styles while preserving scrolling, touch gestures and keyboard access to content.
 - Links have no underlines in any state. Use the existing teal and a subtle hover background where appropriate. Give inline links a persistent visual cue such as stronger font weight. Keep a visible `:focus-visible` outline. Preserve real section dividers.
+- Keep accepted branches visible in full. Hide empty category breakdowns and render a shared seat count only once per pool. On phones use one outer gutter for job details and visible table dividers.
 
 ## Writing
 
@@ -36,6 +37,7 @@ Read this file first. Reuse the existing theme and update this file when a lasti
 - Use canonical URLs in sitemaps only for published, useful pages that return 200. Add `lastmod` only for genuine content changes. Return 404 for missing pages and redirect changed URLs permanently to their exact replacements.
 - Add JobPosting markup only for eligible, open individual vacancies with an official source, a real application route, a verified date and a visible job description. Admins can enter the description in Job Posts. Remove markup when applications close. Link notices to their organisation and a verified calculator when applicable.
 - Index useful state and qualification collections only when they have matching published jobs. Keep filtered searches and empty collections out of search.
+- Keep IndexNow discovery aligned with public job, update and calculator routes. Submit removals only for previously tracked URLs. Keep Google indexing separate and limited to eligible jobs.
 - Keep candidate response links, scores, ranks, account and admin pages private and out of search. Enforce access controls and private, no-store caching for private data. Keep personal information out of metadata, analytics URLs and sitemaps.
 - Public static pages and the general response-sheet calculator must work without a database. Do not add Google Sheets or Apps Script. Use Neon PostgreSQL for new deployments and retain CockroachDB compatibility until an approved cutover. Only publish exam-specific calculators with a verified notice and a working supported sheet format.
 

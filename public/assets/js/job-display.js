@@ -3,7 +3,7 @@ const clean = value => String(value ?? '').replace(/\s+/g, ' ').trim();
 
 export function noticeFact(value) {
   const text = clean(value);
-  if (/^(?:-|n\/a|unknown|null|not (?:available|specified|mentioned)(?: in (?:the )?(?:notification|notice))?|\d+ marks?|(?:check|see|refer to|as per) (?:the )?(?:official )?(?:notification|notice|pdf)(?: pdf)?|check experience in notice|source reference: official (?:pdf|portal notice))\.?$/i.test(text)) return '';
+  if (/^(?:see the role requirements above|-|n\/a|unknown|null|not (?:available|specified|mentioned)(?: in (?:the )?(?:notification|notice))?|\d+ marks?|(?:check|see|refer to|as per) (?:the )?(?:official )?(?:notification|notice|pdf)(?: pdf)?|check experience in notice|source reference: official (?:pdf|portal notice))\.?$/i.test(text)) return '';
   return text;
 }
 

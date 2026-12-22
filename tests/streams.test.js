@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {matchStreams,validateStreams,renderStreams,streamsOf} from '../public/assets/js/streams.js';
+import {matchStreams,validateStreams,renderStreams,streamsOf,vacancyTables} from '../public/assets/js/streams.js';
 import {filterJobListings} from '../functions/_shared/jobFilters.js';
 import {evaluateCandidateForJob} from '../functions/_shared/eligibility.js';
 
@@ -58,6 +58,20 @@ test('stream tables preserve shared dates, source, reservations and personal hig
   assert.equal(html.split('Page 6').length,2);
   assert.match(html,/<th scope="col">PwBD<\/th>/);
   assert.match(html,/data-stream="0-1" class="stream-route is-match"/);
-  assert.match(html,/<summary>2 more branches/);
+  assert.doesNotMatch(html,/<details|<summary|more branches/);
   assert.match(html,/<li>Computer<\/li>/);
+});
+
+test('hide unreported categories and empty columns, preserve real reservation counts',()=>{
+  for(const data of [{total:50},{streams:pools},{UR:0,SC:0},{total:{UR:null,SC:''}},{fresh:{},backlog:{}}]){
+    assert.equal(vacancyTables({category_vacancies:data},String),'');
+  }
+  const counts={UR:5,SC:3,ST:0};
+  const one={category_vacancies:{total:counts,streams:[{...pools[0],categories:counts}]}};
+  assert.equal(vacancyTables(one,String),'');
+  assert.match(renderStreams(one,String),/ST 0/);
+  assert.doesNotMatch(renderStreams(job,String),/>Experience<|more branches/);
+  const text=renderStreams({category_vacancies:{streams:[{...pools[1],seats:null,note:'Interview only',routes:[]}]}},String);
+  assert.match(text,/Interview only/);
+  assert.doesNotMatch(text,/stream-counts|Count unconfirmed|Check the criteria/);
 });

@@ -35,8 +35,19 @@ export async function runScheduled(env, fetcher=fetch) {
   if (failed) throw new Error('One or more notification phases failed.');
   return results;
 }
+// Search discovery must run even if candidate alerts are paused.
+export async function scheduleIndexNow(env,fetcher=fetch) {
+  const base=new URL(env.GOVTMATCH_URL);
+  if(base.protocol!=='https:' || base.username || base.password || base.pathname!=='/' || base.search ||
+     base.hash || String(env.CRON_SECRET||'').length<32) throw new Error('Invalid scheduler settings');
+  const response=await fetcher(base.origin+'/api/cron/indexnow',{
+    method:'POST',headers:{Authorization:'Bearer '+env.CRON_SECRET},redirect:'manual',signal:AbortSignal.timeout(30000)
+  });
+  if(!response.ok || (await response.json()).data?.failed) throw new Error('IndexNow submission failed');
+}
 export default {
   async scheduled(_event,env,ctx) {
+    ctx.waitUntil(scheduleIndexNow(env).catch(()=>{ console.error('GovtMatch IndexNow tick failed.'); }));
     ctx.waitUntil(runScheduled(env).catch(()=>{ console.error('GovtMatch notification scheduler failed.'); }));
   },
   async fetch() { return new Response('Not found',{status:404}); }

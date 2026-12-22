@@ -792,10 +792,12 @@ export function renderJobDetailSsrPage({ job, noticeJobs = [], relatedJobs = [],
   const source = job.official_source_url;
   const showSource = job.notification_pdf_url && /^https?:\/\//i.test(source) &&
     source !== job.notification_pdf_url && (!canApply || source !== job.application_url);
-  const description = noticeFact(job.job_description);
+  const description = job.job_description===job.job_title?'':noticeFact(job.job_description);
   const facts = isUpdate ? [] : [
-    ['Qualification', qualifications],
-    ['Experience', experience],
+    ['Qualification', qualifications && !description.includes(qualifications) && qualifications],
+    ['Experience', experience && !description.includes(experience) && experience],
+    ['Department', noticeFact(job.department)],
+    ['Notification date', jobDate(job.notification_date)],
     ['Pay', jobPay(job)],
     ['Selection', Array.isArray(selection) && selection.map(noticeFact).filter(Boolean).join(' · ')],
     ['Fee', Object.entries(fees).filter(([, amount]) => amount !== null && amount !== '' && typeof amount !== 'object')
@@ -805,8 +807,8 @@ export function renderJobDetailSsrPage({ job, noticeJobs = [], relatedJobs = [],
       r.relaxation_years != null && '+' + r.relaxation_years + ' years',
       r.maximum_relaxed_age && '(up to ' + r.maximum_relaxed_age + ')'].filter(Boolean).join(' ')).join(' · ')],
     [status === 'OPENING_SOON' ? 'Last date' : 'Start date', jobDate(status === 'OPENING_SOON' ? job.application_end_date : job.application_start_date)],
-    ['Closing time', job.application_end_time && job.application_end_time + ' IST'],
-    ['Conditions', extra],
+    ['Closing time', job.application_end_date && job.application_end_time && job.application_end_time + ' IST'],
+    ['Conditions', extra && !description.includes(extra) && extra],
   ].filter(([, value]) => value);
   const rows = items => `<dl class="job-facts">${items.map(([name, value]) =>
     `<div><dt>${escapeHtml(name)}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}</dl>`;
@@ -818,7 +820,8 @@ export function renderJobDetailSsrPage({ job, noticeJobs = [], relatedJobs = [],
     job.eligibility_rules?.some(rule => !JSON.stringify(rule).includes('MANUAL_VERIFICATION')));
   const badge = isUpdate ? '<span class="badge">Update</span>' :
     status === 'CLOSED' ? '<span class="badge">Applications Closed</span>' : renderStatusBadgeHtml(job);
-  const missing = !isUpdate && (!qualifications || !job.application_end_date);
+  const missingQualification = !qualifications && !streamsOf(job).some(p=>p.routes?.length);
+  const missing = !isUpdate && (missingQualification || !job.application_end_date);
   const bodyHtml = `<main id="main-content" class="container notice-page">
     <a class="notice-back" href="/jobs"><svg class="icon icon--sm" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-chevron-left"></use></svg>All jobs</a>
     <div class="notice-grid${similar.length ? '' : ' notice-grid--single'}">
@@ -836,11 +839,11 @@ export function renderJobDetailSsrPage({ job, noticeJobs = [], relatedJobs = [],
             <dt><svg class="icon icon--sm" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-${icon}"></use></svg>${label}</dt>
             <dd>${escapeHtml(value)}</dd></div>`).join('')}</dl>` : ''}
           ${actions}
-          ${missing ? `<p class="notice-hint">${actions ? 'Check the official notice for ' + [!qualifications && 'qualifications', !job.application_end_date && 'the closing date'].filter(Boolean).join(' and ') + '.' : 'Some application details are unavailable.'}</p>` : ''}
+          ${missing ? `<p class="notice-hint">${actions ? 'Check the official notice for ' + [missingQualification && 'qualifications', !job.application_end_date && 'the closing date'].filter(Boolean).join(' and ') + '.' : 'Some application details are unavailable.'}</p>` : ''}
+          ${description && description !== job.job_title ? `<p class="job-description">${escapeHtml(job.job_description)}</p>` : ''}
           ${noticePosts(job,noticeJobs,escapeHtml,jobDisplayTitle)}
           ${renderStreams(job,escapeHtml)}
           ${vacancyTables(job,escapeHtml)}
-          ${description && description !== job.job_title ? `<section><h2>Job description</h2><p class="job-description">${escapeHtml(job.job_description)}</p></section>` : ''}
           ${facts.length ? `<section><h2>Job details</h2>${rows(facts)}</section>` : ''}
           ${canCheck || exam ? `<div class="notice-tools">
             ${canCheck ? `<div id="ssr-job-eligibility-box" data-job-id="${escapeHtml(job.job_id)}">
@@ -867,7 +870,7 @@ export function renderJobDetailSsrPage({ job, noticeJobs = [], relatedJobs = [],
     title: pageTitle,
     description: pageDesc,
     canonicalPath,
-    assetVersion:ASSET_VERSION+'-checklist3',
+    assetVersion:ASSET_VERSION+'-notice4',
     ogTitle: pageTitle,
     ogDescription: job.og_description || pageDesc,
     ogImage: job.og_image_url || `${base}/assets/icons/icon-512.png`,
