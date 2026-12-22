@@ -563,7 +563,7 @@ async function uploadRecruitmentItem(env, item, draft, org, officialUrl, now) {
        ) VALUES ($1,$2,$3,$4,'',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,'{}',$18,$19,'23:59',$20,1,'PUBLISHED',$21,TRUE,$22,$22,$23,$24,$25,$26,$27,$22,$22)
        ON CONFLICT (job_id) DO UPDATE SET
          total_vacancies = CASE WHEN EXCLUDED.total_vacancies > 0 THEN EXCLUDED.total_vacancies ELSE job_posts.total_vacancies END,
-         category_vacancies_json = CASE WHEN EXCLUDED.category_vacancies_json <> '{}' THEN EXCLUDED.category_vacancies_json ELSE job_posts.category_vacancies_json END,
+         category_vacancies_json = CASE WHEN job_posts.category_vacancies_json LIKE '%"streams"%' THEN job_posts.category_vacancies_json WHEN EXCLUDED.category_vacancies_json <> '{}' THEN EXCLUDED.category_vacancies_json ELSE job_posts.category_vacancies_json END,
          application_start_date = CASE WHEN EXCLUDED.application_start_date <> '' THEN EXCLUDED.application_start_date ELSE job_posts.application_start_date END,
          application_end_date = CASE WHEN EXCLUDED.application_end_date <> '' THEN EXCLUDED.application_end_date ELSE job_posts.application_end_date END,
          official_source_url = EXCLUDED.official_source_url,

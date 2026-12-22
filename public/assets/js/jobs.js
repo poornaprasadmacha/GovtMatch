@@ -1,3 +1,4 @@
+import { renderStreams } from './streams.js';
 import { syncChoices } from './search-choices.js?v=1';
 import { jobDisplayTitle, noticeFact, jobPay, jobAge } from './job-display.js?v=20261230c';
 /**
@@ -464,6 +465,7 @@ export async function initJobDetails() {
       .map(([key, label]) => `${esc(label)}: ${esc(map[key])}`)
       .join(' · ');
     const structuredVacancyBreakdown = catVac && (catVac.fresh || catVac.backlog || catVac.pwbd_suitability);
+    const categoryCounts = Object.entries(catVac?.total || catVac || {}).filter(([,v])=>typeof v==='number' || typeof v==='string');
     const categoryVacancyHtml = structuredVacancyBreakdown
       ? `
         <p style="margin-top:6px;"><strong>Fresh vacancies:</strong> ${formatVacancyMap(catVac.fresh || {}) || 'Not specified'}</p>
@@ -473,8 +475,8 @@ export async function initJobDetails() {
           ? `<p style="margin-top:4px;"><strong>PwBD suitability (horizontal):</strong> ${catVac.pwbd_suitability.map((item) => `${esc(item.category)}: ${esc(item.count)}`).join(' · ')}</p>`
           : ''}
       `
-      : Object.keys(catVac || {}).length > 0
-        ? `<p style="margin-top:6px;"><strong>Category Vacancies:</strong> ${Object.entries(catVac).map(([k, v]) => `${esc(k)}: ${esc(v)}`).join(' · ')}</p>`
+      : categoryCounts.length > 0
+        ? `<p style="margin-top:6px;"><strong>Category Vacancies:</strong> ${categoryCounts.map(([k, v]) => `${esc(k)}: ${esc(v)}`).join(' · ')}</p>`
         : '';
     const relaxations = job.age_relaxations || [];
     const updates = job.updates || [];
@@ -504,6 +506,7 @@ export async function initJobDetails() {
         <dl class="job-facts">${facts.map(([label,value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
       </div>
 
+      ${renderStreams(job,esc,eligibility?.stream_matches)}
       <section class="card ${eligibility?.overall_status === 'ELIGIBLE' ? 'card--success-gradient' : eligibility?.overall_status === 'NEEDS_VERIFICATION' ? 'card--warning-gradient' : eligibility ? 'card--info-gradient' : ''}" style="margin-bottom:12px;">
         <h2 class="card__title" style="margin-bottom:8px;">Your Eligibility</h2>
         ${renderEligibilitySection(eligibility, session)}

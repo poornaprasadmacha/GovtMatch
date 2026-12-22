@@ -32,11 +32,12 @@ export async function onRequestGet({ request, env, params }) {
       data: {
         job_id: job.job_id,
         overall_status: evalRes.overall_status,
+        stream_matches: evalRes.stream_matches,
         preview_only: true,
         message: 'Upgrade to GovtMatch Premium (₹49/year) for full condition-by-condition eligibility explanations.',
       },
-    });
+    }, 200, { 'Cache-Control': 'private, no-store' });
   }
 
-  return jsonResponse({ data: evalRes });
+  return jsonResponse({ data: evalRes }, 200, { 'Cache-Control': 'private, no-store' });
 }

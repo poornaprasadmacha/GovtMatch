@@ -46,7 +46,7 @@ export async function onRequestGet({ request, env, params, waitUntil }) {
       });
       eligibility = isPremium
         ? fullEval
-        : { overall_status: fullEval.overall_status, preview_only: true };
+        : { overall_status: fullEval.overall_status, stream_matches: fullEval.stream_matches, preview_only: true };
     } catch {}
   }
 

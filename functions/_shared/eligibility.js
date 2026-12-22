@@ -1,3 +1,4 @@
+import { streamsOf, matchStreams } from '../../public/assets/js/streams.js';
 /**
  * GovtMatch by CEERAS - Deterministic Rule-Based Eligibility Engine
  *
@@ -777,6 +778,19 @@ export function evaluateCandidateForJob({
   const ageRes = evaluateAgeEligibility(profile, job, ageRelaxations);
   results.push(ageRes);
 
+  const streams = streamsOf(job);
+  const {matches,unknown} = matchStreams(streams,qualifications);
+  const streamMatches = matches.map(({qualified:_qualified,...m})=>m);
+  if (streams.length) {
+    const complete = streams.every(p=>p.routes.length) && !eligibilityRules.some(r=>String(JSON.stringify(r.rule_group_json)).includes('MANUAL_VERIFICATION')) && streams.reduce((n,s)=>n+s.seats,0) === Number(job.total_vacancies);
+    const status = matches.some(m=>!m.check.length) ? COND_STATUS.PASSED
+      : matches.length || unknown ? COND_STATUS.MISSING_INFO
+      : complete ? COND_STATUS.FAILED : COND_STATUS.NEEDS_VERIFICATION;
+    results.push({criterion:'Course and branch',status,reason:matches.length
+      ? matches.map(m=>m.pool+' · '+m.name+(m.check.length?' (check '+m.check.join(', ')+')':'')).join(' / ')
+      : unknown ? 'Add your course and exact branch.' : complete ? 'No listed route matches your course, branch, marks and passing date.' : 'Check the remaining routes in the notice.'});
+  }
+
   // 2. Education & Structured Rules
   const primaryRule = eligibilityRules.find((r) => r.mandatory !== false) || eligibilityRules[0];
   let ruleGroup = null;
@@ -791,7 +805,14 @@ export function evaluateCandidateForJob({
 
   if (ruleGroup && (ruleGroup.education || ruleGroup.operator || ruleGroup.type)) {
     const eduTree = ruleGroup.education || ruleGroup;
-    const eduRes = evaluateRuleNode(eduTree, { profile, qualifications, experience, certifications, job });
+    // The stream editor replaces the flat degree/branch pair, not the other checks.
+    const scoped = streams.length && eduTree.type === 'QUALIFICATION';
+    const eduRes = scoped && !matches.length
+      ? {status:COND_STATUS.NEEDS_VERIFICATION,reason:'Check the course and branch requirements.'}
+      : evaluateRuleNode(scoped && eduTree.use_streams ? {...eduTree,degrees:[],specialisations:[]} : eduTree, {
+        profile, qualifications: scoped ? qualifications.filter((_,i)=>matches.some(m=>m.qualified.includes(i))) : qualifications,
+        experience, certifications, job });
+    if (streams.length && eduTree.type === 'MANUAL_VERIFICATION') eduRes.reason = 'Education matches alone do not confirm all conditions. '+(eduTree.description||'');
     results.push({
       criterion: 'Educational Qualification',
       status: eduRes.status,
@@ -824,6 +845,10 @@ export function evaluateCandidateForJob({
     });
   }
 
+  if (streams.some(p=>p.note && matches.some(m=>m.pool===p.name))) {
+    results.push({criterion:'Stream conditions',status:COND_STATUS.NEEDS_VERIFICATION,
+      reason:streams.filter(p=>p.note && matches.some(m=>m.pool===p.name)).map(p=>p.note).join(' ')});
+  }
   if (job.additional_conditions) {
     results.push({
       criterion: 'Additional Conditions',
@@ -852,6 +877,7 @@ export function evaluateCandidateForJob({
     job_id: job.job_id,
     user_id: userId,
     overall_status: overallStatus,
+    stream_matches: streamMatches,
     rule_results: results,
     passed_conditions: passedConditions,
     failed_conditions: failedConditions,

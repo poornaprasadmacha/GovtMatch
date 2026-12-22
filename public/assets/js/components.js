@@ -442,6 +442,7 @@ export function renderJobCard(job, { showSave = true, isSaved = false, selected 
         <span style="color:var(--text-secondary);flex-shrink:0;" aria-hidden="true">${iconSvg('icon-chevron-right', 'icon icon--sm')}</span>
       </div>
 
+      ${job.stream_matches?.length && eligStatus!=='NOT_ELIGIBLE' ? '<div class="stream-match">Course match · '+esc(job.stream_matches.map(m=>m.pool+' — '+m.name).join(' / '))+(eligStatus==='ELIGIBLE'?'':' · Check conditions')+'</div>':''}
       ${jobCardSummary(job, esc)}
       ${boardColumns(job, esc)}
     </article>

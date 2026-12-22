@@ -60,6 +60,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
 
     return {
       ...j,
+      stream_matches: eligibility?.stream_matches || [],
       eligibility_status: eligibility ? eligibility.overall_status : null,
     };
   });

@@ -44,14 +44,16 @@ export async function onRequestGet({ request, env, waitUntil }) {
     });
     return {
       ...job,
+      stream_matches: evalRes.stream_matches,
       eligibility_status: evalRes.overall_status,
       eligibility: isPremium ? evalRes : { overall_status: evalRes.overall_status, preview_only: true },
     };
   });
 
   const eligibleJobs = evaluatedJobs.filter((j) =>
-    j.eligibility_status === OVERALL_STATUS.ELIGIBLE || j.eligibility_status === OVERALL_STATUS.POTENTIALLY_ELIGIBLE
-  );
+    j.eligibility_status === OVERALL_STATUS.ELIGIBLE || j.eligibility_status === OVERALL_STATUS.POTENTIALLY_ELIGIBLE ||
+    (j.eligibility_status === OVERALL_STATUS.NEEDS_VERIFICATION && j.stream_matches.length)
+  ).sort((a,b)=>Number(b.eligibility_status===OVERALL_STATUS.ELIGIBLE)-Number(a.eligibility_status===OVERALL_STATUS.ELIGIBLE) || Number(b.stream_matches.some(m=>m.specific))-Number(a.stream_matches.some(m=>m.specific)));
   const closingSoon = evaluatedJobs.filter((j) =>
     j.application_end_date && j.application_end_date >= todayStr && j.application_end_date <= sevenDaysStr
   );

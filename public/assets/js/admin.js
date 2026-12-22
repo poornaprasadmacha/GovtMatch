@@ -1,3 +1,5 @@
+import { streamEditor } from './stream-editor.js';
+import { streamsOf } from './streams.js';
 /**
  * GovtMatch - Complete Administration Portal Controller
  */
@@ -390,6 +392,10 @@ async function renderNotificationWizard(root, config) {
       pwbdRows.appendChild(row);
     });
 
+    const editor = document.createElement('div');
+    div.append(editor);
+    div.querySelector('.p-degrees').required=false;
+    div.readStreams=streamEditor(editor,esc);
     postsContainer.appendChild(div);
   }
   addPostBlock();
@@ -421,8 +427,10 @@ async function renderNotificationWizard(root, config) {
   };
 
   function collectPostBlock(block) {
-    const degs = block.querySelector('.p-degrees').value.split(',').map((s) => s.trim()).filter(Boolean);
-    const sp = block.querySelector('.p-specs').value.split(',').map((s) => s.trim()).filter(Boolean);
+    const streams=block.readStreams(Number(block.querySelector('.p-vac').value));
+    const routes=streams.flatMap(p=>p.routes);
+    const degs = routes.length ? [...new Set(routes.flatMap(r=>r.degrees))] : block.querySelector('.p-degrees').value.split(',').map((s) => s.trim()).filter(Boolean);
+    const sp = routes.length ? [...new Set(routes.flatMap(r=>r.branches))] : block.querySelector('.p-specs').value.split(',').map((s) => s.trim()).filter(Boolean);
     const minPct = block.querySelector('.p-min-pct').value;
     const reservedMinPct = block.querySelector('.p-min-pct-reserved').value;
     const expMonthsText = block.querySelector('.p-exp-months').value.trim();
@@ -556,7 +564,7 @@ async function renderNotificationWizard(root, config) {
       employment_type: employmentType,
       locations,
       total_vacancies: totalVacancies,
-      category_vacancies: categoryVacancies,
+      category_vacancies: streams.length ? {...categoryVacancies,streams} : categoryVacancies,
       minimum_age: minAge,
       maximum_age: maxAge,
       age_cutoff_date: cutoff,
@@ -570,6 +578,7 @@ async function renderNotificationWizard(root, config) {
       rule_group: {
         education: {
           type: 'QUALIFICATION',
+          use_streams: !!streams.length,
           degrees: degs,
           specialisations: sp,
           min_percentage: minPct ? Number(minPct) : undefined,
@@ -740,6 +749,7 @@ async function renderJobPosts(root) {
         </tbody>
       </table>
     </div>
+    ${jobs.length ? '<details class="card" style="padding:16px"><summary>Edit streams and seats</summary><div id="edit-streams"></div></details>' : ''}
     ${jobs.length ? `<details class="card" style="margin-top:16px;padding:16px;">
       <summary>Official job description</summary>
       <form id="job-description-form" style="margin-top:12px;">
@@ -751,6 +761,26 @@ async function renderJobPosts(root) {
       </form>
     </details>` : ''}
   `;
+  const editor=root.querySelector('#edit-streams');
+  if(editor) {
+    editor.innerHTML='<label>Job post<select class="form-control">'+jobs.map((j,i)=>'<option value="'+i+'">'+esc(j.job_title)+' · '+esc(j.total_vacancies)+' seats · '+esc(j.job_id.slice(-6))+'</option>').join('')+'</select></label><div></div><button type="button" class="btn btn--primary">Save streams</button>';
+    const pick=editor.querySelector('select'),save=editor.querySelector('button');
+    pick.onchange=()=>{
+      const job=jobs[Number(pick.value)], previous=streamsOf(job);
+      const collect=streamEditor(editor.querySelector('div'),esc,previous);
+      save.onclick=async()=>{
+        try {
+          save.disabled=true;
+          const streams=collect(Number(job.total_vacancies));
+          await apiRequest('/api/admin/jobs/'+encodeURIComponent(job.job_id),{method:'PATCH',body:JSON.stringify({previous,streams})});
+          job.category_vacancies_json=JSON.stringify({...safeJson(job.category_vacancies_json,{}),streams});
+          pick.onchange();
+          showToast('Streams saved.','success');
+        } catch(err){showToast(err.message,'error');} finally {save.disabled=false;}
+      };
+    };
+    pick.onchange();
+  }
   const descriptionForm = root.querySelector('#job-description-form');
   if (descriptionForm) {
     const select = descriptionForm.querySelector('#job-description-id');

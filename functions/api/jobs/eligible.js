@@ -26,6 +26,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
     });
     return {
       ...job,
+      stream_matches: evalResult.stream_matches,
       eligibility: isPremium ? evalResult : {
         overall_status: evalResult.overall_status,
         rule_version: evalResult.rule_version,
@@ -40,7 +41,15 @@ export async function onRequestGet({ request, env, waitUntil }) {
     [OVERALL_STATUS.NEEDS_VERIFICATION]: 3,
     [OVERALL_STATUS.NOT_ELIGIBLE]: 4,
   };
-  evaluated.sort((a, b) => (order[a.eligibility.overall_status] || 9) - (order[b.eligibility.overall_status] || 9));
+  function priority(item) {
+    const status = item.eligibility.overall_status;
+    if (status === OVERALL_STATUS.ELIGIBLE) return 0;
+    if (status === OVERALL_STATUS.NOT_ELIGIBLE) return 9;
+    if (item.stream_matches.some(m=>m.specific)) return 1;
+    if (item.stream_matches.length) return 2;
+    return 3 + (order[status] || 4);
+  }
+  evaluated.sort((a,b)=>priority(a)-priority(b));
 
   const counts = {
     eligible: evaluated.filter((j) => j.eligibility.overall_status === OVERALL_STATUS.ELIGIBLE).length,

@@ -1,3 +1,4 @@
+import { streamsOf, filterStreams, knownBranch } from '../../public/assets/js/streams.js';
 import { jobDisplayTitle, updateLabel } from '../../public/assets/js/job-display.js';
 import { BRANCH_ALIASES } from './masters.js';
 /**
@@ -167,6 +168,8 @@ function educationText(job, branch) {
 }
 
 export function matchEducation(job, value, branch = false) {
+  const pools = streamsOf(job);
+  if (pools.length) return filterStreams(pools,branch?'':value,branch?value:'');
   const term = words(value);
   const group = (branch ? branchGroups : degrees).find(g =>
     words(g[0]) === term || (branch && g.some(x => words(x) === term)));
@@ -179,7 +182,13 @@ export function matchEducation(job, value, branch = false) {
 export function matchesSearchTerms(job, rawQuery) {
   const query = words(rawQuery);
   if (!query) return true;
+  const pools = streamsOf(job);
+  const courseQuery = String(rawQuery).trim().match(/^(b\.?\s*tech|b\.?\s*e\.?|m\.?\s*tech|diploma)\s+(?:in\s+)?(.+)$/i);
+  if (pools.length && courseQuery) return filterStreams(pools,courseQuery[1],courseQuery[2]);
+  if (pools.length && knownBranch(rawQuery)) return filterStreams(pools,'',rawQuery);
+  if (pools.length && filterStreams(pools,'',rawQuery)) return true;
   const hay = words([
+    ...pools.map(p=>p.name), ...pools.flatMap(p=>p.routes.flatMap(r=>[r.name,...r.degrees,...r.branches])),
     job.job_title, jobDisplayTitle(job), job.organisation_name, job.organisation_abbr,
     job.advertisement_number, job.recruitment_year, job.notification_title, job.department,
     job.recruitment_category, job.recruitment_scope, job.employment_type, job.experience_summary,

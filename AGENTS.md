@@ -56,6 +56,8 @@ Read this file first. Reuse the existing theme and update this file when a lasti
 
 When the user says **collectjobs**, follow [COLLECTJOBS.md](COLLECTJOBS.md). Run `npm run collectjobs`, inspect `runs/latest.json` and flagged items in `review_queue`, and use targeted official-source research for gaps. The collector captures recruitment notices and lifecycle updates (admit cards, exam dates, answer keys, results, corrigenda and deadline extensions) and automatically publishes verified official items directly to Neon when `DATABASE_URL` is configured (creating missing organisations and standalone updates as needed) using parameterised SQL through `databaseClient.js`. Never print or commit credentials, invent unverified facts/eligibility, send candidate emails directly outside the configured scheduler, or push to GitHub without an explicit request.
 
+Store reviewed vacancy groups under `category_vacancies_json.streams`. Count each shared seat pool once. Keep alternative course and branch combinations in separate routes. Use one candidate qualification per route. Keep unverified requirements under manual review and never infer a branch quota from a shared total.
+
 ## Admin notification imports
 
 Keep template fields, server validation and generated files in sync. Run `npm run build:import-templates` after changing the fields. Imports create drafts and never overwrite or publish existing notices. See [NOTIFICATION_IMPORT.md](NOTIFICATION_IMPORT.md).

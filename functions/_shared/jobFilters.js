@@ -1,3 +1,4 @@
+import { streamsOf, filterStreams } from '../../public/assets/js/streams.js';
 import { matchEducation, matchesSearchTerms } from './jobMatcher.js';
 
 // Both the initial HTML and the interactive listing use these rules.
@@ -52,8 +53,13 @@ export function filterJobListings(items, params) {
       if (!(min > 0 || max > 0) || (min > 0 && candidateAge < min) || (max > 0 && candidateAge > max)) return false;
     }
     if (selectionProcess && !j.selection_process_list.join(' ').toLowerCase().includes(selectionProcess)) return false;
-    if (qualification && !matchEducation(j, qualification)) return false;
-    if (specialisation && !matchEducation(j, specialisation, true)) return false;
+    const pools = streamsOf(j);
+    if (pools.length && (qualification || specialisation)) {
+      if (!filterStreams(pools,qualification,specialisation)) return false;
+    } else {
+      if (qualification && !matchEducation(j, qualification)) return false;
+      if (specialisation && !matchEducation(j, specialisation, true)) return false;
+    }
     return !q || matchesSearchTerms(j, q);
   });
 

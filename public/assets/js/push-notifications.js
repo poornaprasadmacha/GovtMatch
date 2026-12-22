@@ -28,11 +28,11 @@ async function client() {
   })().catch(e=>{clientPromise=null;throw e;});
   return clientPromise;
 }
-export async function registerDevice() {
+export async function registerDevice(enableMatchingAlerts=false) {
   const c=await client();
   const token=await c.getToken(c.messaging,{vapidKey:c.vapidKey,serviceWorkerRegistration:c.registration});
   if (!token) throw new Error('The browser did not return a push token.');
-  await apiRequest('/api/notifications/devices',{method:'POST',body:JSON.stringify({token})});
+  await apiRequest('/api/notifications/devices',{method:'POST',body:JSON.stringify({token,enableMatchingAlerts})});
   try { localStorage.setItem(FLAG,'1'); } catch {}
   listen(c);
 }

@@ -1,3 +1,4 @@
+import { validateStreams } from '../../public/assets/js/streams.js';
 // Shared relational data actions used by the Pages Functions.
 
 import { sqlQuery, sqlOne, databaseProvider, ensureAdditiveDatabaseSchema } from './databaseClient.js';
@@ -1977,6 +1978,22 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
       return (await sqlQuery(env, 'SELECT * FROM job_posts ORDER BY created_at DESC')).rows || [];
     }
 
+    case 'updateJobStreams': {
+      const admin = await requireAdminActor(env, actor, false);
+      const id=String(payload.job_id||'');
+      const job=await sqlOne(env,'SELECT total_vacancies, category_vacancies_json FROM job_posts WHERE job_id=$1',[id]);
+      if(!job) return null;
+      const data=JSON.parse(job.category_vacancies_json||'{}');
+      try { validateStreams(payload.streams,Number(job.total_vacancies)); }
+      catch(e) { throw invalidVacancyData(e.message); }
+      if(JSON.stringify(data.streams||[])!==JSON.stringify(payload.previous)) throw invalidVacancyData('Streams changed. Reload before editing.');
+      data.streams=payload.streams;
+      const result=await sqlOne(env,'UPDATE job_posts SET category_vacancies_json=$1, updated_at=$2 WHERE job_id=$3 AND category_vacancies_json=$4 RETURNING job_id,slug',[JSON.stringify(data),nowIso(),id,job.category_vacancies_json]);
+      if(!result) throw invalidVacancyData('Vacancies changed. Reload before editing.');
+      await logAudit(env,admin.email,admin.admin_role,'UPDATE_JOB_STREAMS','JOB',id);
+      return result;
+    }
+
     case 'updateJobDescription': {
       const admin = await requireAdminActor(env, actor, false);
       const id = String(payload.job_id || '');
@@ -1994,7 +2011,7 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
       const admin = await requireAdminActor(env, actor, false);
       const now = nowIso();
       const id = payload.job_id || genId('JOB');
-      const existing = payload.job_id ? await sqlOne(env, 'SELECT job_id, slug, publication_status FROM job_posts WHERE job_id = $1 LIMIT 1', [id]) : null;
+      const existing = payload.job_id ? await sqlOne(env, 'SELECT job_id, slug, publication_status, category_vacancies_json FROM job_posts WHERE job_id = $1 LIMIT 1', [id]) : null;
       const orgMeta = payload.organisation_id
         ? await sqlOne(env, 'SELECT organisation_name, abbreviation FROM organisations WHERE organisation_id = $1 LIMIT 1', [String(payload.organisation_id)])
         : null;
@@ -2021,6 +2038,12 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
       const totalVacancies = normalizedVacancies.verticalTotal === null
         ? requestedTotalVacancies
         : normalizedVacancies.verticalTotal;
+      const streams = payload.category_vacancies?.streams ?? JSON.parse(existing?.category_vacancies_json || '{}').streams;
+      if (streams !== undefined) {
+        try { validateStreams(streams,totalVacancies); }
+        catch (e) { throw invalidVacancyData(e.message); }
+        normalizedVacancies.data.streams = streams;
+      }
       const selList = Array.isArray(payload.selection_process) ? payload.selection_process : [];
       const selText = selList.join(' ').toLowerCase();
 

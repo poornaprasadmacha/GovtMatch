@@ -1,3 +1,4 @@
+import { renderStreams, streamsOf } from '../../public/assets/js/streams.js';
 import { jobDisplayTitle, boardColumns, jobCardSummary, noticeFact, jobHighlights, jobPay, jobDate, updateLabel } from '../../public/assets/js/job-display.js';
 /**
  * GovtMatch — Edge Server-Side Rendering (SSR) HTML & Structured Data Templates
@@ -828,7 +829,7 @@ export function renderJobDetailSsrPage({ job, relatedJobs = [], relatedUpdates =
     ...(job.locations_list || [])].map(noticeFact).filter(Boolean))];
   const similar = relatedJobs.filter(j => !updateLabel(j) && ['OPEN','CLOSING_SOON'].includes(j.computed_application_status));
   const verified = jobDate(job.source_verified_at);
-  const canCheck = !inactive && (qualifications || job.minimum_age || job.maximum_age ||
+  const canCheck = !inactive && (streamsOf(job).length || qualifications || job.minimum_age || job.maximum_age ||
     job.eligibility_rules?.some(rule => !JSON.stringify(rule).includes('MANUAL_VERIFICATION')));
   const badge = isUpdate ? '<span class="badge">Update</span>' :
     status === 'CLOSED' ? '<span class="badge">Applications Closed</span>' : renderStatusBadgeHtml(job);
@@ -851,6 +852,7 @@ export function renderJobDetailSsrPage({ job, relatedJobs = [], relatedUpdates =
             <dd>${escapeHtml(value)}</dd></div>`).join('')}</dl>` : ''}
           ${actions}
           ${missing ? `<p class="notice-hint">${actions ? 'Check the official notice for ' + [!qualifications && 'qualifications', !job.application_end_date && 'the closing date'].filter(Boolean).join(' and ') + '.' : 'Some application details are unavailable.'}</p>` : ''}
+          ${renderStreams(job,escapeHtml)}
           ${vacancyRows.length ? `<details class="notice-breakdown"><summary>Vacancies by category</summary>${rows(vacancyRows)}</details>` : ''}
           ${description && description !== job.job_title ? `<section><h2>Job description</h2><p class="job-description">${escapeHtml(job.job_description)}</p></section>` : ''}
           ${facts.length ? `<section><h2>Job details</h2>${rows(facts)}</section>` : ''}

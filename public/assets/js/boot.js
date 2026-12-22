@@ -24,6 +24,12 @@ const bootTag = document.querySelector('script[src^="/assets/js/boot.js"]');
 const page = bootTag?.dataset.page || '';
 
 async function boot() {
+  document.addEventListener('input', async event => {
+    if (event.target.matches?.('[data-find-stream]')) {
+      const {searchStreams}=await import('./streams.js');
+      searchStreams(event.target);
+    }
+  });
   try { if (localStorage.getItem('gm_push_device_v1')==='1' || new URL(location.href).searchParams.has('gm_delivery')) import('./push-notifications.js?v=20261230c').then(m=>m.resumePush()).catch(()=>{}); } catch {}
   initPwa();
   if (page === 'home') {
@@ -166,6 +172,9 @@ async function boot() {
           const res = await apiRequest(`/api/jobs/${encodeURIComponent(eligBox.dataset.jobId)}/eligibility`);
           const ev = res.data;
           if (ev?.overall_status) {
+            for (const node of document.querySelectorAll('[data-stream]')) {
+              node.classList.toggle('is-match', (ev.stream_matches||[]).some(m=>m.row===node.dataset.stream));
+            }
             eligBox.innerHTML = `<div class="card" style="padding:12px;background:var(--gradient-soft);border-color:var(--border-teal);">
               <strong style="color:var(--navy);font-size:0.875rem;">Your Eligibility Result: ${esc(ev.overall_status.replace(/_/g, ' '))}</strong>
               ${ev.preview_only

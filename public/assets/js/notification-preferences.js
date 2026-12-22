@@ -13,7 +13,7 @@ export async function mountNotificationPreferences(root,config,read=apiRequest) 
     '<div class="form-group"><label class="checkbox-label"><input id="np-push" type="checkbox" '+(p.push_enabled?'checked':'')+' '+(!response.push_available?'disabled':'')+'> Push notifications</label>'+
     (!response.push_available?'<p class="text-muted">Push is not configured yet.</p>':'<button type="button" id="np-device" class="btn btn--secondary">Enable on this device</button>')+
     '<label class="checkbox-label"><input id="np-email" type="checkbox" '+(p.email_enabled?'checked':'')+'> Three-day email digest</label></div>'+
-    '<div class="form-group"><label class="form-label">Alert types</label><div class="np-grid">'+labels('np-type',parse(p.categories_json))+'</div></div>'+
+    '<div class="form-group"><label class="form-label">Alert types</label><div class="np-grid">'+labels('np-type',response.preferences?parse(p.categories_json):['NEW_JOB','DEADLINE'])+'</div></div>'+
     '<div class="form-group"><label class="checkbox-label"><input id="np-all" type="checkbox" '+(p.all_notifications?'checked':'')+'> Receive all selected alert types</label>'+
     '<p class="text-muted">Otherwise, alerts use your profile and the preferences below.</p></div>'+
     '<div class="form-group"><label class="form-label">Recruitment categories</label><input type="search" class="form-control" aria-label="Search sectors" placeholder="Search sectors" data-choice-filter="np-sector"><div class="np-grid">'+checks('np-sector',config.masters?.recruitment_categories || [],parse(profile.recruitment_categories_json))+'</div></div>'+
@@ -34,8 +34,9 @@ export async function mountNotificationPreferences(root,config,read=apiRequest) 
   }
   root.querySelector('#np-device')?.addEventListener('click',async()=>{
     try {
-      const mod=await connectDevice();
       const values=data(); values.push=true;
+      if (!values.categories.length) throw new Error('Select at least one alert type.');
+      const mod=await connectDevice();
       await apiRequest('/api/user/notification-preferences',{method:'PUT',body:JSON.stringify(values)});
       await mod.registerDevice(); push.checked=true; savedPush=true;
       showToast('Push enabled on this device.','success');

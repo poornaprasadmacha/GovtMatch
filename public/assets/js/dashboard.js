@@ -1,3 +1,4 @@
+import { requestPushPermission, registerDevice } from './push-notifications.js?v=20261230c';
 import { jobDisplayTitle } from './job-display.js?v=20261230c';
 import { hasPremium } from './account.js?v=20261230c';
 /**
@@ -160,11 +161,40 @@ export async function initDashboard({ session, read = apiRequest } = {}) {
 
     bindDashboardBookmarks(root, savedSet);
     apiRequest('/api/user/notification-preferences').then(({data})=>{
-      if (data.preferences?.push_enabled || data.preferences?.email_enabled) return;
+      if (data.preferences && !data.preferences.push_enabled) return;
       const prompt=root.querySelector('#notification-prompt');
       if (!prompt) return;
-      prompt.innerHTML='<p class="text-muted">Get matching job and deadline alerts. <a href="/preferences">Set up notifications</a></p>';
+      const key='gm_alerts_dismissed_'+session.user.user_id;
+      try {
+        if (localStorage.getItem(key) || (data.preferences?.push_enabled && localStorage.getItem('gm_push_device_v1')==='1' && window.Notification?.permission==='granted')) return;
+      } catch {}
+      if (!data.push_available || window.Notification?.permission==='denied') return;
+      const supported=window.isSecureContext && 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
+      if (!supported && !/iPhone|iPad|iPod/.test(navigator.userAgent)) return;
+      const message=supported ? (data.preferences ? 'Get your selected alerts on this device.' : 'Get matching jobs and application deadlines on this device.') : 'Add GovtMatch to your Home Screen and open it there to enable alerts.';
+      prompt.innerHTML='<p role="status">'+message+'</p>'+
+        (supported?'<button type="button" class="btn btn--primary btn--sm" data-enable>Enable alerts</button>':'')+
+        ' <a href="/preferences">Preferences</a> <button type="button" class="btn btn--ghost btn--sm" data-dismiss>Not now</button>';
       prompt.hidden=false;
+      const dismiss=prompt.querySelector('[data-dismiss]');
+      dismiss.onclick=()=>{
+        prompt.hidden=true;
+        try { localStorage.setItem(key,'1'); } catch {}
+      };
+      const enable=prompt.querySelector('[data-enable]');
+      if (enable) enable.onclick=async()=>{
+        enable.disabled=dismiss.disabled=true;
+        try {
+          await requestPushPermission();
+          await registerDevice(!data.preferences);
+          prompt.hidden=true;
+          showToast('This device is registered for alerts.','success');
+        } catch (err) {
+          prompt.querySelector('p').textContent=err.message;
+          enable.hidden=window.Notification?.permission==='denied';
+          enable.disabled=dismiss.disabled=false;
+        }
+      };
     }).catch(()=>{});
   } catch (err) {
     if (err.code === 'BACKEND_UNCONFIGURED') {
