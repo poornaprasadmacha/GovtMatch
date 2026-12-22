@@ -1,5 +1,5 @@
 import { requestPushPermission, registerDevice } from './push-notifications.js?v=20261230c';
-import { jobDisplayTitle } from './job-display.js?v=20261230c';
+import { jobDisplayTitle, deadlineHint } from './job-display.js?v=20261230c';
 import { hasPremium } from './account.js?v=20261230c';
 /**
  * GovtMatch - User Dashboard & Eligible Jobs Controller (Mobile-First Compact)
@@ -9,6 +9,183 @@ import { apiRequest } from './api.js?v=20261230c';
 import { requireUserSession, logoutUser, setCachedUserHint } from './auth.js?v=20261230c';
 import { mountUserShell, renderJobCard, renderEmptyState, setBookmarkButtonState } from './components.js?v=20261230c';
 import { esc, formatDate, showToast } from './utils.js?v=20261230c';
+
+export function getTimeGreeting(date = new Date()) {
+  const hour = date.getHours();
+  if (hour >= 5 && hour < 12) return 'Good morning';
+  if (hour >= 12 && hour < 17) return 'Good afternoon';
+  if (hour >= 17 && hour < 21) return 'Good evening';
+  return 'Good night';
+}
+
+export function computeDashboardSubtitle(data = {}) {
+  const stats = data.stats || {};
+  const comp = data.profile_completion || { percentage: 0 };
+  const closingSoon = Number(stats.closing_soon || 0);
+  const eligibleCount = Number(stats.eligible_jobs || 0);
+  const parts = [];
+  if (closingSoon > 0) {
+    parts.push(`${closingSoon} application${closingSoon === 1 ? '' : 's'} closing within 7 days`);
+  }
+  if (eligibleCount > 0) {
+    parts.push(`${eligibleCount} active eligible match${eligibleCount === 1 ? '' : 'es'}`);
+  }
+  if (parts.length) return `${parts.join(' · ')}.`;
+  if (Number(comp.percentage || 0) < 100) {
+    return 'Complete your profile to match against live recruitment notices.';
+  }
+  return 'Track openings, deadlines and official updates from your workspace.';
+}
+
+export function renderDashboardWorkspace(d, { sessionUser = {}, now = Date.now(), date = new Date() } = {}) {
+  const s = d.stats || {};
+  const comp = d.profile_completion || { percentage: 100, missing_fields: [] };
+  const savedSet = new Set((d.saved_jobs || []).map((x) => x.job_id));
+  const rawName = (sessionUser.full_name || d.user?.full_name || '').trim();
+  const firstName = rawName.split(/\s+/)[0] || 'Aspirant';
+  const greeting = getTimeGreeting(date);
+  const subtitle = computeDashboardSubtitle(d);
+
+  const genderKey = String(d.profile?.gender || '').trim().toLowerCase();
+  const avatar = d.user?.avatar || (['male', 'female'].includes(genderKey) ? genderKey : sessionUser.avatar || 'tiger');
+  const premium = Boolean(d.is_premium || d.subscription?.is_active || hasPremium(sessionUser));
+  const member = { ...sessionUser, ...d.user, avatar, is_premium: premium, admin_role: sessionUser.admin_role ?? d.user?.admin_role ?? null };
+
+  // Avoid duplicating the same job across dashboard sections
+  const seen = new Set();
+  const recJobs = (d.recommended_jobs || []).slice(0, 4);
+  recJobs.forEach((j) => seen.add(j.job_id));
+  const closingJobs = (d.closing_soon_jobs || []).filter((j) => !seen.has(j.job_id)).slice(0, 4);
+  closingJobs.forEach((j) => seen.add(j.job_id));
+  const recentUpdates = (d.recent_updates || []).slice(0, 4);
+  const closingCount = Number(s.closing_soon || 0);
+  const appliedCount = Number(s.applied_jobs ?? (d.applications || []).length ?? 0);
+
+  const jobHref = (j) => (j.slug ? `/jobs/${encodeURIComponent(j.slug)}` : `/job?id=${encodeURIComponent(j.job_id)}`);
+
+  const html = `
+    <div class="dash-hero">
+      <div class="dash-hero__text">
+        <h1 class="dashboard-greeting">${esc(greeting)}, ${esc(firstName)}</h1>
+        <p class="dashboard-subtitle">${esc(subtitle)}</p>
+      </div>
+      <a href="/jobs" class="btn btn--secondary btn--sm dash-hero__cta">Browse jobs</a>
+    </div>
+
+    <div class="dash-summary-banner" aria-label="Dashboard summary">
+      <div class="dash-summary-grid">
+        <a href="/eligible-jobs" class="dash-summary-item">
+          <div class="dash-summary-label">Eligible matches</div>
+          <div class="dash-summary-value">${esc(s.eligible_jobs ?? 0)}</div>
+          ${Number(s.new_matching_jobs || 0) > 0 ? `<div class="dash-summary-sub">${esc(s.new_matching_jobs)} this month</div>` : ''}
+        </a>
+        <a href="/jobs?status=CLOSING_SOON" class="dash-summary-item${closingCount > 0 ? ' is-warn' : ''}">
+          <div class="dash-summary-label">Closing in 7 days</div>
+          <div class="dash-summary-value">${esc(closingCount)}</div>
+        </a>
+        <a href="/saved-jobs" class="dash-summary-item">
+          <div class="dash-summary-label">Saved jobs</div>
+          <div class="dash-summary-value">${esc(s.saved_jobs ?? savedSet.size)}</div>
+        </a>
+        <a href="/applications" class="dash-summary-item">
+          <div class="dash-summary-label">Applications</div>
+          <div class="dash-summary-value">${esc(appliedCount)}</div>
+        </a>
+      </div>
+    </div>
+
+    ${Number(comp.percentage) < 100 ? `
+      <a href="/onboarding" class="card card--highlight dash-completion-card">
+        <div class="dash-completion-body">
+          <div class="dash-completion-head">
+            <span>Profile ${esc(comp.percentage)}% complete</span>
+            <span class="dash-completion-cta">Finish setup &rarr;</span>
+          </div>
+          ${Array.isArray(comp.missing_fields) && comp.missing_fields.length ? `<div class="dash-completion-next">Next: ${esc(comp.missing_fields[0])}</div>` : ''}
+          <div class="progress-bar dash-completion-bar"><div class="progress-bar__fill" style="width:${esc(comp.percentage)}%;"></div></div>
+        </div>
+      </a>
+    ` : ''}
+
+    <div class="chip-bar dashboard-links">
+      <a href="/jobs" class="filter-chip">All Jobs</a>
+      <a href="/my-exam-scores" class="filter-chip">Exam Scores</a>
+      <a href="/calendar" class="filter-chip">Calendar</a>
+      <a href="/preferences" class="filter-chip">Alerts</a>
+    </div>
+    <div id="notification-prompt" hidden></div>
+
+    <div class="dashboard-grid">
+      <div>
+        <div class="section__head dash-section-head">
+          <div>
+            <h2 class="section__title">Recommended for You</h2>
+            <p class="dash-section-sub">Matched to your qualifications, age and category.</p>
+          </div>
+          <a href="/eligible-jobs" class="btn btn--ghost btn--sm">View All</a>
+        </div>
+        <div class="dash-rec-list">
+          ${recJobs.length === 0
+            ? renderEmptyState({
+                title: 'No matched jobs yet',
+                description: Number(comp.percentage) < 100 ? 'Add your qualifications and category to see matched notifications.' : 'Browse all open jobs or check back when new notices are published.',
+                actionHtml: Number(comp.percentage) < 100
+                  ? '<a href="/onboarding" class="btn btn--primary btn--sm">Complete Profile</a> <a href="/jobs" class="btn btn--secondary btn--sm">Browse Jobs</a>'
+                  : '<a href="/jobs" class="btn btn--primary btn--sm">Browse Jobs</a>',
+              })
+            : recJobs.map((j) => renderJobCard(j, { isSaved: savedSet.has(j.job_id) })).join('')}
+        </div>
+      </div>
+
+      <aside class="dash-aside">
+        <section class="card card--warning-gradient">
+          <div class="section__head dash-aside-head">
+            <h3 class="card__title">Closing Soon</h3>
+            <a href="/jobs?status=CLOSING_SOON" class="dash-aside-more">View All</a>
+          </div>
+          ${closingJobs.length === 0
+            ? '<p class="dash-aside-empty">No other closing deadlines within 7 days.</p>'
+            : `<div class="dash-feed-list">${closingJobs.map((j) => {
+                const hint = deadlineHint({ ...j, computed_application_status: j.computed_application_status || 'CLOSING_SOON' }, now);
+                return `
+                  <a href="${esc(jobHref(j))}" class="dash-feed-item">
+                    <div class="dash-feed-title">${esc(jobDisplayTitle(j))}</div>
+                    <div class="dash-feed-meta dash-feed-meta--warn">
+                      ${hint ? `<span class="dash-feed-pill">${esc(hint)}</span>` : ''}
+                      <span>Closes ${esc(formatDate(j.application_end_date))}</span>
+                    </div>
+                  </a>
+                `;
+              }).join('')}</div>`}
+        </section>
+
+        <section class="card">
+          <div class="section__head dash-aside-head">
+            <h3 class="card__title">Updates</h3>
+            <a href="/updates" class="dash-aside-more">View All</a>
+          </div>
+          ${recentUpdates.length === 0
+            ? '<p class="dash-aside-empty">No official updates yet.</p>'
+            : `<div class="dash-feed-list">${recentUpdates.map((u) => {
+                const href = u.slug ? `/updates/${encodeURIComponent(u.slug)}` : (u.job_slug ? `/jobs/${encodeURIComponent(u.job_slug)}` : '');
+                const inner = `
+                  <div class="dash-feed-title">${esc(u.update_title)}</div>
+                  <div class="dash-feed-meta">
+                    ${u.update_type ? `<span class="badge badge--teal">${esc(u.update_type)}</span>` : ''}
+                    ${u.effective_date ? `<span>${esc(formatDate(u.effective_date))}</span>` : ''}
+                  </div>
+                `;
+                return href
+                  ? `<a href="${esc(href)}" class="dash-feed-item">${inner}</a>`
+                  : `<div class="dash-feed-item">${inner}</div>`;
+              }).join('')}</div>`}
+        </section>
+      </aside>
+    </div>
+  `;
+
+  return { html, member, savedSet };
+}
 
 function bindDashboardBookmarks(container, savedSet) {
   container.querySelectorAll('.save-job-btn').forEach((btn) => {
@@ -44,116 +221,14 @@ export async function initDashboard({ session, read = apiRequest } = {}) {
   const root = document.getElementById('dashboard-root');
   try {
     const res = await read('/api/dashboard');
-    const d = res.data;
-    const s = d.stats;
-    const comp = d.profile_completion;
-    const savedSet = new Set((d.saved_jobs || []).map((x) => x.job_id));
-    const firstName = session.user.full_name?.trim().split(/\s+/)[0] || 'Aspirant';
-    const genderKey = String(d.profile?.gender || '').trim().toLowerCase();
-    const avatar = d.user?.avatar || (['male', 'female'].includes(genderKey) ? genderKey : session.user.avatar || 'tiger');
-    const premium = Boolean(d.is_premium || d.subscription?.is_active || hasPremium(session.user));
-    const member = { ...session.user, ...d.user, avatar, is_premium: premium, admin_role: session.user.admin_role ?? d.user?.admin_role ?? null };
+    const d = res.data || {};
+    const { html, member, savedSet } = renderDashboardWorkspace(d, { sessionUser: session.user });
     setCachedUserHint(member);
     if (member.is_premium !== Boolean(session.user.is_premium) || member.avatar !== session.user.avatar) {
       mountUserShell({ activePage: 'dashboard', user: member, onLogout: () => logoutUser(), demoMode: session.demo_mode });
     }
 
-    // Avoid duplicating the same job across dashboard sections
-    const seen = new Set();
-    const recJobs = (d.recommended_jobs || []).slice(0, 4);
-    recJobs.forEach((j) => seen.add(j.job_id));
-    const closingJobs = (d.closing_soon_jobs || []).filter((j) => !seen.has(j.job_id)).slice(0, 4);
-    closingJobs.forEach((j) => seen.add(j.job_id));
-
-    root.innerHTML = `
-      <h1 class="dashboard-greeting">Hi, ${esc(firstName)}</h1>
-      <div class="dash-summary-banner">
-        <div class="dash-summary-grid">
-          <a href="/eligible-jobs" class="dash-summary-item">
-            <div class="dash-summary-label">Matches</div>
-            <div class="dash-summary-value">${esc(s.eligible_jobs)}</div>
-          </a>
-          <a href="/saved-jobs" class="dash-summary-item">
-            <div class="dash-summary-label">Saved jobs</div>
-            <div class="dash-summary-value">${esc(s.saved_jobs ?? savedSet.size)}</div>
-          </a>
-          <a href="/jobs?status=CLOSING_SOON" class="dash-summary-item">
-            <div class="dash-summary-label">Closing soon</div>
-            <div class="dash-summary-value">${esc(s.closing_soon)}</div>
-          </a>
-        </div>
-      </div>
-
-      ${comp.percentage < 100 ? `
-        <a href="/onboarding" class="card card--highlight" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;text-decoration:none;">
-          <div style="min-width:0;flex:1;">
-            <div style="display:flex;justify-content:space-between;font-size:0.75rem;font-weight:600;color:var(--navy);margin-bottom:4px;">
-              <span>Profile ${esc(comp.percentage)}% complete</span>
-              <span style="color:var(--primary);">Finish &rarr;</span>
-            </div>
-            <div class="progress-bar" style="height:6px;"><div class="progress-bar__fill" style="width:${esc(comp.percentage)}%;"></div></div>
-          </div>
-        </a>
-      ` : ''}
-
-      <div class="chip-bar dashboard-links" style="margin-bottom:14px;">
-        <a href="/my-exam-scores" class="filter-chip">My Exam Scores</a>
-        <a href="/applications" class="filter-chip">Applications (${esc(s.applied_jobs)})</a>
-        <a href="/calendar" class="filter-chip">Calendar</a>
-        <a href="/preferences" class="filter-chip">Notifications</a>
-      </div>
-      <div id="notification-prompt" hidden></div>
-
-      <div class="dashboard-grid">
-        <div>
-          <div class="section__head" style="margin-bottom:8px;">
-            <h2 class="section__title">Recommended for You</h2>
-            <a href="/eligible-jobs" class="btn btn--ghost btn--sm">View All</a>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:8px;">
-            ${recJobs.length === 0
-              ? renderEmptyState({
-                  title: 'No matched jobs yet',
-                  description: comp.percentage < 100 ? 'Add your qualifications to help us find matches.' : 'Browse all jobs or check back when new posts are published.',
-                  actionHtml: '<a href="/jobs" class="btn btn--primary btn--sm">Browse Jobs</a>',
-                })
-              : recJobs.map((j) => renderJobCard(j, { isSaved: savedSet.has(j.job_id) })).join('')}
-          </div>
-        </div>
-
-        <aside style="display:flex;flex-direction:column;gap:12px;">
-          <section class="card card--warning-gradient">
-            <div class="section__head" style="margin-bottom:6px;">
-              <h3 class="card__title">Closing Soon</h3>
-              <a href="/jobs?status=CLOSING_SOON" style="font-size:0.75rem;">View All</a>
-            </div>
-            ${closingJobs.length === 0
-              ? '<p style="font-size:0.8125rem;color:var(--text-secondary);">No additional deadlines within 7 days.</p>'
-              : closingJobs.map((j) => `
-                <a href="/job?id=${encodeURIComponent(j.job_id)}" style="display:block;padding:8px 0;border-bottom:1px solid var(--border);text-decoration:none;">
-                  <div style="font-weight:600;font-size:0.8125rem;color:var(--navy);">${esc(jobDisplayTitle(j))}</div>
-                  <div style="font-size:0.75rem;color:var(--warning);">Closes ${esc(formatDate(j.application_end_date))}</div>
-                </a>
-              `).join('')}
-          </section>
-
-          <section class="card">
-            <div class="section__head" style="margin-bottom:6px;">
-              <h3 class="card__title">Updates</h3>
-              <a href="/updates" style="font-size:0.75rem;">View All</a>
-            </div>
-            ${(d.recent_updates || []).length === 0
-              ? '<p style="font-size:0.8125rem;color:var(--text-secondary);">No updates yet.</p>'
-              : (d.recent_updates || []).slice(0, 4).map((u) => `
-                <div style="padding:7px 0;border-bottom:1px solid var(--border);">
-                  <div style="font-size:0.8125rem;font-weight:600;color:var(--navy);">${esc(u.update_title)}</div>
-                  <div style="font-size:0.75rem;color:var(--text-secondary);">${esc(u.update_type)} &middot; ${esc(formatDate(u.effective_date))}</div>
-                </div>
-              `).join('')}
-          </section>
-        </aside>
-      </div>
-    `;
+    root.innerHTML = html;
 
     bindDashboardBookmarks(root, savedSet);
     apiRequest('/api/user/notification-preferences').then(({data})=>{
@@ -168,9 +243,10 @@ export async function initDashboard({ session, read = apiRequest } = {}) {
       const supported=window.isSecureContext && 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
       if (!supported && !/iPhone|iPad|iPod/.test(navigator.userAgent)) return;
       const message=supported ? (data.preferences ? 'Get your selected alerts on this device.' : 'Get matching jobs and application deadlines on this device.') : 'Add GovtMatch to your Home Screen and open it there to enable alerts.';
-      prompt.innerHTML='<p role="status">'+message+'</p>'+
+      prompt.className='alert alert--info dash-notify-prompt';
+      prompt.innerHTML='<p role="status">'+message+'</p><div class="dash-notify-actions">'+
         (supported?'<button type="button" class="btn btn--primary btn--sm" data-enable>Enable alerts</button>':'')+
-        ' <a href="/preferences">Preferences</a> <button type="button" class="btn btn--ghost btn--sm" data-dismiss>Not now</button>';
+        '<a href="/preferences" class="btn btn--secondary btn--sm">Preferences</a><button type="button" class="btn btn--ghost btn--sm" data-dismiss>Not now</button></div>';
       prompt.hidden=false;
       const dismiss=prompt.querySelector('[data-dismiss]');
       dismiss.onclick=()=>{
