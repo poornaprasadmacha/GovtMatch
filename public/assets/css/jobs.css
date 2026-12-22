@@ -242,6 +242,7 @@
 .stream-counts tr > * + * { border-left:1px solid var(--border) }
 .stream-options thead th:first-child:nth-last-child(3) { width:27% }
 .stream-options thead th:nth-child(2):nth-last-child(2) { width:22% }
+.stream-options thead th:first-child:nth-last-child(2) { width:44% }
 .stream-options tbody :is(th,td) { border-top:1px solid var(--border) }
 .stream-options tbody th { font-weight:600 }
 .stream-options ul { margin:0; padding-left:16px; list-style:disc }
@@ -270,18 +271,22 @@
 .stream-list .stream-heading b { margin-left:auto }
 .stream-list .stream-counts th { line-height:1.3; vertical-align:middle }
 @container (max-width:540px) {
-  .stream-list .stream-counts th { font-size:.75rem }
-  .stream-list .stream-counts td { font-size:.9375rem }
-  .stream-list .stream-options :is(th,td), .stream-list .notice-posts :is(th,td) { padding:9px; font-size:.875rem }
-  .stream-options:has(.accepted-branches) :is(thead,tbody) { display:block }
-  .stream-options:has(.accepted-branches) tr { display:grid; grid-template-columns:46% 54% }
-  .stream-list .stream-options:has(.accepted-branches) thead th { width:auto; padding-block:6px; font-size:.8125rem }
-  .stream-options:has(.accepted-branches) thead th:last-child { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
-  .stream-list .stream-options td.accepted-branches { grid-column:1/-1; border-left:0; padding-top:7px; border-top:1px dashed var(--rule) }
-  .accepted-branches > span { display:block; font-weight:600; color:var(--primary-dark); font-size:.8125rem; margin-bottom:4px }
-  .stream-options .accepted-branches:not(:has(ul)) { display:none }
-  .stream-options .stream-route > :is(th,td):not(.accepted-branches) { background:var(--bg-subtle) }
-  .stream-options .stream-route.is-match > :is(th,td) { background:transparent }
+  .stream-list .stream-counts th { font-size:.72rem }
+  .stream-list .stream-counts td { font-size:.875rem }
+  .stream-list .stream-options { font-size:.71875rem; line-height:1.38 }
+  .stream-list .stream-options thead th { padding:7px 5px; font-size:.71875rem; line-height:1.25 }
+  .stream-list .stream-options :is(tbody th,td) { padding:7px 5px; font-size:.71875rem; hyphens:auto }
+  .stream-options thead th:first-child:nth-last-child(3) { width:32% }
+  .stream-options thead th:nth-child(2):nth-last-child(2) { width:20% }
+  .stream-options ul { padding-left:12px }
+  .stream-list .stream-options li + li { margin-top:2px }
+  .stream-list .notice-posts :is(th,td) { padding:8px; font-size:.8125rem }
+}
+@container (max-width:360px) {
+  .stream-list .stream-options { font-size:.71875rem }
+  .stream-list .stream-options thead th { padding:6px 5px; font-size:.6875rem }
+  .stream-list .stream-options :is(tbody th,td) { padding:6px 5px; font-size:.71875rem }
+  .stream-options ul { padding-left:11px }
 }
 @media (max-width:700px) {
   .container.notice-page { padding-inline:0 }
@@ -323,6 +328,7 @@
 }
 .stream-list .category-hit {border-bottom:3px solid var(--success)}
 .stream-list .is-match th {border-inline-start:3px solid var(--success)}
+.stream-options tr.is-match li::marker {color:var(--success)}
 .notice-posts :is(th,td) {padding:.8rem;text-align:left;border-bottom:1px solid var(--border)}
 .notice-posts tr > :last-child {width:23%;text-align:right}
 .notice-posts a[aria-current] {font-weight:700}

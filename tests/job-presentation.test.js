@@ -127,4 +127,8 @@ test('saved bookmark fills only the bookmark icon without a filled button backgr
   const layoutCss = fs.readFileSync('public/assets/css/layout.css', 'utf8');
   assert.match(layoutCss, /\.bookmark-btn\.is-saved[\s\S]*?background-color:\s*transparent/);
   assert.match(layoutCss, /\.bookmark-btn\.is-saved svg[\s\S]*?fill:\s*currentColor/);
+
+  const jobsCss = fs.readFileSync('public/assets/css/jobs.css', 'utf8');
+  assert.doesNotMatch(jobsCss, /\.stream-options:has\(\.accepted-branches\) tr\s*\{\s*display:\s*grid/);
+  assert.match(jobsCss, /@container \(max-width:540px\)[\s\S]*?\.stream-list \.stream-options/);
 });

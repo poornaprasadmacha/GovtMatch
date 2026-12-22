@@ -10,6 +10,276 @@ import { mountUserShell, renderJobCard, renderEmptyState, iconSvg } from './comp
 import { canOfferInstall, isStandaloneMode, triggerPwaInstall } from './pwa.js?v=20261230c';
 import { esc, safeJson, formatDate, showToast, confirmAction } from './utils.js?v=20261230c';
 
+export function computeProfileStrength(data = {}) {
+  const user = data.user || {};
+  const profile = data.profile || {};
+  const quals = Array.isArray(data.qualifications) ? data.qualifications : [];
+  const sectors = safeJson(data.preferences?.recruitment_categories_json, []);
+  const checks = [
+    { ok: Boolean(String(user.full_name || '').trim()), weight: 10, label: 'Add full name', href: '/onboarding?step=0' },
+    { ok: Boolean(String(profile.date_of_birth || '').trim()), weight: 20, label: 'Add date of birth', href: '/onboarding?step=0' },
+    { ok: Boolean(String(profile.domicile_state || '').trim()), weight: 15, label: 'Set domicile state', href: '/onboarding?step=0' },
+    { ok: Boolean(String(profile.central_category || '').trim()), weight: 15, label: 'Set category', href: '/onboarding?step=0' },
+    { ok: quals.length > 0, weight: 25, label: 'Add qualification', href: '/onboarding?step=1' },
+    { ok: Array.isArray(sectors) && sectors.length > 0, weight: 15, label: 'Choose sectors', href: '/onboarding?step=3' },
+  ];
+  const percentage = checks.reduce((sum, item) => sum + (item.ok ? item.weight : 0), 0);
+  const missing = checks.filter((item) => !item.ok).map(({ label, href }) => ({ label, href }));
+  return { percentage: Math.min(100, percentage), missing };
+}
+
+function summarizeQualifications(qualifications = [], certifications = []) {
+  if (!qualifications.length && !certifications.length) return 'Add degree, diploma or 10th/12th marks';
+  const parts = [];
+  if (qualifications.length) {
+    const first = qualifications[0];
+    const topLabel = [first.degree_name || first.qualification_type, first.specialisation].filter(Boolean).join(' · ');
+    parts.push(qualifications.length > 1 ? `${topLabel} (+${qualifications.length - 1} more)` : topLabel);
+  }
+  if (certifications.length) parts.push(`${certifications.length} exam score${certifications.length === 1 ? '' : 's'}`);
+  return parts.join(' · ');
+}
+
+function summarizeExperience(experience = []) {
+  if (!experience.length) return 'No work history added (fresher)';
+  const first = experience[0];
+  const top = [first.designation, first.organisation].filter(Boolean).join(' at ');
+  if (experience.length === 1) return top || '1 experience record';
+  return top ? `${top} (+${experience.length - 1} more)` : `${experience.length} experience records`;
+}
+
+export function renderProfileWorkspace(data = {}, { sessionUser = {}, showInstall = false } = {}) {
+  const user = data.user || sessionUser || {};
+  const profile = data.profile || {};
+  const qualifications = Array.isArray(data.qualifications) ? data.qualifications : [];
+  const experience = Array.isArray(data.experience) ? data.experience : [];
+  const certifications = Array.isArray(data.certifications) ? data.certifications : [];
+  const preferences = data.preferences || {};
+  const subscription = data.subscription || {};
+
+  const rawGender = String(profile.gender || '').trim().toLowerCase();
+  const avatarKey = ['male', 'female'].includes(rawGender) ? rawGender : 'tiger';
+  const isPremiumMember = Boolean(hasPremium(sessionUser) || hasPremium(user) || subscription.is_active);
+  const member = { ...sessionUser, ...user, avatar: avatarKey, is_premium: isPremiumMember };
+
+  const strength = computeProfileStrength({ user: member, profile, qualifications, preferences });
+  const sectors = safeJson(preferences.recruitment_categories_json, []);
+  const prefStates = safeJson(preferences.preferred_states_json, []);
+  const flags = [
+    profile.pwbd_status === 'YES' && (profile.disability_category ? `PwBD (${profile.disability_category})` : 'PwBD'),
+    profile.ex_serviceman === 'YES' && 'Ex-Serviceman',
+    profile.government_employee === 'YES' && 'Govt Employee',
+    profile.departmental_candidate === 'YES' && 'Departmental',
+  ].filter(Boolean);
+
+  const personalParts = [
+    profile.date_of_birth ? `DOB ${formatDate(profile.date_of_birth)}` : 'DOB not set',
+    profile.central_category || 'Category not set',
+    profile.domicile_state || 'State not set',
+  ];
+  const sectorBadges = Array.isArray(sectors) ? sectors.slice(0, 4) : [];
+  const extraSectors = Array.isArray(sectors) && sectors.length > 4 ? sectors.length - 4 : 0;
+  const prefSummary = !sectorBadges.length && (!Array.isArray(prefStates) || !prefStates.length)
+    ? 'Select target sectors and states'
+    : [
+        Array.isArray(sectors) && sectors.length ? `${sectors.length} sector${sectors.length === 1 ? '' : 's'}` : '',
+        Array.isArray(prefStates) && prefStates.length ? `${prefStates.length} state${prefStates.length === 1 ? '' : 's'}` : '',
+      ].filter(Boolean).join(' · ');
+
+  const html = `
+    <div class="profile-page">
+      <section class="profile-intro" aria-label="Account summary">
+        ${renderAvatar(member)}
+        <div class="profile-identity">
+          <h2>${esc(member.full_name || 'Aspirant')}</h2>
+          <p>${esc(member.email || '')}</p>
+          <a href="/membership">${renderMembershipBadge(member)}
+            ${subscription.is_active && subscription.expiry_date ? 'Valid until ' + esc(formatDate(subscription.expiry_date)) : ''}
+          </a>
+        </div>
+        <a href="/onboarding?step=0" class="btn btn--secondary btn--sm profile-edit-cta">Edit profile</a>
+      </section>
+
+      <section class="profile-strength ${strength.percentage === 100 ? 'is-complete' : ''}" aria-label="Eligibility profile completeness">
+        <div class="profile-strength__head">
+          <div>
+            <strong>Eligibility profile ${strength.percentage}% complete</strong>
+            <p>${strength.percentage === 100
+              ? 'All core eligibility fields are filled for age, category and qualification matching.'
+              : 'Add these missing details so eligibility checks stay accurate:'}</p>
+          </div>
+          ${strength.percentage === 100 ? '<a href="/eligible-jobs" class="btn btn--primary btn--sm">View eligible jobs</a>' : ''}
+        </div>
+        <div class="profile-strength__track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${strength.percentage}" aria-label="Profile completion">
+          <div class="profile-strength__fill" style="width:${strength.percentage}%"></div>
+        </div>
+        ${strength.missing.length ? `
+          <div class="profile-missing-list">
+            ${strength.missing.map((item) => `<a href="${esc(item.href)}" class="profile-missing-chip">+ ${esc(item.label)}</a>`).join('')}
+          </div>
+        ` : ''}
+      </section>
+
+      <div class="profile-grid">
+        <div class="profile-col">
+          <h2 class="profile-section-title">Eligibility Profile</h2>
+          <div class="settings-group">
+            <a href="/onboarding?step=0" class="settings-row">
+              <span class="settings-row__left">
+                ${iconSvg('icon-user', 'icon icon--sm')}
+                <span class="settings-row__content">
+                  <span class="settings-row__head">
+                    <span class="settings-row__label">Personal &amp; Category</span>
+                    <span class="profile-status ${profile.date_of_birth && profile.domicile_state && profile.central_category ? 'is-ready' : 'is-pending'}">${profile.date_of_birth && profile.domicile_state ? 'Ready' : 'Needs info'}</span>
+                  </span>
+                  <div class="settings-row__meta">${esc(personalParts.join(' · '))}</div>
+                  ${flags.length ? `<div class="profile-mini-chips">${flags.map((f) => `<span class="badge badge--navy">${esc(f)}</span>`).join('')}</div>` : ''}
+                </span>
+              </span>
+              ${iconSvg('icon-chevron-right', 'icon icon--sm')}
+            </a>
+
+            <a href="/onboarding?step=1" class="settings-row">
+              <span class="settings-row__left">
+                ${iconSvg('icon-file', 'icon icon--sm')}
+                <span class="settings-row__content">
+                  <span class="settings-row__head">
+                    <span class="settings-row__label">Education &amp; Exam Scores</span>
+                    <span class="profile-status ${qualifications.length ? 'is-ready' : 'is-pending'}">${qualifications.length ? `${qualifications.length} added` : 'Required'}</span>
+                  </span>
+                  <div class="settings-row__meta">${esc(summarizeQualifications(qualifications, certifications))}</div>
+                </span>
+              </span>
+              ${iconSvg('icon-chevron-right', 'icon icon--sm')}
+            </a>
+
+            <a href="/onboarding?step=2" class="settings-row">
+              <span class="settings-row__left">
+                ${iconSvg('icon-briefcase', 'icon icon--sm')}
+                <span class="settings-row__content">
+                  <span class="settings-row__head">
+                    <span class="settings-row__label">Work Experience</span>
+                    <span class="profile-status">${experience.length ? `${experience.length} record${experience.length === 1 ? '' : 's'}` : 'Optional'}</span>
+                  </span>
+                  <div class="settings-row__meta">${esc(summarizeExperience(experience))}</div>
+                </span>
+              </span>
+              ${iconSvg('icon-chevron-right', 'icon icon--sm')}
+            </a>
+
+            <a href="/onboarding?step=3" class="settings-row">
+              <span class="settings-row__left">
+                ${iconSvg('icon-sliders', 'icon icon--sm')}
+                <span class="settings-row__content">
+                  <span class="settings-row__head">
+                    <span class="settings-row__label">Job Preferences</span>
+                    <span class="profile-status ${sectorBadges.length ? 'is-ready' : 'is-pending'}">${sectorBadges.length ? 'Active' : 'Set up'}</span>
+                  </span>
+                  <div class="settings-row__meta">${esc(prefSummary)}</div>
+                  ${sectorBadges.length ? `
+                    <div class="profile-mini-chips">
+                      ${sectorBadges.map((s) => `<span class="badge badge--teal">${esc(s)}</span>`).join('')}
+                      ${extraSectors ? `<span class="badge badge--navy">+${extraSectors} more</span>` : ''}
+                    </div>
+                  ` : ''}
+                </span>
+              </span>
+              ${iconSvg('icon-chevron-right', 'icon icon--sm')}
+            </a>
+          </div>
+        </div>
+
+        <div class="profile-col">
+          <h2 class="profile-section-title">Tools &amp; Alerts</h2>
+          <div class="settings-group">
+            <a href="/preferences" class="settings-row">
+              <span class="settings-row__left">
+                ${iconSvg('icon-mail', 'icon icon--sm')}
+                <span class="settings-row__content">
+                  <span class="settings-row__label">Notification Settings</span>
+                  <div class="settings-row__meta">Job alerts, digests &amp; device push</div>
+                </span>
+              </span>
+              ${iconSvg('icon-chevron-right', 'icon icon--sm')}
+            </a>
+            <a href="/applications" class="settings-row">
+              <span class="settings-row__left">
+                ${iconSvg('icon-check-circle', 'icon icon--sm')}
+                <span class="settings-row__content">
+                  <span class="settings-row__label">My Applications</span>
+                  <div class="settings-row__meta">Track status, reference IDs &amp; notes</div>
+                </span>
+              </span>
+              ${iconSvg('icon-chevron-right', 'icon icon--sm')}
+            </a>
+            <a href="/calendar" class="settings-row">
+              <span class="settings-row__left">
+                ${iconSvg('icon-calendar', 'icon icon--sm')}
+                <span class="settings-row__content">
+                  <span class="settings-row__label">Recruitment Calendar</span>
+                  <div class="settings-row__meta">Closing dates, openings &amp; .ics export</div>
+                </span>
+              </span>
+              ${iconSvg('icon-chevron-right', 'icon icon--sm')}
+            </a>
+          </div>
+
+          <h2 class="profile-section-title">Account &amp; Privacy</h2>
+          <div class="settings-group">
+            <a href="/membership" class="settings-row">
+              <span class="settings-row__left">
+                ${iconSvg('icon-credit-card', 'icon icon--sm')}
+                <span class="settings-row__content">
+                  <span class="settings-row__label">Membership &amp; Payments</span>
+                  <div class="settings-row__meta">${isPremiumMember ? 'Premium active' : 'Free plan · Upgrade options'}</div>
+                </span>
+              </span>
+              ${iconSvg('icon-chevron-right', 'icon icon--sm')}
+            </a>
+            ${showInstall ? `
+              <button type="button" id="profile-install-btn" class="settings-row">
+                <span class="settings-row__left">${iconSvg('icon-download', 'icon icon--sm')}<span class="settings-row__label">Install App</span></span>
+                ${iconSvg('icon-chevron-right', 'icon icon--sm')}
+              </button>
+            ` : ''}
+            <a href="/help" class="settings-row">
+              <span class="settings-row__left">${iconSvg('icon-help', 'icon icon--sm')}<span class="settings-row__label">Help &amp; Support</span></span>
+              ${iconSvg('icon-chevron-right', 'icon icon--sm')}
+            </a>
+            <button type="button" id="toggle-privacy-panel" class="settings-row" aria-controls="privacy-panel" aria-expanded="false">
+              <span class="settings-row__left">
+                ${iconSvg('icon-shield', 'icon icon--sm')}
+                <span class="settings-row__content">
+                  <span class="settings-row__label">Privacy &amp; Data Controls</span>
+                  <div class="settings-row__meta">Export data JSON or delete account</div>
+                </span>
+              </span>
+              ${iconSvg('icon-chevron-right', 'icon icon--sm')}
+            </button>
+            <button type="button" id="profile-logout-btn" class="settings-row">
+              <span class="settings-row__left" style="color:var(--error);">${iconSvg('icon-logout', 'icon icon--sm')}<span class="settings-row__label" style="color:var(--error);">Sign Out</span></span>
+              ${iconSvg('icon-chevron-right', 'icon icon--sm')}
+            </button>
+          </div>
+
+          <div id="privacy-panel" class="card profile-privacy-panel" hidden>
+            <p class="profile-privacy-copy">Download a JSON copy of your profile, qualifications and preferences, or permanently remove your GovtMatch account and active sessions.</p>
+            <div class="profile-privacy-actions">
+              <button type="button" id="export-data-btn" class="btn btn--secondary btn--sm">Export My Data (.json)</button>
+              <button type="button" id="delete-account-btn" class="btn btn--danger btn--sm">Delete Account</button>
+            </div>
+            <div class="profile-privacy-links">
+              <a href="/privacy">Privacy Policy</a> &middot; <a href="/terms">Terms</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  return { html, member, strength };
+}
+
 export async function initProfilePage({ session, read = apiRequest } = {}) {
   session ||= await requireUserSession();
   if (!session) return;
@@ -18,100 +288,15 @@ export async function initProfilePage({ session, read = apiRequest } = {}) {
   const root = document.getElementById('profile-root');
   try {
     const res = await read('/api/user/profile');
-    const { user, profile, qualifications = [], experience = [], certifications = [], subscription } = res.data;
-    const rawGender = String(profile?.gender || '').trim().toLowerCase();
-    const avatarKey = ['male', 'female'].includes(rawGender) ? rawGender : 'tiger';
-    const isPremiumMember = Boolean(hasPremium(session.user) || subscription?.is_active);
-    const member = { ...session.user, avatar: avatarKey, is_premium: isPremiumMember };
+    const data = res.data || {};
+    const showInstall = !isStandaloneMode() && canOfferInstall();
+    const { html, member } = renderProfileWorkspace(data, { sessionUser: session.user, showInstall });
     setCachedUserHint(member);
     if (member.is_premium !== Boolean(session.user.is_premium) || member.avatar !== session.user.avatar) {
       mountUserShell({ activePage: 'profile', user: member, onLogout: () => logoutUser(), demoMode: session.demo_mode });
     }
-    const showInstall = !isStandaloneMode() && canOfferInstall();
 
-    root.innerHTML = `
-      <div class="profile-page">
-      <section class="profile-intro">
-        ${renderAvatar(member)}
-        <div class="profile-identity">
-          <h2>${esc(user.full_name || 'Aspirant')}</h2>
-          <p>${esc(user.email)}</p>
-          <a href="/membership">${renderMembershipBadge(member)}
-            ${subscription?.is_active ? 'Valid until ' + esc(formatDate(subscription.expiry_date)) : ''}
-          </a>
-        </div>
-      </section>
-
-      <div class="settings-group">
-        <a href="/onboarding?step=0" class="settings-row">
-          <span class="settings-row__left">${iconSvg('icon-user', 'icon icon--sm')}<span><span class="settings-row__label">Personal Details</span><div class="settings-row__meta">${esc(profile?.central_category || 'Not set')} &middot; ${esc(profile?.domicile_state || 'State not set')}</div></span></span>
-          ${iconSvg('icon-chevron-right', 'icon icon--sm')}
-        </a>
-        <a href="/onboarding?step=1" class="settings-row">
-          <span class="settings-row__left">${iconSvg('icon-file', 'icon icon--sm')}<span><span class="settings-row__label">Qualifications</span><div class="settings-row__meta">Education records · ${qualifications.length} &nbsp; Exam scores · ${certifications.length}</div></span></span>
-          ${iconSvg('icon-chevron-right', 'icon icon--sm')}
-        </a>
-        <a href="/onboarding?step=2" class="settings-row">
-          <span class="settings-row__left">${iconSvg('icon-briefcase', 'icon icon--sm')}<span><span class="settings-row__label">Work Experience</span><div class="settings-row__meta">${experience.length === 0 ? 'No work history added' : `${experience.length} record(s)`}</div></span></span>
-          ${iconSvg('icon-chevron-right', 'icon icon--sm')}
-        </a>
-        <a href="/onboarding?step=3" class="settings-row">
-          <span class="settings-row__left">${iconSvg('icon-sliders', 'icon icon--sm')}<span class="settings-row__label">Job Preferences</span></span>
-          ${iconSvg('icon-chevron-right', 'icon icon--sm')}
-        </a>
-        <a href="/preferences" class="settings-row">
-          <span class="settings-row__left">${iconSvg('icon-mail', 'icon icon--sm')}<span class="settings-row__label">Notification settings</span></span>
-          ${iconSvg('icon-chevron-right', 'icon icon--sm')}
-        </a>
-      </div>
-
-      <div class="settings-group">
-        <a href="/applications" class="settings-row">
-          <span class="settings-row__left">${iconSvg('icon-check-circle', 'icon icon--sm')}<span class="settings-row__label">My Applications</span></span>
-          ${iconSvg('icon-chevron-right', 'icon icon--sm')}
-        </a>
-        <a href="/calendar" class="settings-row">
-          <span class="settings-row__left">${iconSvg('icon-calendar', 'icon icon--sm')}<span class="settings-row__label">Recruitment Calendar</span></span>
-          ${iconSvg('icon-chevron-right', 'icon icon--sm')}
-        </a>
-        <a href="/membership" class="settings-row">
-          <span class="settings-row__left">${iconSvg('icon-shield', 'icon icon--sm')}<span class="settings-row__label">Membership &amp; payments</span></span>
-          ${iconSvg('icon-chevron-right', 'icon icon--sm')}
-        </a>
-      </div>
-
-      <div class="settings-group">
-        ${showInstall ? `
-          <button type="button" id="profile-install-btn" class="settings-row">
-            <span class="settings-row__left">${iconSvg('icon-download', 'icon icon--sm')}<span class="settings-row__label">Install App</span></span>
-            ${iconSvg('icon-chevron-right', 'icon icon--sm')}
-          </button>
-        ` : ''}
-        <a href="/help" class="settings-row">
-          <span class="settings-row__left">${iconSvg('icon-help', 'icon icon--sm')}<span class="settings-row__label">Help &amp; Support</span></span>
-          ${iconSvg('icon-chevron-right', 'icon icon--sm')}
-        </a>
-        <button type="button" id="toggle-privacy-panel" class="settings-row" aria-controls="privacy-panel" aria-expanded="false">
-          <span class="settings-row__left">${iconSvg('icon-shield', 'icon icon--sm')}<span class="settings-row__label">Privacy &amp; Security</span></span>
-          ${iconSvg('icon-chevron-right', 'icon icon--sm')}
-        </button>
-        <button type="button" id="profile-logout-btn" class="settings-row">
-          <span class="settings-row__left" style="color:var(--error);">${iconSvg('icon-logout', 'icon icon--sm')}<span class="settings-row__label" style="color:var(--error);">Sign Out</span></span>
-          ${iconSvg('icon-chevron-right', 'icon icon--sm')}
-        </button>
-      </div>
-
-      <div id="privacy-panel" class="card" hidden style="margin-bottom:12px;">
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-          <button type="button" id="export-data-btn" class="btn btn--secondary btn--sm">Export My Data</button>
-          <button type="button" id="delete-account-btn" class="btn btn--danger btn--sm">Delete Account</button>
-        </div>
-        <div style="font-size:0.75rem;color:var(--text-secondary);">
-          <a href="/privacy">Privacy Policy</a> &middot; <a href="/terms">Terms</a>
-        </div>
-      </div>
-      </div>
-    `;
+    root.innerHTML = html;
 
     document.getElementById('profile-install-btn')?.addEventListener('click', () => triggerPwaInstall());
     document.getElementById('profile-logout-btn')?.addEventListener('click', () => logoutUser());
@@ -125,10 +310,13 @@ export async function initProfilePage({ session, read = apiRequest } = {}) {
 
     document.getElementById('export-data-btn').onclick = () => {
       const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
+      a.href = url;
       a.download = 'govtmatch-my-data.json';
       a.click();
+      URL.revokeObjectURL(url);
+      showToast('Profile data downloaded.', 'success');
     };
 
     document.getElementById('delete-account-btn').onclick = async () => {
