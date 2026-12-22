@@ -69,7 +69,9 @@ All public pages render full HTML with metadata, canonical tags, breadcrumbs, an
 2. Create a Service Account -> Generate JSON key (`client_email` and `private_key`).
 3. In Google Search Console for `https://govtmatch.ceeras.in`, add the Service Account email as a **Delegated Owner**.
 4. Set `GOOGLE_INDEXING_SERVICE_ACCOUNT_EMAIL` and `GOOGLE_INDEXING_PRIVATE_KEY` in Cloudflare Secrets.
-5. Note: `functions/_shared/indexingApi.js` restricts submissions strictly to qualifying `/jobs/{slug}` URLs and enforces daily quota tracking + deduplication + retries.
+5. Leave `GOOGLE_INDEXING_AUTO` unset for manual operation. After approval, set it to `true` on production Pages only. Deploy Pages before updating the separate scheduler Worker. Keep the shared `CRON_SECRET` configured on both. The Worker calls `POST /api/cron/google-indexing` every five minutes. Candidate alerts and IndexNow operate independently.
+6. An enabled run checks up to five jobs, including existing and collector-created posts. The same JobPosting checks used for the public HTML apply. Removal requests are limited to previously submitted URLs now missing or marked noindex. Redirects are excluded. The first enabled run starts processing the existing catalogue.
+7. Check the Google rows in Admin → SEO. Submitted means Google received the notification. Verify search coverage separately in Search Console. The local budget counts publish attempts from this implementation per Pacific calendar day. Set `GOOGLE_INDEXING_DAILY_QUOTA` in the database settings to allow for other clients using the project. The default is 200. Authentication errors, HTTP errors and temporary delays are recorded without credentials. Setting the automatic switch to false and redeploying preserves manual operation.
 
 ### Google Search Console & Bing Webmaster Tools
 1. **Domain Verification:** In Cloudflare DNS, add the Search Console `TXT` verification record for `ceeras.in`.

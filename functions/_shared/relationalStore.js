@@ -7,7 +7,7 @@ import { sqlQuery, sqlOne, databaseProvider, ensureAdditiveDatabaseSchema } from
 import { enqueueTransactional, notificationDatabaseReady } from './notificationQueue.js';
 import { isResendConfigured, renderEmailTemplate, sendResendEmail } from './resendEmail.js';
 import { buildJobSlug, buildOrgSlug, buildUpdateSlug, getCanonicalBase, slugify } from './seoCatalog.js';
-import { enqueueIndexingEvent, processIndexingQueue, isIndexNowConfigured } from './indexingApi.js';
+import { enqueueIndexingEvent, processIndexingQueue, isIndexNowConfigured, isGoogleIndexingConfigured } from './indexingApi.js';
 import { evaluateCandidateForJob, OVERALL_STATUS } from './eligibility.js';
 import { safeAnalyticsPayload } from './analyticsPrivacy.js';
 import { validateNotificationImport } from './notificationImport.js';
@@ -2474,6 +2474,8 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
         landing_pages: landingsRes.rows || [],
         indexing_events: idxEvents,
         indexnow_configured: isIndexNowConfigured(env),
+        google_configured: isGoogleIndexingConfigured(env),
+        google_auto: env.GOOGLE_INDEXING_AUTO==='true',
         analytics_summary: analyticsRes.rows || [],
       };
     }

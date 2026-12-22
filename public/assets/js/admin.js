@@ -1138,6 +1138,7 @@ async function renderSeoManagement(root) {
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
         <h2 class="card__title">Search submissions</h2>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <span class="badge">${!d.google_configured?'Google off':d.google_auto?'Google automatic':'Google manual'}</span>
           <span class="badge">${d.indexnow_configured ? 'IndexNow configured' : 'IndexNow off'}</span>
           <a href="/sitemap.xml" target="_blank" class="btn btn--secondary btn--sm">View Sitemap Index</a>
           <a href="/robots.txt" target="_blank" class="btn btn--secondary btn--sm">Robots.txt</a>
