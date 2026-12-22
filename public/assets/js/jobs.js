@@ -14,6 +14,8 @@ import {
   renderEmptyState,
   renderAppStatusBadge,
   iconSvg,
+  bookmarkIconSvg,
+  setBookmarkButtonState,
 } from './components.js?v=20261230c';
 import { esc, safeJson, formatDate, debounce, showToast } from './utils.js?v=20261230c';
 
@@ -487,7 +489,7 @@ export async function initJobDetails() {
         <a href="/jobs" class="btn btn--ghost btn--sm" style="padding:4px 8px;">${iconSvg('icon-chevron-left', 'icon icon--sm')} Back</a>
         <div style="display:flex;align-items:center;gap:4px;">
           ${renderAppStatusBadge(job.computed_application_status, job.application_end_date)}
-          <button type="button" id="detail-save-btn" class="icon-btn" aria-label="Save job">${iconSvg('icon-bookmark', 'icon icon--sm')}</button>
+          <button type="button" id="detail-save-btn" class="bookmark-btn" aria-pressed="false" aria-label="Save job">${bookmarkIconSvg('icon icon--sm')}</button>
           <button type="button" id="detail-share-btn" class="icon-btn" aria-label="Share job">${iconSvg('icon-share', 'icon icon--sm')}</button>
         </div>
       </div>
@@ -516,12 +518,26 @@ export async function initJobDetails() {
       </div>
     `;
 
-    document.getElementById('detail-save-btn')?.addEventListener('click', async () => {
+    const detailSaveBtn = document.getElementById('detail-save-btn');
+    detailSaveBtn?.addEventListener('click', async () => {
       if (!session.authenticated) { window.location.href = '/login'; return; }
+      const isSaved = detailSaveBtn.getAttribute('aria-pressed') === 'true';
+      detailSaveBtn.disabled = true;
       try {
-        await apiRequest('/api/saved', { method: 'POST', body: JSON.stringify({ job_id: job.job_id }) });
-        showToast('Saved.', 'success');
-      } catch (err) { showToast(err.message, 'error'); }
+        if (isSaved) {
+          await apiRequest(`/api/saved/${encodeURIComponent(job.job_id)}`, { method: 'DELETE' });
+          setBookmarkButtonState(detailSaveBtn, false);
+          showToast('Bookmark removed.');
+        } else {
+          await apiRequest('/api/saved', { method: 'POST', body: JSON.stringify({ job_id: job.job_id }) });
+          setBookmarkButtonState(detailSaveBtn, true);
+          showToast('Saved.', 'success');
+        }
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        detailSaveBtn.disabled = false;
+      }
     });
 
     if(eligibility) mountChecklist(document.getElementById('personal-checklist'),eligibility);
@@ -582,22 +598,21 @@ function bindSaveButtons(container, session, savedSet) {
       }
       const jobId = btn.dataset.jobId;
       const isSaved = savedSet.has(jobId);
+      btn.disabled = true;
       try {
         if (isSaved) {
           await apiRequest(`/api/saved/${encodeURIComponent(jobId)}`, { method: 'DELETE' });
           savedSet.delete(jobId);
-          btn.classList.remove('is-saved');
-          btn.setAttribute('aria-pressed', 'false');
-          btn.setAttribute('aria-label', 'Save job');
+          setBookmarkButtonState(btn, false);
         } else {
           await apiRequest('/api/saved', { method: 'POST', body: JSON.stringify({ job_id: jobId }) });
           savedSet.add(jobId);
-          btn.classList.add('is-saved');
-          btn.setAttribute('aria-pressed', 'true');
-          btn.setAttribute('aria-label', 'Remove bookmark');
+          setBookmarkButtonState(btn, true);
         }
       } catch (err) {
         showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
       }
     });
   });

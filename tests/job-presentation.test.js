@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { boardColumns, deadlineHint, jobDisplayTitle, jobAge, jobPay } from '../public/assets/js/job-display.js';
+import { renderJobCard, setBookmarkButtonState } from '../public/assets/js/components.js';
 import { renderJobCardHtml, renderJobDetailSsrPage } from '../functions/_shared/ssr.js';
 import { enrichJobForSeo, matchesSearchTerms } from '../functions/_shared/jobMatcher.js';
 import { filterJobListings } from '../functions/_shared/jobFilters.js';
@@ -45,6 +47,7 @@ test('concise vacancy titles work in the source HTML and keep role distinctions 
 test('missing facts and duplicate links stay out of the page, even when the notice is sparse', () => {
   const html = renderJobDetailSsrPage({job:enrich(rail),relatedJobs:[enrich(sports)]});
   assert.match(html, /<h1>Eastern Railway Apprentice Recruitment 2026<\/h1>/);
+  assert.match(html, /<header class="notice-heading">[\s\S]*?<div class="notice-bar">[\s\S]*?<a class="notice-back" href="\/jobs">[\s\S]*?>All jobs<\/a>[\s\S]*?<button type="button" class="icon-btn notice-share" data-share-job aria-label="Share job"[\s\S]*?#icon-share[\s\S]*?<\/header>/);
   assert.equal(html.match(/Eastern Railway Apprentice Recruitment 2026/g)?.length > 0, true);
   assert.equal(html.match(/href="https:\/\/example.gov.in\/rail.pdf"/g)?.length,1);
   assert.equal(html.match(/<h1/g)?.length, 1);
@@ -96,4 +99,32 @@ test('job board groups locations and counts deadlines by the calendar date in In
   assert.equal(deadlineHint({...post, application_end_date:'2026-12-22'}, now), 'Closes tomorrow');
   assert.equal(deadlineHint({...post, computed_application_status:'CLOSED'}, now), '');
   assert.match(boardColumns(post, String), /Delhi, Mumbai \+1.*2,300.*21 Dec 2026/);
+});
+
+test('saved bookmark fills only the bookmark icon without a filled button background', () => {
+  const savedHtml = renderJobCard(coal, { isSaved: true });
+  assert.match(savedHtml, /class="bookmark-btn save-job-btn is-saved"/);
+  assert.match(savedHtml, /aria-pressed="true"/);
+  assert.match(savedHtml, /<svg\b[^>]*><path d="/);
+
+  const classes = new Set();
+  const attrs = {};
+  const fakeBtn = {
+    classList: {
+      toggle(name, force) { force ? classes.add(name) : classes.delete(name); },
+    },
+    setAttribute(name, val) { attrs[name] = val; },
+  };
+  setBookmarkButtonState(fakeBtn, true);
+  assert.equal(classes.has('is-saved'), true);
+  assert.equal(attrs['aria-pressed'], 'true');
+  assert.equal(attrs['aria-label'], 'Remove bookmark');
+  setBookmarkButtonState(fakeBtn, false);
+  assert.equal(classes.has('is-saved'), false);
+  assert.equal(attrs['aria-pressed'], 'false');
+  assert.equal(attrs['aria-label'], 'Save job');
+
+  const layoutCss = fs.readFileSync('public/assets/css/layout.css', 'utf8');
+  assert.match(layoutCss, /\.bookmark-btn\.is-saved[\s\S]*?background-color:\s*transparent/);
+  assert.match(layoutCss, /\.bookmark-btn\.is-saved svg[\s\S]*?fill:\s*currentColor/);
 });

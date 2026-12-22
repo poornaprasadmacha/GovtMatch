@@ -823,10 +823,13 @@ export function renderJobDetailSsrPage({ job, noticeJobs = [], relatedJobs = [],
   const missingQualification = !qualifications && !streamsOf(job).some(p=>p.routes?.length);
   const missing = !isUpdate && (missingQualification || !job.application_end_date);
   const bodyHtml = `<main id="main-content" class="container notice-page">
-    <a class="notice-back" href="/jobs"><svg class="icon icon--sm" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-chevron-left"></use></svg>All jobs</a>
     <div class="notice-grid${similar.length ? '' : ' notice-grid--single'}">
       <article class="notice-panel">
         <header class="notice-heading">
+          <div class="notice-bar">
+            <a class="notice-back" href="/jobs"><svg class="icon icon--sm" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-chevron-left"></use></svg>All jobs</a>
+            <button type="button" class="icon-btn notice-share" data-share-job aria-label="Share job" title="Share"><svg class="icon" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-share"></use></svg></button>
+          </div>
           <div class="notice-byline">
             ${orgPath && orgName ? `<a href="${escapeHtml(orgPath)}">${escapeHtml(orgName)}</a>` : `<span>${escapeHtml(orgName)}</span>`}
             ${badge}
@@ -870,7 +873,7 @@ export function renderJobDetailSsrPage({ job, noticeJobs = [], relatedJobs = [],
     title: pageTitle,
     description: pageDesc,
     canonicalPath,
-    assetVersion:ASSET_VERSION+'-notice4',
+    assetVersion:ASSET_VERSION+'-notice5',
     ogTitle: pageTitle,
     ogDescription: job.og_description || pageDesc,
     ogImage: job.og_image_url || `${base}/assets/icons/icon-512.png`,

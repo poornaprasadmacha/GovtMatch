@@ -7,7 +7,7 @@ import { hasPremium } from './account.js?v=20261230c';
 
 import { apiRequest } from './api.js?v=20261230c';
 import { requireUserSession, logoutUser, setCachedUserHint } from './auth.js?v=20261230c';
-import { mountUserShell, renderJobCard, renderEmptyState } from './components.js?v=20261230c';
+import { mountUserShell, renderJobCard, renderEmptyState, setBookmarkButtonState } from './components.js?v=20261230c';
 import { esc, formatDate, showToast } from './utils.js?v=20261230c';
 
 function bindDashboardBookmarks(container, savedSet) {
@@ -21,15 +21,11 @@ function bindDashboardBookmarks(container, savedSet) {
         if (isSaved) {
           await apiRequest(`/api/saved/${encodeURIComponent(jobId)}`, { method: 'DELETE' });
           savedSet.delete(jobId);
-          btn.classList.remove('is-saved');
-          btn.setAttribute('aria-pressed', 'false');
-          btn.setAttribute('aria-label', 'Save job');
+          setBookmarkButtonState(btn, false);
         } else {
           await apiRequest('/api/saved', { method: 'POST', body: JSON.stringify({ job_id: jobId }) });
           savedSet.add(jobId);
-          btn.classList.add('is-saved');
-          btn.setAttribute('aria-pressed', 'true');
-          btn.setAttribute('aria-label', 'Remove bookmark');
+          setBookmarkButtonState(btn, true);
         }
       } catch (err) {
         showToast(err.message || 'Could not update saved jobs. Please try again.', 'error');

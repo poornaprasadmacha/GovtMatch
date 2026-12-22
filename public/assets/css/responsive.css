@@ -338,10 +338,6 @@
     flex-direction: row;
   }
 
-  .calendar-grid {
-    display: none;
-  }
-
   /* Responsive Tables -> Clean Mobile Information Cards */
   .data-table--mobile-cards thead {
     display: none;
@@ -364,28 +360,6 @@
     padding: 2px 0;
     border-bottom: none;
     white-space: normal;
-  }
-
-  .calendar-agenda-table thead {
-    display: none;
-  }
-
-  .calendar-agenda-table,
-  .calendar-agenda-table tbody,
-  .calendar-agenda-table tr,
-  .calendar-agenda-table td {
-    display: block;
-    width: 100%;
-  }
-
-  .calendar-agenda-table tr {
-    padding: 10px 12px;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .calendar-agenda-table td {
-    padding: 3px 0;
-    border-bottom: none;
   }
 }
 

@@ -159,6 +159,28 @@ async function boot() {
         window.location.href = card.dataset.href;
       });
     });
+    document.querySelectorAll('[data-share-job]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const title = document.querySelector('.notice-heading h1')?.textContent?.trim() || document.title;
+        const url = window.location.href;
+        try {
+          if (navigator.share) {
+            await navigator.share({ title, url });
+            return;
+          }
+        } catch (err) {
+          if (err?.name === 'AbortError') return;
+        }
+        try {
+          if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(url);
+            showToast('Link copied.', 'success');
+            return;
+          }
+        } catch {}
+        showToast('Copy the page link from your browser address bar.', 'info');
+      });
+    });
     document.querySelectorAll('[data-track="apply-click"]').forEach((btn) => {
       btn.addEventListener('click', () => {
         navigator.sendBeacon?.('/api/analytics', JSON.stringify({ event_type: 'APPLY_CLICK', entity_type: 'JOB', entity_id: btn.dataset.jobId || '', path: window.location.pathname }));

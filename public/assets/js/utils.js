@@ -107,28 +107,58 @@ export function confirmAction({ title, message, confirmLabel = 'Confirm', danger
   });
 }
 
-export function downloadIcsEvent({ title, description, startDate, url }) {
-  const dt = String(startDate || '').slice(0, 10).replace(/-/g, '');
-  if (!dt) return;
-  const ics = [
+function escapeIcsText(value) {
+  return String(value || '')
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\r?\n/g, '\\n');
+}
+
+function buildIcsCalendar(events = []) {
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const baseUid = Date.now();
+  const blocks = [];
+  events.forEach((ev, index) => {
+    const dt = String(ev?.startDate || '').slice(0, 10).replace(/-/g, '');
+    if (!/^\d{8}$/.test(dt)) return;
+    blocks.push([
+      'BEGIN:VEVENT',
+      `UID:${baseUid}-${index}@govtmatch.ceeras.in`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${dt}`,
+      `SUMMARY:${escapeIcsText(ev.title)}`,
+      `DESCRIPTION:${escapeIcsText(ev.description)}`,
+      ev.url ? `URL:${String(ev.url).trim()}` : '',
+      'END:VEVENT',
+    ].filter(Boolean).join('\r\n'));
+  });
+  if (!blocks.length) return '';
+  return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//GovtMatch//Recruitment Calendar//EN',
-    'BEGIN:VEVENT',
-    `UID:${Date.now()}@govtmatch.ceeras.in`,
-    `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
-    `DTSTART;VALUE=DATE:${dt}`,
-    `SUMMARY:${String(title || '').replace(/\n/g, ' ')}`,
-    `DESCRIPTION:${String(description || '').replace(/\n/g, '\\n')}`,
-    url ? `URL:${url}` : '',
-    'END:VEVENT',
+    ...blocks,
     'END:VCALENDAR',
-  ].filter(Boolean).join('\r\n');
+  ].join('\r\n');
+}
 
+function triggerIcsDownload(ics, filename) {
+  if (!ics) return;
   const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `govtmatch-${dt}.ics`;
+  a.download = filename;
   a.click();
   URL.revokeObjectURL(a.href);
+}
+
+export function downloadIcsEvent({ title, description, startDate, url }) {
+  const dt = String(startDate || '').slice(0, 10).replace(/-/g, '');
+  if (!/^\d{8}$/.test(dt)) return;
+  triggerIcsDownload(buildIcsCalendar([{ title, description, startDate, url }]), `govtmatch-${dt}.ics`);
+}
+
+export function downloadIcsEvents(events, filename = 'govtmatch-recruitment-calendar.ics') {
+  triggerIcsDownload(buildIcsCalendar(events), filename);
 }

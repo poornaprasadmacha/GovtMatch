@@ -593,12 +593,35 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  transition: color 160ms ease, background-color 160ms ease;
 }
 
-.bookmark-btn:hover,
-.bookmark-btn.is-saved {
+.bookmark-btn svg {
+  fill: none;
+  transition: fill 160ms ease;
+}
+
+.bookmark-btn.is-saved,
+.bookmark-btn[aria-pressed="true"] {
   color: var(--primary);
-  background-color: var(--primary-light);
+  background-color: transparent;
+}
+
+.bookmark-btn.is-saved svg,
+.bookmark-btn[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+
+@media (hover: hover) {
+  .bookmark-btn:hover {
+    color: var(--primary);
+    background-color: rgba(2, 127, 129, 0.08);
+  }
+
+  .bookmark-btn.is-saved:hover,
+  .bookmark-btn[aria-pressed="true"]:hover {
+    color: var(--primary-dark);
+  }
 }
 
 /* Jobs Listing Master-Detail Split Layout */

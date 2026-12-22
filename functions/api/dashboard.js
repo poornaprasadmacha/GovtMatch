@@ -60,8 +60,8 @@ export async function onRequestGet({ request, env, waitUntil }) {
 
   const tracked = new Set([...(savedJobs || []), ...(applications || [])].map(row => row.job_id));
   const trackedJobs = (jobs || []).filter(job => tracked.has(job.job_id))
-    .map(({ job_id, job_title, organisation_abbr, recruitment_year, application_start_date, application_end_date }) =>
-      ({ job_id, job_title, organisation_abbr, recruitment_year, application_start_date, application_end_date }));
+    .map(({ job_id, slug, job_title, organisation_name, organisation_abbr, recruitment_year, application_start_date, application_end_date, application_end_time }) =>
+      ({ job_id, slug, job_title, organisation_name, organisation_abbr, recruitment_year, application_start_date, application_end_date, application_end_time }));
   const completion = computeProfileCompletion(profileBundle);
 
   const genderKey = String(profileBundle?.profile?.gender || '').trim().toLowerCase();

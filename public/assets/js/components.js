@@ -10,6 +10,18 @@ export function iconSvg(id, cls = 'icon') {
   return `<svg class="${esc(cls)}" aria-hidden="true"><use href="/assets/svg/icons.svg#${esc(id)}"></use></svg>`;
 }
 
+export function bookmarkIconSvg(cls = 'icon icon--sm') {
+  return `<svg class="${esc(cls)}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12a1 1 0 0 1 1 1v16l-7-4-7 4V5a1 1 0 0 1 1-1z"/></svg>`;
+}
+
+export function setBookmarkButtonState(btn, saved) {
+  if (!btn) return;
+  const isSaved = Boolean(saved);
+  btn.classList.toggle('is-saved', isSaved);
+  btn.setAttribute('aria-pressed', isSaved ? 'true' : 'false');
+  btn.setAttribute('aria-label', isSaved ? 'Remove bookmark' : 'Save job');
+}
+
 export function renderLogo({ href = '/' } = {}) {
   return `
     <a class="brand-logo" href="${esc(href)}" aria-label="GovtMatch Home">
@@ -425,7 +437,7 @@ export function renderJobCard(job, { showSave = true, isSaved = false, selected 
           ${eligStatus ? renderEligibilityBadge(eligStatus) : renderAppStatusBadge(job.computed_application_status, job.application_end_date)}
           ${showSave ? `
             <button type="button" class="bookmark-btn save-job-btn ${isSaved ? 'is-saved' : ''}" data-job-id="${esc(job.job_id)}" aria-pressed="${isSaved ? 'true' : 'false'}" aria-label="${isSaved ? 'Remove bookmark' : 'Save job'}">
-              ${iconSvg('icon-bookmark', 'icon icon--sm')}
+              ${bookmarkIconSvg('icon icon--sm')}
             </button>
           ` : ''}
         </div>
