@@ -16,7 +16,7 @@ import {
   logoutUser,
 } from './auth.js?v=20261230c';
 import { initPwa } from './pwa.js?v=20261230c';
-import { showToast, esc } from './utils.js?v=20261230c';
+import { showToast } from './utils.js?v=20261230c';
 
 // Web fonts are decorative. Start rendering with the site's local fallback stack.
 for (const link of document.querySelectorAll('link[data-webfont]')) link.media = 'all';
@@ -169,18 +169,11 @@ async function boot() {
       const eligBox = document.getElementById('ssr-job-eligibility-box');
       if (s.authenticated && eligBox?.dataset.jobId) {
         try {
-          const res = await apiRequest(`/api/jobs/${encodeURIComponent(eligBox.dataset.jobId)}/eligibility`);
+          const res = await apiRequest(`/api/jobs/${encodeURIComponent(eligBox.dataset.jobId)}/eligibility${document.querySelector('[data-sibling]')?'?siblings=1':''}`);
           const ev = res.data;
           if (ev?.overall_status) {
-            for (const node of document.querySelectorAll('[data-stream]')) {
-              node.classList.toggle('is-match', (ev.stream_matches||[]).some(m=>m.row===node.dataset.stream));
-            }
-            eligBox.innerHTML = `<div class="card" style="padding:12px;background:var(--gradient-soft);border-color:var(--border-teal);">
-              <strong style="color:var(--navy);font-size:0.875rem;">Your Eligibility Result: ${esc(ev.overall_status.replace(/_/g, ' '))}</strong>
-              ${ev.preview_only
-                ? '<p><a href="/pricing">View detailed eligibility rules with Premium</a></p>'
-                : (ev.rule_results || []).map(rule => `<p><strong>${esc(rule.criterion)}</strong> ${esc(rule.reason)}</p>`).join('')}
-            </div>`;
+            const {mountChecklist}=await import('./checklist.js');
+            mountChecklist(eligBox,ev);
           }
         } catch {}
       }

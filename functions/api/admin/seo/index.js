@@ -1,3 +1,4 @@
+import { refreshPublished } from '../../../_shared/generatePages.js';
 import { jsonResponse } from '../../../_shared/security.js';
 import { requireAuth } from '../../../_shared/authMiddleware.js';
 import { executeDbAction } from '../../../_shared/database.js';
@@ -10,7 +11,7 @@ export async function onRequestGet({ request, env }) {
   return jsonResponse({ data: res.data });
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, waitUntil }) {
   const auth = await requireAuth(request, env, { requireAdmin: true });
   if (auth.errorResponse) return auth.errorResponse;
   const body = await request.json();
@@ -27,5 +28,6 @@ export async function onRequestPost({ request, env }) {
 
   const res = await executeDbAction(env, 'updateJobSeoMetadata', body, auth.actor);
   await invalidatePublicJobsEdgeCache(request.url, res.data?.slug || body.slug || '');
+  await refreshPublished(env,waitUntil,row=>row.job_id===body.job_id);
   return jsonResponse({ data: res.data, message: 'Job SEO metadata updated.' });
 }

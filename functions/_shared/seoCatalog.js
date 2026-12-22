@@ -36,11 +36,11 @@ export function slugify(input, maxLen = 84) {
 export function buildJobSlug(job) {
   if (job?.slug && String(job.slug).trim()) return slugify(job.slug, 110);
   const org = slugify(job?.organisation_abbr || job?.organisation_name || 'govt', 20);
-  const title = slugify(job?.job_title || 'recruitment', 56);
+  const title = slugify(job?.job_title, 56) || 'recruitment';
   const yearMatch = /\b(202[4-9]|203[0-5])\b/.exec(`${job?.job_title || ''} ${job?.recruitment_year || ''} ${job?.application_start_date || ''} ${job?.created_at || ''}`);
   const year = yearMatch ? yearMatch[1] : '';
-  const idTail = slugify(String(job?.job_id || '').slice(-6), 10);
-  return [org, title, year, idTail].filter(Boolean).join('-').replace(/--+/g, '-');
+  const name = title === org || title.startsWith(org + '-') ? title : org + '-' + title;
+  return year && !name.split('-').includes(year) ? name + '-' + year : name;
 }
 
 export function buildOrgSlug(org) {
@@ -50,9 +50,7 @@ export function buildOrgSlug(org) {
 
 export function buildUpdateSlug(upd) {
   if (upd?.slug && String(upd.slug).trim()) return slugify(upd.slug, 100);
-  const title = slugify(upd?.update_title || 'recruitment-update', 72);
-  const tail = slugify(String(upd?.update_id || '').slice(-6), 10);
-  return [title, tail].filter(Boolean).join('-');
+  return slugify(upd?.update_title, 86) || 'recruitment-update';
 }
 
 export function getCanonicalJobPath(job) {

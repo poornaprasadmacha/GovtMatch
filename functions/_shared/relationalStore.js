@@ -1,3 +1,5 @@
+import { publicUpdates } from './publicUpdates.js';
+import { availableJobSlug, availableUpdateSlug } from './jobSlugs.js';
 import { validateStreams } from '../../public/assets/js/streams.js';
 // Shared relational data actions used by the Pages Functions.
 
@@ -489,7 +491,7 @@ async function listPublishedJobsEnriched(env) {
        FROM job_posts j
        LEFT JOIN organisations o ON j.organisation_id = o.organisation_id
        LEFT JOIN notifications n ON j.notification_id = n.notification_id
-       WHERE j.publication_status = 'PUBLISHED'
+       WHERE j.publication_status = 'PUBLISHED' AND n.publication_status = 'PUBLISHED'
        ORDER BY j.created_at DESC`
     ),
     sqlQuery(
@@ -1263,7 +1265,7 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
          FROM job_posts j
          LEFT JOIN organisations o ON j.organisation_id = o.organisation_id
          LEFT JOIN notifications n ON j.notification_id = n.notification_id
-         WHERE j.publication_status = 'PUBLISHED'
+         WHERE j.publication_status = 'PUBLISHED' AND n.publication_status = 'PUBLISHED'
            AND (
              to_tsvector('english', COALESCE(j.job_title,'') || ' ' || COALESCE(j.department,'') || ' ' || COALESCE(j.qualification_summary,'') || ' ' || COALESCE(j.recruitment_category,'') || ' ' || COALESCE(j.locations_json,'')) @@ plainto_tsquery('english', $1)
              OR j.job_title ILIKE '%' || $1 || '%'
@@ -1308,7 +1310,7 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
       const [rulesRes, relaxRes, updRes, srcRes] = await Promise.all([
         sqlQuery(env, 'SELECT * FROM eligibility_rules WHERE job_id = $1', [job.job_id]),
         sqlQuery(env, 'SELECT * FROM age_relaxations WHERE job_id = $1', [job.job_id]),
-        sqlQuery(env, 'SELECT * FROM job_updates WHERE job_id = $1 ORDER BY published_at DESC', [job.job_id]),
+        sqlQuery(env, publicUpdates + ' AND u.job_id=$1 ORDER BY u.published_at DESC', [job.job_id]),
         sqlQuery(env, `SELECT * FROM official_sources WHERE entity_type = 'JOB' AND entity_id = $1 ORDER BY created_at DESC`, [job.job_id]),
       ]);
       return {
@@ -1380,7 +1382,7 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
     }
 
     case 'listUpdates': {
-      const res = await sqlQuery(env, 'SELECT * FROM job_updates ORDER BY published_at DESC LIMIT 100');
+      const res = await sqlQuery(env, publicUpdates + ' ORDER BY u.published_at DESC');
       return res.rows || [];
     }
 
@@ -1391,7 +1393,7 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
         listPublishedJobsEnriched(env),
         sqlQuery(env, 'SELECT * FROM saved_jobs WHERE user_id = $1 ORDER BY saved_at DESC', [userId]),
         sqlQuery(env, 'SELECT * FROM applications WHERE user_id = $1 ORDER BY updated_at DESC', [userId]),
-        sqlQuery(env, 'SELECT * FROM job_updates ORDER BY published_at DESC LIMIT 15'),
+        sqlQuery(env, publicUpdates + ' ORDER BY u.published_at DESC LIMIT 15'),
       ]);
       return {
         profileBundle,
@@ -1894,6 +1896,17 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
       if (!found.notification_title || !found.official_source_url) {
         throw new Error('Notification title and official source URL are required before publishing.');
       }
+      const drafts = await sqlQuery(env,
+        `SELECT j.job_id,j.job_title,o.abbreviation AS organisation_abbr,o.organisation_name
+         FROM job_posts j LEFT JOIN organisations o ON o.organisation_id=j.organisation_id
+         WHERE j.notification_id=$1 AND j.slug='' AND j.publication_status<>'CANCELLED'
+         ORDER BY j.job_title,j.job_id`, [notifId]);
+      for (const draft of drafts.rows) {
+        const requested = buildJobSlug({...draft,recruitment_year:found.recruitment_year,
+          application_start_date:found.application_start_date});
+        const slug = await availableJobSlug(env,draft.job_id,requested,found.advertisement_number);
+        await sqlQuery(env,"UPDATE job_posts SET slug=$1 WHERE job_id=$2 AND slug=''",[slug,draft.job_id]);
+      }
       const now = nowIso();
       await sqlQuery(
         env,
@@ -1915,10 +1928,7 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
       const publishedJobIds = publishedRows.map((r) => r.job_id);
       const base = getCanonicalBase(env);
       for (const jr of publishedRows) {
-        const finalSlug = jr.slug || buildJobSlug({ job_id: jr.job_id, job_title: jr.job_title });
-        if (!jr.slug) {
-          await sqlQuery(env, 'UPDATE job_posts SET slug = $1 WHERE job_id = $2', [finalSlug, jr.job_id]);
-        }
+        const finalSlug = jr.slug;
         await enqueueIndexingEvent(env, {
           url: `${base}/jobs/${finalSlug}`,
           entityType: 'JOB',
@@ -2015,7 +2025,7 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
       const orgMeta = payload.organisation_id
         ? await sqlOne(env, 'SELECT organisation_name, abbreviation FROM organisations WHERE organisation_id = $1 LIMIT 1', [String(payload.organisation_id)])
         : null;
-      const computedSlug = existing?.slug && !payload.slug
+      const requestedSlug = existing?.slug && !payload.slug
         ? existing.slug
         : buildJobSlug({
             slug: payload.slug,
@@ -2025,6 +2035,7 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
             organisation_name: orgMeta?.organisation_name || payload.organisation_name || '',
             application_start_date: payload.application_start_date,
           });
+      const computedSlug = existing?.slug === requestedSlug ? requestedSlug : await availableJobSlug(env,id,requestedSlug,payload.advertisement_number);
       const minAge = payload.minimum_age !== '' && payload.minimum_age !== undefined && payload.minimum_age !== null ? Number(payload.minimum_age) : null;
       const maxAge = payload.maximum_age !== '' && payload.maximum_age !== undefined && payload.maximum_age !== null ? Number(payload.maximum_age) : null;
       const salMin = payload.salary_min !== '' && payload.salary_min !== undefined && payload.salary_min !== null ? Number(payload.salary_min) : null;
@@ -2238,7 +2249,7 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
       const admin = await requireAdminActor(env, actor, false);
       const now = nowIso();
       const updId = genId('UPD');
-      const updSlug = buildUpdateSlug({ update_id: updId, update_title: payload.update_title });
+      const updSlug = await availableUpdateSlug(env,updId,buildUpdateSlug({ update_title: payload.update_title }));
       const update = await sqlOne(
         env,
         `INSERT INTO job_updates (update_id, notification_id, job_id, update_type, update_title, description, official_url, effective_date, published_at, created_by, slug, seo_title, meta_description, indexable)
@@ -2473,7 +2484,7 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
       const existing = await sqlOne(env, 'SELECT * FROM job_posts WHERE job_id = $1 LIMIT 1', [jobId]);
       if (!existing) throw new Error('Job post not found.');
       const now = nowIso();
-      const nextSlug = payload.slug ? slugify(payload.slug, 110) : existing.slug;
+      const nextSlug = payload.slug ? await availableJobSlug(env,jobId,payload.slug) : existing.slug;
       const updated = await sqlOne(
         env,
         `UPDATE job_posts

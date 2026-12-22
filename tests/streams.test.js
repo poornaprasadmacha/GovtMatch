@@ -51,3 +51,13 @@ test('review-only posts never automatically qualify and private qualification in
   assert.equal(run([q('B.Tech','CSE',65),q('B.Tech','CSE',90)]),'PASSED');
   assert.equal(run([q('B.Tech','CSE',65),q('B.Tech','Civil',90)]),'FAILED');
 });
+test('stream tables preserve shared dates, source, reservations and personal highlights',()=>{
+  const streams=pools.map(p=>({...p,source:'Page 6',routes:p.routes.map(r=>({...r,since:'2022-04-01',branches:['Civil','Mechanical','Electrical','Computer']}))}));
+  const html=renderStreams({category_vacancies:{streams}},String,[{row:'0-1'}]);
+  assert.equal(html.split('1 Apr 2022').length,2);
+  assert.equal(html.split('Page 6').length,2);
+  assert.match(html,/<th scope="col">PwBD<\/th>/);
+  assert.match(html,/data-stream="0-1" class="stream-route is-match"/);
+  assert.match(html,/<summary>2 more branches/);
+  assert.match(html,/<li>Computer<\/li>/);
+});

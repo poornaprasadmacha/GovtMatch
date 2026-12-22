@@ -28,6 +28,10 @@ Read this file first. Reuse the existing theme and update this file when a lasti
 
 ## Search and privacy
 
+- Follow [PUBLIC-HTML.md](docs/PUBLIC-HTML.md) for build-time and publish-time HTML. Only public renderers may generate snapshots. Keep publication checks, IST cut-offs and withdrawal handling in sync. Never expose snapshot paths or cache personalised output.
+
+- Use readable job URLs without internal IDs. Reserve published paths and redirect sources through `availableJobSlug`. Resolve duplicates with the notice number or a numbered post. Keep old job URLs as permanent redirects.
+
 - Give each indexable page a unique title, factual description, absolute canonical and accurate social preview. Render headings, essential facts and ordinary links in initial HTML.
 - Use canonical URLs in sitemaps only for published, useful pages that return 200. Add `lastmod` only for genuine content changes. Return 404 for missing pages and redirect changed URLs permanently to their exact replacements.
 - Add JobPosting markup only for eligible, open individual vacancies with an official source, a real application route, a verified date and a visible job description. Admins can enter the description in Job Posts. Remove markup when applications close. Link notices to their organisation and a verified calculator when applicable.
@@ -57,6 +61,8 @@ Read this file first. Reuse the existing theme and update this file when a lasti
 When the user says **collectjobs**, follow [COLLECTJOBS.md](COLLECTJOBS.md). Run `npm run collectjobs`, inspect `runs/latest.json` and flagged items in `review_queue`, and use targeted official-source research for gaps. The collector captures recruitment notices and lifecycle updates (admit cards, exam dates, answer keys, results, corrigenda and deadline extensions) and automatically publishes verified official items directly to Neon when `DATABASE_URL` is configured (creating missing organisations and standalone updates as needed) using parameterised SQL through `databaseClient.js`. Never print or commit credentials, invent unverified facts/eligibility, send candidate emails directly outside the configured scheduler, or push to GitHub without an explicit request.
 
 Store reviewed vacancy groups under `category_vacancies_json.streams`. Count each shared seat pool once. Keep alternative course and branch combinations in separate routes. Use one candidate qualification per route. Keep unverified requirements under manual review and never infer a branch quota from a shared total.
+
+Use per-post age and experience rules (including min_experience_months) where verified. A preferred subject is not a compulsory qualification. Show Eligible or Not eligible only for confirmed decisions and leave uncertain badges blank. Keep personalised checks in authenticated, private, no-store responses, outside public HTML and snapshots.
 
 ## Admin notification imports
 

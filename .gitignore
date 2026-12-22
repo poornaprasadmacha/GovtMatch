@@ -17,3 +17,5 @@ Thumbs.db
 *.gmdb
 *.dump
 .neon
+
+/public/_snapshots/

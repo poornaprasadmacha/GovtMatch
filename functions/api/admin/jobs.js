@@ -1,3 +1,4 @@
+import { refreshPublished } from '../../_shared/generatePages.js';
 import { jsonResponse } from '../../_shared/security.js';
 import { requireAuth } from '../../_shared/authMiddleware.js';
 import { executeDbAction } from '../../_shared/database.js';
@@ -10,7 +11,7 @@ export async function onRequestGet({ request, env }) {
   return jsonResponse({ data: res.data || [] });
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, waitUntil }) {
   const auth = await requireAuth(request, env, { requireAdmin: true });
   if (auth.errorResponse) return auth.errorResponse;
   const body = await request.json();
@@ -26,5 +27,6 @@ export async function onRequestPost({ request, env }) {
     await executeDbAction(env, 'saveAgeRelaxations', { job_id: jobId, relaxations: body.age_relaxations }, auth.actor);
   }
   await invalidatePublicJobsEdgeCache(request.url);
+  await refreshPublished(env,waitUntil,row=>row.job_id===jobId);
   return jsonResponse({ data: jobRes.data, message: 'Job post and eligibility rules saved.' }, 201);
 }

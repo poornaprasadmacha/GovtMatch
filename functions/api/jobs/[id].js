@@ -26,6 +26,7 @@ export async function onRequestGet({ request, env, params, waitUntil }) {
     return jsonResponse({ error: 'NOT_FOUND', message: err.message }, 404);
   }
 
+  if (jobRes?.data?.publication_status !== 'PUBLISHED') return jsonResponse({error:'NOT_FOUND', message:'Job unavailable.'}, 404);
   const job = enrichJobForSeo(jobRes.data, env);
   let eligibility = null;
 
@@ -46,7 +47,7 @@ export async function onRequestGet({ request, env, params, waitUntil }) {
       });
       eligibility = isPremium
         ? fullEval
-        : { overall_status: fullEval.overall_status, stream_matches: fullEval.stream_matches, preview_only: true };
+        : { overall_status: fullEval.overall_status, stream_matches: fullEval.stream_matches, posts:fullEval.posts, selected_post:fullEval.selected_post, preview_only: true };
     } catch {}
   }
 

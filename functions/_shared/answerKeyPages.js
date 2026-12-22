@@ -91,7 +91,20 @@ export function handleAnswerKeyPage({ request, env }) {
     return new Response(null, { status: 301, headers: { Location: base.origin + canonical } });
   }
   if (pathname !== canonical || url.search) return new Response(null, { status: 301, headers: { Location: canonical } });
+  if(env.ASSETS) return staticCalculator(env,canonical,exam);
   return renderAnswerKeyPage({ request, env, exam });
+}
+
+async function staticCalculator(env,path,exam) {
+  try {
+    const file=await env.ASSETS.fetch(new URL('/_snapshots'+path+'/',getCanonicalBase(env)).href);
+    if(file.ok) {
+      const html=await file.text();
+      if(html.includes('rel="canonical" href="'+getCanonicalBase(env)+path+'"'))
+        return htmlResponse(html,200,{'Cache-Control':'public, max-age=600'});
+    }
+  } catch {}
+  return renderAnswerKeyPage({env,exam});
 }
 
 export async function handleAnswerKeyHead(context) {

@@ -1,4 +1,5 @@
-import { renderStreams } from './streams.js';
+import { mountChecklist } from './checklist.js';
+import { renderStreams, vacancyTables } from './streams.js';
 import { syncChoices } from './search-choices.js?v=1';
 import { jobDisplayTitle, noticeFact, jobPay, jobAge } from './job-display.js?v=20261230c';
 /**
@@ -11,7 +12,6 @@ import {
   mountPublicShell,
   renderJobCard,
   renderEmptyState,
-  renderEligibilityBadge,
   renderAppStatusBadge,
   iconSvg,
 } from './components.js?v=20261230c';
@@ -458,26 +458,7 @@ export async function initJobDetails() {
 
     const fees = safeJson(job.application_fee_json, {});
     const selProc = safeJson(job.selection_process_json, []);
-    const catVac = safeJson(job.category_vacancies_json, {});
-    const vacancyCategoryLabels = { UR: 'UR', EWS: 'EWS', SC: 'SC', ST: 'ST', OBC_NCL: 'OBC-NCL' };
-    const formatVacancyMap = (map = {}) => Object.entries(vacancyCategoryLabels)
-      .filter(([key]) => Object.prototype.hasOwnProperty.call(map || {}, key))
-      .map(([key, label]) => `${esc(label)}: ${esc(map[key])}`)
-      .join(' · ');
-    const structuredVacancyBreakdown = catVac && (catVac.fresh || catVac.backlog || catVac.pwbd_suitability);
-    const categoryCounts = Object.entries(catVac?.total || catVac || {}).filter(([,v])=>typeof v==='number' || typeof v==='string');
-    const categoryVacancyHtml = structuredVacancyBreakdown
-      ? `
-        <p style="margin-top:6px;"><strong>Fresh vacancies:</strong> ${formatVacancyMap(catVac.fresh || {}) || 'Not specified'}</p>
-        <p style="margin-top:4px;"><strong>Backlog vacancies:</strong> ${formatVacancyMap(catVac.backlog || {}) || 'No backlog counts entered'}</p>
-        ${catVac.total && Object.keys(catVac.total).length ? `<p style="margin-top:4px;"><strong>Category totals:</strong> ${formatVacancyMap(catVac.total)}</p>` : ''}
-        ${Array.isArray(catVac.pwbd_suitability) && catVac.pwbd_suitability.length
-          ? `<p style="margin-top:4px;"><strong>PwBD suitability (horizontal):</strong> ${catVac.pwbd_suitability.map((item) => `${esc(item.category)}: ${esc(item.count)}`).join(' · ')}</p>`
-          : ''}
-      `
-      : categoryCounts.length > 0
-        ? `<p style="margin-top:6px;"><strong>Category Vacancies:</strong> ${categoryCounts.map(([k, v]) => `${esc(k)}: ${esc(v)}`).join(' · ')}</p>`
-        : '';
+    const categoryVacancyHtml=vacancyTables(job,esc);
     const relaxations = job.age_relaxations || [];
     const updates = job.updates || [];
     const isClosed = !['OPEN','CLOSING_SOON'].includes(job.computed_application_status);
@@ -507,8 +488,7 @@ export async function initJobDetails() {
       </div>
 
       ${renderStreams(job,esc,eligibility?.stream_matches)}
-      <section class="card ${eligibility?.overall_status === 'ELIGIBLE' ? 'card--success-gradient' : eligibility?.overall_status === 'NEEDS_VERIFICATION' ? 'card--warning-gradient' : eligibility ? 'card--info-gradient' : ''}" style="margin-bottom:12px;">
-        <h2 class="card__title" style="margin-bottom:8px;">Your Eligibility</h2>
+      <section id="personal-checklist">
         ${renderEligibilitySection(eligibility, session)}
       </section>
 
@@ -531,7 +511,7 @@ export async function initJobDetails() {
       <details class="accordion">
         <summary>Experience &amp; Additional Conditions ${iconSvg('icon-chevron-right', 'icon icon--sm')}</summary>
         <div class="accordion__body">
-          <p>${esc(job.experience_summary || 'Fresher eligible')}</p>
+          <p>${esc(job.experience_summary || 'Check the experience requirements in the notice.')}</p>
           ${job.additional_conditions ? `<p style="margin-top:6px;">${esc(job.additional_conditions)}</p>` : ''}
         </div>
       </details>
@@ -586,6 +566,7 @@ export async function initJobDetails() {
       } catch (err) { showToast(err.message, 'error'); }
     });
 
+    if(eligibility) mountChecklist(document.getElementById('personal-checklist'),eligibility);
     document.getElementById('detail-share-btn')?.addEventListener('click', async () => {
       try {
         if (navigator.share) await navigator.share({ title: jobDisplayTitle(job), url: window.location.href });
@@ -630,29 +611,7 @@ function renderEligibilitySection(eligibility, session) {
     return `<p style="font-size:0.8125rem;color:var(--text-secondary);">Add date of birth and education to check eligibility.</p>
       <a href="/onboarding" class="btn btn--primary btn--sm" style="margin-top:8px;">Complete Profile</a>`;
   }
-  if (eligibility.preview_only) {
-    return `
-      <div style="margin-bottom:8px;">${renderEligibilityBadge(eligibility.overall_status)}</div>
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--border);">
-        <span style="font-size:0.8125rem;color:var(--text-secondary);">Upgrade to Premium (&#8377;49/yr) for rule-by-rule breakdown.</span>
-        <a href="/pricing" class="btn btn--primary btn--sm">Upgrade for &#8377;49</a>
-      </div>
-    `;
-  }
-  return `
-    <div style="margin-bottom:8px;">${renderEligibilityBadge(eligibility.overall_status)}</div>
-    <div style="display:flex;flex-direction:column;gap:6px;">
-      ${(eligibility.rule_results || []).map((r) => `
-        <div style="padding:8px;background:#FFFFFF;border:1px solid var(--border);border-radius:6px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-          <div>
-            <strong style="font-size:0.8125rem;color:var(--navy);">${esc(r.criterion)}</strong>
-            <div style="font-size:0.75rem;color:var(--text-secondary);">${esc(r.reason)}</div>
-          </div>
-          <span class="badge ${r.status === 'PASSED' ? 'badge--success' : r.status === 'FAILED' ? 'badge--error' : 'badge--warning'}">${esc(r.status)}</span>
-        </div>
-      `).join('')}
-    </div>
-  `;
+  return '';
 }
 
 function bindSaveButtons(container, session, savedSet) {

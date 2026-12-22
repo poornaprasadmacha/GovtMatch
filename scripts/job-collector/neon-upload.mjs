@@ -1,3 +1,4 @@
+import { availableJobSlug, availableUpdateSlug } from '../../functions/_shared/jobSlugs.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -539,7 +540,7 @@ async function uploadRecruitmentItem(env, item, draft, org, officialUrl, now) {
       recruitment_year: year,
       application_start_date: startDate || notifDate,
     });
-    const finalSlug = baseSlug.slice(0, 96) + '-' + jobHash.slice(-8);
+    const finalSlug = await availableJobSlug(env, jobId, baseSlug, advt, true);
     const totalVacancies = Number.isInteger(post.total_vacancies) && post.total_vacancies >= 0 ? post.total_vacancies : 0;
     const categoryJson = post.category_vacancies && Object.keys(post.category_vacancies).length > 0
       ? { ...(post.category_vacancies.total ? { total: post.category_vacancies.total } : { total: post.category_vacancies }),
@@ -670,7 +671,7 @@ async function uploadUpdateItem(env, item, draft, org, officialUrl, now) {
   const advt = compact(upd.advertisement_number || singleFact(facts, 'advertisement_number') || '');
   const description = compact(upd.description || '') || buildUpdateDescription(org, updateType, advt, effectiveDate, draft?.document);
   const baseSlug = buildUpdateSlug({ update_id: resolvedId, update_title: updateTitle });
-  const slug = `${baseSlug.slice(0, 88)}-${item.id.slice(0, 8)}`;
+  const slug = await availableUpdateSlug(env,resolvedId,baseSlug);
 
   await sqlOne(
     env,

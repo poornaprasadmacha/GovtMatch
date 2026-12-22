@@ -129,6 +129,9 @@ export function createAppServer(customEnv = {}) {
   return http.createServer(async (req, res) => {
     const reqUrl = new URL(req.url, `http://${req.headers.host || 'localhost:8788'}`);
     const pathname = reqUrl.pathname;
+    if (/(?:^|\/)_snapshots(?:\/|$)/i.test(decodeURIComponent(pathname))) {
+      res.writeHead(404); res.end(); return;
+    }
     if (/^\/marks-calculator\/?$/i.test(pathname) || /^\/(?:rank-predictor|answer-key-analyzer|exam-analysis)\/?$/i.test(pathname)) {
       res.writeHead(301, { Location: '/answer-key-calculator' });
       res.end();

@@ -1,9 +1,10 @@
+import { refreshPublished } from '../../../_shared/generatePages.js';
 import { jsonResponse } from '../../../_shared/security.js';
 import { requireAuth } from '../../../_shared/authMiddleware.js';
 import { executeDbAction } from '../../../_shared/database.js';
 import { invalidatePublicJobsEdgeCache } from '../../../_shared/dataCache.js';
 
-export async function onRequestPatch({ request, env, params }) {
+export async function onRequestPatch({ request, env, waitUntil, params }) {
   const auth = await requireAuth(request, env, { requireAdmin: true });
   if (auth.errorResponse) return auth.errorResponse;
   const body = await request.json().catch(() => null);
@@ -11,6 +12,7 @@ export async function onRequestPatch({ request, env, params }) {
     const result = await executeDbAction(env,'updateJobStreams',{job_id:params.id,streams:body.streams,previous:body.previous},auth.actor);
     if(!result.data) return jsonResponse({error:'NOT_FOUND',message:'Job post not found.'},404);
     await invalidatePublicJobsEdgeCache(request.url,result.data.slug);
+    await refreshPublished(env,waitUntil,row=>row.job_id===params.id);
     return jsonResponse({data:result.data,message:'Streams saved.'});
   }
   if (!body || typeof body.job_description !== 'string' || body.job_description.length > 12000) {
@@ -19,10 +21,11 @@ export async function onRequestPatch({ request, env, params }) {
   const result = await executeDbAction(env, 'updateJobDescription', { job_id: params.id, job_description: body.job_description }, auth.actor);
   if (!result.data) return jsonResponse({ error: 'NOT_FOUND', message: 'Job post not found.' }, 404);
   await invalidatePublicJobsEdgeCache(request.url, result.data.slug);
+  await refreshPublished(env,waitUntil,row=>row.job_id===params.id);
   return jsonResponse({ data: result.data, message: 'Job description saved.' });
 }
 
-export async function onRequestPut({ request, env, params }) {
+export async function onRequestPut({ request, env, waitUntil, params }) {
   const auth = await requireAuth(request, env, { requireAdmin: true });
   if (auth.errorResponse) return auth.errorResponse;
   const body = await request.json();
@@ -34,5 +37,6 @@ export async function onRequestPut({ request, env, params }) {
     await executeDbAction(env, 'saveAgeRelaxations', { job_id: params.id, relaxations: body.age_relaxations }, auth.actor);
   }
   await invalidatePublicJobsEdgeCache(request.url);
+  await refreshPublished(env,waitUntil,row=>row.job_id===params.id);
   return jsonResponse({ data: jobRes.data, message: 'Job post updated.' });
 }

@@ -1,6 +1,5 @@
 import { sqlQuery } from './databaseClient.js';
 import { sha256Hex } from './security.js';
-import { buildJobSlug } from './seoCatalog.js';
 
 // One PostgreSQL statement makes each accepted batch atomic. Existing notices
 // are skipped, including published notices. No update or alert queue runs here.
@@ -94,11 +93,9 @@ export async function importNotificationDrafts(env, groups, admin) {
       const hash = await sha256Hex(JSON.stringify([group.key, post.key]));
       const jobId = 'JOB_IMP_' + hash;
       const selection = post.job.selection_process.join(' ').toLowerCase();
-      const baseSlug = buildJobSlug({ job_id: jobId, job_title: post.job.job_title,
-        organisation_name: group.organisation, recruitment_year: group.notification.recruitment_year,
-        application_start_date: group.notification.application_start_date });
+      // Reserve the public address at publication, when all existing URLs are known.
       jobs.push({ ...post.job, job_id: jobId, notification_id: notificationId,
-        organisation_id: group.notification.organisation_id, slug: baseSlug.slice(0, 96) + '-' + hash.slice(0, 12),
+        organisation_id: group.notification.organisation_id, slug: '',
         official_source_url: group.notification.official_source_url,
         application_start_date: group.notification.application_start_date,
         application_end_date: group.notification.application_end_date,

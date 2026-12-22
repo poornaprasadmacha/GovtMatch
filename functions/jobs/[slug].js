@@ -1,7 +1,9 @@
+import { relatedJobsFor } from '../_shared/generatePages.js';
 import { executeDbAction, isDatabaseConfigured } from '../_shared/database.js';
 import { CATEGORY_LANDINGS, QUALIFICATION_LANDINGS, BRANCH_LANDINGS, getCanonicalBase } from '../_shared/seoCatalog.js';
 import { enrichJobForSeo, filterJobsByCategory, todayIstDateStr } from '../_shared/jobMatcher.js';
-import { htmlResponse, renderJobDetailSsrPage, renderJobsDirectorySsrPage } from '../_shared/ssr.js';
+import { currentPage, makeSnapshot, saveSnapshot, snapshotResponse } from '../_shared/staticHtml.js';
+import { renderJobDetailSsrPage, renderJobsDirectorySsrPage } from '../_shared/ssr.js';
 import {
   cachedHtmlResponse,
   checkCanonicalUrlRedirect,
@@ -64,7 +66,14 @@ export async function onRequestGet({ request, env, params, waitUntil }) {
     const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
     const base = getCanonicalBase(env);
 
-    // Check url_redirects table first for legacy/changed slugs
+    const path='/jobs/'+slug;
+    let result;
+    try {
+      result=await currentPage(env,path);
+      if(result.response) return result.response;
+    } catch { return temporaryDbUnavailableResponse(env); }
+    // Redirects only apply when no published job owns this address.
+    if(!result.row)
     try {
       const rdrRes = await executeDbAction(env, 'getRedirectForPath', { source_path: `/jobs/${slug}` });
       if (rdrRes.data?.target_path) {
@@ -72,6 +81,7 @@ export async function onRequestGet({ request, env, params, waitUntil }) {
       }
     } catch {}
 
+    if (!result.row && !slug.includes('_')) return notFoundResponse(env,'Recruitment Notification Not Found');
     let jobData;
     try {
       const res = await executeDbAction(env, 'getJobBySlugOrId', { slug, job_id: slug });
@@ -94,23 +104,20 @@ export async function onRequestGet({ request, env, params, waitUntil }) {
     }
 
     const { jobs: allJobs } = await loadAllPublicJobsSafe(env, request.url, waitUntil);
-    const relatedJobs = allJobs
-      .filter((j) => j.job_id !== enriched.job_id && ['OPEN', 'CLOSING_SOON'].includes(j.computed_application_status))
-      .filter(j => (j.organisation_id && j.organisation_id === enriched.organisation_id) ||
-        (j.recruitment_category && j.recruitment_category === enriched.recruitment_category))
-      .sort((a, b) => Number(b.organisation_id === enriched.organisation_id) - Number(a.organisation_id === enriched.organisation_id))
-      .slice(0, 4);
+    const relatedJobs = relatedJobsFor(enriched,allJobs);
 
     const html = renderJobDetailSsrPage({
       job: enriched,
+      noticeJobs:allJobs,
       relatedJobs,
       relatedUpdates: enriched.updates || [],
       env,
     });
     const indexable = enriched.indexable !== false && !['UPDATE', 'CLOSED', 'CANCELLED', 'ARCHIVED'].includes(enriched.computed_application_status);
-    return htmlResponse(html, 200, {
-      'Cache-Control': 'public, max-age=0, must-revalidate',
-      ...(indexable ? {} : { 'X-Robots-Tag': 'noindex, follow' }),
-    });
+    const page=makeSnapshot(env,path,result.revision,html,indexable,enriched);
+    if(result.row) {
+      if(waitUntil) waitUntil(saveSnapshot(env,page)); else await saveSnapshot(env,page);
+    }
+    return snapshotResponse(page,'generated');
   }
 }

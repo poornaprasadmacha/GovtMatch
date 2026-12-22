@@ -80,6 +80,9 @@ export function createMockNeonServer({ jobs = [], organisations = [], updates = 
         organisations_count: organisations.length,
         updates_count: updates.length,
       }];
+    } else if (/AS parent_updated/i.test(q)) {
+      rows=jobs.filter(j=>j.publication_status==='PUBLISHED' && (!p.length || j.slug===p[0]))
+        .map(j=>({...j,updates_count:updates.filter(u=>u.job_id===j.job_id).length}));
     } else if (/FROM url_redirects WHERE source_path = \$1/i.test(q)) {
       const r = redirects.find((x) => x.source_path === p[0]);
       rows = r ? [r] : [];
@@ -104,7 +107,12 @@ export function createMockNeonServer({ jobs = [], organisations = [], updates = 
     } else if (/FROM organisations/i.test(q)) {
       rows = organisations;
     } else if (/FROM job_updates/i.test(q)) {
-      rows = updates;
+      rows = updates.filter(u=> {
+        if (/AND u\.slug=\$1/i.test(q)) return u.slug===p[0];
+        if (/AND lower\(u\.update_id\)=\$1/i.test(q)) return u.update_id.toLowerCase()===p[0];
+        if (/AND u\.job_id=\$1/i.test(q)) return u.job_id===p[0];
+        return true;
+      });
     } else if (/FROM seo_guides/i.test(q) || /FROM seo_landing_pages/i.test(q)) {
       rows = [];
     } else if (/FROM official_sources/i.test(q) || /FROM analytics_events/i.test(q)) {

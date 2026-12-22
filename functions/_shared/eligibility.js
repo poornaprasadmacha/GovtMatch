@@ -1,4 +1,4 @@
-import { streamsOf, matchStreams } from '../../public/assets/js/streams.js';
+import { streamsOf, matchStreams, experienceHint, durationLabel } from '../../public/assets/js/streams.js';
 /**
  * GovtMatch by CEERAS - Deterministic Rule-Based Eligibility Engine
  *
@@ -234,7 +234,8 @@ export function evaluateAgeEligibility(profile, job, ageRelaxations = []) {
       : (rel.applicable_conditions_json || {});
 
     let matches = false;
-    if (relCat && relCat === (userFlags.category || '').toUpperCase()) {
+    if (relCat && !catInfo.needsVerification && (relCat === (userFlags.category || '').toUpperCase() ||
+        (relCat.replace('-','_')==='OBC_NCL' && userFlags.category==='OBC' && profile.obc_ncl_status==='YES'))) {
       matches = true;
     }
     if (cond.pwbd && userFlags.pwbd) matches = true;
@@ -290,6 +291,10 @@ export function evaluateAgeEligibility(profile, job, ageRelaxations = []) {
   }
 
   if (!isAgeAtMost(age, effectiveMaxAge, maxInclusive)) {
+    if (catInfo.needsVerification || !catInfo.category || catInfo.category === 'PREFER_NOT') {
+      return { criterion: 'Age', status: COND_STATUS.NEEDS_VERIFICATION,
+        reason: catInfo.reason || 'Check whether you qualify for an age relaxation.' };
+    }
     return {
       criterion: 'Age',
       status: COND_STATUS.FAILED,
@@ -646,8 +651,9 @@ export function calculateNonOverlappingExperienceMonths(experiences, options = {
     if (postQualParsed && startMs < postQualParsed.utcMs) {
       startMs = postQualParsed.utcMs;
     }
-    if (endParsed.utcMs <= startMs) continue;
-    intervals.push([startMs, endParsed.utcMs]);
+    const endMs=Math.min(endParsed.utcMs,refParsed?.utcMs??endParsed.utcMs);
+    if (endMs <= startMs) continue;
+    intervals.push([startMs,endMs]);
   }
 
   if (intervals.length === 0) return 0;
@@ -669,8 +675,18 @@ export function calculateNonOverlappingExperienceMonths(experiences, options = {
     }
   }
 
-  const totalDays = merged.reduce((sum, [s, e]) => sum + Math.floor((e - s) / 86400000), 0);
-  return Math.floor(totalDays / 30.4375);
+  // Count complete calendar months first, then combine residual days across jobs.
+  let months=0,days=0;
+  for(const [start,end] of merged) {
+    const a=new Date(start),b=new Date(end);
+    let n=(b.getUTCFullYear()-a.getUTCFullYear())*12+b.getUTCMonth()-a.getUTCMonth();
+    const anniversary=m=>Date.UTC(a.getUTCFullYear(),a.getUTCMonth()+m,
+      Math.min(a.getUTCDate(),daysInMonth(a.getUTCFullYear(),a.getUTCMonth()+m+1)));
+    if(anniversary(n)>end) n--;
+    months+=n;
+    days+=(end-anniversary(n))/86400000;
+  }
+  return months+Math.floor(days/30.4375);
 }
 
 /**
@@ -686,6 +702,8 @@ export function evaluateExperience(experiences, qualifications, expReq = {}) {
     };
   }
 
+  if (!experiences?.length) return {criterion:'Experience',status:COND_STATUS.MISSING_INFO,
+    reason:durationLabel(minMonths)+' required. Add your work history.'};
   let postQualDate = null;
   if (expReq.post_qualification_only) {
     const completedQuals = (qualifications || []).filter((q) => q.completion_date);
@@ -705,22 +723,26 @@ export function evaluateExperience(experiences, qualifications, expReq = {}) {
     allowedTypes: expReq.allowed_types,
     allowedDomains: expReq.allowed_domains,
     postQualificationAfterDate: postQualDate,
-    referenceDateStr: expReq.cutoff_date || new Date().toISOString().slice(0, 10),
+    referenceDateStr: [expReq.cutoff_date || '9999-12-31',new Date(Date.now()+19800000).toISOString().slice(0,10)].sort()[0],
     allowOverlapping: Boolean(expReq.allow_overlapping),
   });
 
   if (months < minMonths) {
+    const incomplete=experiences.some(e=>!parseIsoDate(e.start_date) || (!e.currently_working && !parseIsoDate(e.end_date)) ||
+      (expReq.allowed_domains?.length && !e.experience_domain) || (expReq.allowed_types?.length && !e.employment_type) ||
+      (expReq.allowed_sectors?.length && !e.employment_sector));
+    if(incomplete) return {criterion:'Experience',status:COND_STATUS.MISSING_INFO,reason:durationLabel(minMonths)+' required. Complete your dates and area of work.'};
     return {
       criterion: 'Experience',
       status: COND_STATUS.FAILED,
-      reason: `Calculated relevant experience is ${months} months; minimum ${minMonths} months required.`,
+      reason: `${durationLabel(minMonths)} required · ${months} qualifying months in your profile.`,
     };
   }
 
   return {
     criterion: 'Experience',
     status: COND_STATUS.PASSED,
-    reason: `Calculated relevant non-overlapping experience is ${months} months (meets >= ${minMonths} months).`,
+    reason: `${durationLabel(minMonths)} required · ${months} qualifying months.`,
   };
 }
 
@@ -762,7 +784,7 @@ export function evaluateDomicileAndCitizenship(profile, job, ruleMeta = {}) {
  * @param {{userId?: string, profile?: any, qualifications?: any[], experience?: any[],
  * certifications?: any[], job?: any, eligibilityRules?: any[], ageRelaxations?: any[]}} options
  */
-export function evaluateCandidateForJob({
+function evaluateSingle({
   userId = 'anonymous',
   profile = {},
   qualifications = [],
@@ -771,14 +793,23 @@ export function evaluateCandidateForJob({
   job = {},
   eligibilityRules = [],
   ageRelaxations = [],
-}) {
+},streams,counts,manual) {
   const results = [];
+  const pool=streams[0];
+  if(Object.values(counts).some(n=>Number.isInteger(n) && n>0)) results.push(categoryCheck(profile,job,counts));
 
   // 1. Age Evaluation
-  const ageRes = evaluateAgeEligibility(profile, job, ageRelaxations);
+  let ageRes = evaluateAgeEligibility(profile, job, ageRelaxations);
+  const category=resolveApplicableCategory(profile,job);
+  if(ageRes.status==='FAILED' && ageRes.reason.includes('exceeding permitted') &&
+      (category.needsVerification || !category.category || (manual && !ageRelaxations.length &&
+        (!['UR','GENERAL'].includes(category.category) || profile.pwbd_status==='YES')))) {
+    ageRes={criterion:'Age',status:COND_STATUS.NEEDS_VERIFICATION,
+      reason:'Above the general age limit. Check the applicable relaxation in the notice.'};
+  }
   results.push(ageRes);
 
-  const streams = streamsOf(job);
+
   const {matches,unknown} = matchStreams(streams,qualifications);
   const streamMatches = matches.map(({qualified:_qualified,...m})=>m);
   if (streams.length) {
@@ -786,7 +817,9 @@ export function evaluateCandidateForJob({
     const status = matches.some(m=>!m.check.length) ? COND_STATUS.PASSED
       : matches.length || unknown ? COND_STATUS.MISSING_INFO
       : complete ? COND_STATUS.FAILED : COND_STATUS.NEEDS_VERIFICATION;
-    results.push({criterion:'Course and branch',status,reason:matches.length
+    const preference=!matches.length && /\bprefer(?:ably|red|ence)\b/i.test(pool?.note||'');
+    results.push({criterion:'Course and branch',status:preference?'NEEDS_VERIFICATION':status,reason:preference?
+      'Check the preferred subject in the notice. A degree alone does not confirm a match.':matches.length
       ? matches.map(m=>m.pool+' · '+m.name+(m.check.length?' (check '+m.check.join(', ')+')':'')).join(' / ')
       : unknown ? 'Add your course and exact branch.' : complete ? 'No listed route matches your course, branch, marks and passing date.' : 'Check the remaining routes in the notice.'});
   }
@@ -803,6 +836,7 @@ export function evaluateCandidateForJob({
     if (ruleGroup && ruleGroup.meta) ruleMeta = ruleGroup.meta;
   }
 
+  let qualifyingRecords=qualifications;
   if (ruleGroup && (ruleGroup.education || ruleGroup.operator || ruleGroup.type)) {
     const eduTree = ruleGroup.education || ruleGroup;
     // The stream editor replaces the flat degree/branch pair, not the other checks.
@@ -812,6 +846,12 @@ export function evaluateCandidateForJob({
       : evaluateRuleNode(scoped && eduTree.use_streams ? {...eduTree,degrees:[],specialisations:[]} : eduTree, {
         profile, qualifications: scoped ? qualifications.filter((_,i)=>matches.some(m=>m.qualified.includes(i))) : qualifications,
         experience, certifications, job });
+    if(eduTree.type==='QUALIFICATION' && !streams.length) {
+      qualifyingRecords=qualifications.filter(q=>{
+        const m=matchSingleQualification(q,eduTree,profile,job);
+        return m.matched && !m.needsVerification;
+      });
+    }
     if (streams.length && eduTree.type === 'MANUAL_VERIFICATION') eduRes.reason = 'Education matches alone do not confirm all conditions. '+(eduTree.description||'');
     results.push({
       criterion: 'Educational Qualification',
@@ -830,7 +870,21 @@ export function evaluateCandidateForJob({
 
   // 3. Experience Evaluation
   const expReq = ruleGroup?.experience || { min_experience_months: job.min_experience_months || 0 };
-  results.push(evaluateExperience(experience, qualifications, expReq));
+  const required={
+    ...expReq,
+    min_experience_months:pool?.min_experience_months??expReq.min_experience_months??job.min_experience_months,
+    allowed_domains:pool?.experience_domains?.length?pool.experience_domains:expReq.allowed_domains,
+    post_qualification_only:pool?.post_qualification_only||expReq.post_qualification_only,
+    cutoff_date:pool?.experience_cutoff||expReq.cutoff_date
+  };
+  const hint=experienceHint(pool?.note) || experienceHint(job.experience_summary);
+  if(!required.min_experience_months && hint) {
+    results.push({criterion:'Experience',status:experience.length?'NEEDS_VERIFICATION':'MISSING_INFO',
+      reason:durationLabel(hint)+' mentioned in the notice. '+(experience.length?'Check the required field.':'Add your work history.')});
+  } else if(!Number(required.min_experience_months) && (manual ||
+    (/\bexperience\b/i.test(job.experience_summary||'') && !/\b(no experience|experience (?:is )?not required|freshers? (?:eligible|can apply))\b/i.test(job.experience_summary)))) {
+    results.push({criterion:'Experience',status:'NEEDS_VERIFICATION',reason:'Check experience in the notice.'});
+  } else results.push(evaluateExperience(experience, qualifyingRecords, required));
 
   // 4. Domicile & Citizenship
   results.push(evaluateDomicileAndCitizenship(profile, job, ruleMeta));
@@ -877,6 +931,7 @@ export function evaluateCandidateForJob({
     job_id: job.job_id,
     user_id: userId,
     overall_status: overallStatus,
+    hasExperienceRule:Boolean(required.min_experience_months || hint),
     stream_matches: streamMatches,
     rule_results: results,
     passed_conditions: passedConditions,
@@ -890,6 +945,90 @@ export function evaluateCandidateForJob({
 
 function getNestedValue(obj, path) {
   return String(path || '').split('.').reduce((acc, part) => (acc && acc[part] !== undefined ? acc[part] : undefined), obj);
+}
+
+function categoryCheck(profile,job,counts={}) {
+  const cat=resolveApplicableCategory(profile,job);
+  const keys=Object.keys(counts).filter(k=>Number(counts[k])>0);
+  const normal=k=>String(k||'').toUpperCase().replace(/[- ]/g,'_');
+  const matches=keys.filter(k=>{
+    const key=normal(k);
+    if(['UR','OPEN','GEN','GENERAL'].includes(key)) return true;
+    if(cat.needsVerification || !cat.category || cat.category==='PREFER_NOT') return false;
+    if(key==='OBC_NCL') return normal(cat.category)==='OBC_NCL' ||
+      (cat.category==='OBC' && profile.obc_ncl_status==='YES');
+    return key===normal(cat.category) || (key==='OBC' && normal(cat.category)==='OBC_NCL');
+  });
+  const known=keys.every(k=>['OBC','OBC_NCL','SC','ST','EWS','UR','OPEN','GEN','GENERAL'].includes(normal(k)));
+  const partial=Number(job.total_vacancies)>0 && keys.reduce((sum,k)=>sum+Number(counts[k]),0)!==Number(job.total_vacancies);
+  const status=matches.length?'PASSED':!cat.category || cat.category==='PREFER_NOT'?'MISSING_INFO':
+    cat.needsVerification || partial || !known || !keys.length?'NEEDS_VERIFICATION':'FAILED';
+  return {criterion:'Category',status,matches,reason:matches.length?
+    matches.map(k=>k.replaceAll('_','-')+' · '+counts[k]).join(' / '):
+    status==='FAILED'?'No open or matching category seat listed.':'Check your category and the reservation rules.'};
+}
+
+function checklist(result,course,manual,hasExperienceRule) {
+  const rows=[];
+  for(const rule of result.rule_results) {
+    const {criterion,status,reason}=rule;
+    if(criterion==='Course and branch') {
+      rows.push({criterion:'Education',status,reason:course && status==='PASSED'?course:reason});
+    } else if(criterion==='Educational Qualification' && rows.some(r=>r.criterion==='Education')) {
+      if(status!=='PASSED' && !manual && rows.find(r=>r.criterion==='Education').status==='PASSED')
+        rows.push({criterion:'Course requirements',status,reason});
+    } else if(criterion==='Experience' && !hasExperienceRule && status==='PASSED') {
+      if(manual) rows.push({criterion,status:'NEEDS_VERIFICATION',reason:'Check experience in the notice.'});
+    } else if(criterion==='Domicile & Citizenship' && status==='PASSED' && reason.startsWith('Open to eligible candidates')) {
+      continue;
+    } else if(['Additional Conditions','Stream conditions'].includes(criterion)) {
+      rows.push({criterion:'Other conditions',status,reason:'Check the official notice.'});
+    } else rows.push({criterion,status,reason});
+  }
+  return rows.filter((r,i)=>rows.findIndex(other=>other.criterion===r.criterion)===i);
+}
+
+export function evaluateCandidateForJob(input) {
+  const {job={},qualifications=[],eligibilityRules=[]}=input;
+  const pools=streamsOf(job);
+  const manual=eligibilityRules.some(r=>JSON.stringify(r.rule_group_json||{}).includes('MANUAL_VERIFICATION'));
+  const vacancy=typeof job.category_vacancies_json==='string'?(safeJsonParse(job.category_vacancies_json,{})||{}):job.category_vacancies_json||job.category_vacancies||{};
+  const totals=vacancy.total || (vacancy.fresh || vacancy.backlog
+    ? Object.fromEntries([...new Set([...Object.keys(vacancy.fresh||{}),...Object.keys(vacancy.backlog||{})])]
+      .map(key=>[key,Number(vacancy.fresh?.[key]||0)+Number(vacancy.backlog?.[key]||0)]))
+    : vacancy);
+  const rank={ELIGIBLE:0,POTENTIALLY_ELIGIBLE:1,NEEDS_VERIFICATION:2,NOT_ELIGIBLE:3};
+  const posts=(pools.length?pools:[null]).map((pool,i)=>{
+    const group=pool?[pool]:[];
+    const {matches}=matchStreams(group,qualifications);
+    // Evaluate each qualifying record separately so marks and experience use the same degree.
+    const indices=[...new Set(matches.flatMap(m=>m.qualified))];
+    const localJob=pool?{...job,minimum_age:pool.minimum_age??job.minimum_age,maximum_age:pool.maximum_age??job.maximum_age,
+      age_cutoff_date:pool.age_cutoff_date||job.age_cutoff_date,total_vacancies:pool.seats}:job;
+    const variants=(indices.length?indices:[null]).map(index=>{
+      const selected=index==null?qualifications:[qualifications[index]];
+      const result=evaluateSingle({...input,job:localJob,qualifications:selected},group,pool?.categories??totals,manual);
+      const course=index==null?'':[selected[0].degree_name,selected[0].specialisation].filter(Boolean).join(' · ');
+      const verified=result.rule_results.find(r=>r.criterion==='Educational Qualification')?.status==='PASSED';
+      const routes=result.stream_matches.filter(m=>!m.check.length && (m.specific || verified) &&
+        !result.rule_results.some(r=>r.criterion==='Educational Qualification' && r.status==='FAILED'))
+        .map(m=>({...m,row:i+'-'+m.row.split('-')[1]}));
+      return {result,course,routes};
+    }).sort((a,b)=>rank[a.result.overall_status]-rank[b.result.overall_status]);
+    const {result,course}=variants[0];
+    const routes=Array.from(new Map(variants.flatMap(v=>v.routes).map(m=>[m.row,m])).values());
+    const checks=checklist(result,course,manual,result.hasExperienceRule);
+    return {result,routes,summary:{name:pool?.name||job.job_title,status:result.overall_status,
+      rows:routes.filter(m=>m.specific || result.overall_status==='ELIGIBLE').map(m=>m.row),
+      categories:result.rule_results.flatMap(r=>'matches' in r?r.matches:[]),checks}};
+  });
+  const best=posts.slice().sort((a,b)=>rank[a.result.overall_status]-rank[b.result.overall_status] ||
+    Number(b.routes.some(m=>m.specific))-Number(a.routes.some(m=>m.specific)) || b.routes.length-a.routes.length)[0];
+  const output={...best.result,posts:posts.map(p=>p.summary),selected_post:posts.indexOf(best),
+    stream_matches:posts.filter(p=>p.result.overall_status!=='NOT_ELIGIBLE').flatMap(p=>p.routes)};
+  if(output.overall_status==='NOT_ELIGIBLE' && pools.length && pools.reduce((sum,p)=>sum+p.seats,0)<Number(job.total_vacancies))
+    output.overall_status='NEEDS_VERIFICATION';
+  return output;
 }
 
 function safeJsonParse(str, fallback) {

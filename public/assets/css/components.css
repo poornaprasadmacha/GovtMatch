@@ -1325,19 +1325,6 @@ input.choice-search {
 
 .choice-list .choice-add { color: var(--primary-dark); font-weight: 600; border-top: 1px solid var(--border); }
 
-.stream-list { margin-block: 18px; overflow-wrap: anywhere; }
-.stream-list article[hidden] { display:none }
-.stream-list input { margin-bottom:12px }
-.stream-list article { padding: 16px 0; border-top: 1px solid var(--border-color,#dce6ed); }
-.stream-list article header,.stream-counts { display:flex; align-items:center; gap:6px 12px; flex-wrap:wrap; }
-.stream-list article header { justify-content:space-between; }
-.stream-list article header b,.stream-match {color:var(--teal-dark,#006e70);font-weight:600}
-.stream-list small,.stream-route div { color:var(--text-secondary); }
-.stream-counts span {padding:4px 8px;background:var(--bg-page,#f2f7f9);border-radius:6px;font-size:.8125rem}
-.stream-counts:not(:empty) {margin:10px 0}
-.stream-route,.stream-match {font-size:.875rem;line-height:1.55;padding:7px 0}
-.stream-route.is-match {background:var(--gradient-soft);padding:10px;border-left:3px solid var(--teal,#008080)}
-.stream-route.is-match::before {content:'Your course match';display:block;color:#006e70;font-weight:600}
 .stream-editor {margin:14px 0}
 .stream-editor fieldset {min-width:0;margin:10px 0;padding:12px;border:1px solid var(--border-color,#dce6ed);border-radius:10px}
 .stream-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px}

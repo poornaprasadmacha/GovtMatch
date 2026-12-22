@@ -1,3 +1,4 @@
+import { getCachedPublicJobs } from '../../../_shared/dataCache.js';
 import { jsonResponse } from '../../../_shared/security.js';
 import { requireAuth } from '../../../_shared/authMiddleware.js';
 import { executeDbAction } from '../../../_shared/database.js';
@@ -12,6 +13,7 @@ export async function onRequestGet({ request, env, params }) {
     executeDbAction(env, 'getUserFullProfile', {}, auth.actor),
   ]);
 
+  if (jobRes?.data?.publication_status !== 'PUBLISHED') return jsonResponse({error:'NOT_FOUND', message:'Job unavailable.'}, 404);
   const job = jobRes.data;
   const bundle = profRes.data;
   const isPremium = Boolean(auth.actor.is_premium || bundle?.subscription?.is_active);
@@ -27,12 +29,21 @@ export async function onRequestGet({ request, env, params }) {
     ageRelaxations: job.age_relaxations || [],
   });
 
+  if(new URL(request.url).searchParams.get('siblings')==='1' && job.notification_id) {
+    const listing=await getCachedPublicJobs(env,request.url).catch(()=>({data:[]}));
+    evalRes.siblings=(listing.data||[]).filter(j=>j.notification_id===job.notification_id && j.publication_status==='PUBLISHED')
+      .map(j=>({slug:j.slug,status:j.job_id===job.job_id?evalRes.overall_status:evaluateCandidateForJob({
+        job:j,profile:bundle?.profile||{},qualifications:bundle?.qualifications||[],experience:bundle?.experience||[],
+        certifications:bundle?.certifications||[],eligibilityRules:j.eligibility_rules||[],ageRelaxations:j.age_relaxations||[]
+      }).overall_status}));
+  }
   if (!isPremium) {
     return jsonResponse({
       data: {
         job_id: job.job_id,
         overall_status: evalRes.overall_status,
         stream_matches: evalRes.stream_matches,
+        siblings:evalRes.siblings, posts: evalRes.posts, selected_post: evalRes.selected_post,
         preview_only: true,
         message: 'Upgrade to GovtMatch Premium (₹49/year) for full condition-by-condition eligibility explanations.',
       },

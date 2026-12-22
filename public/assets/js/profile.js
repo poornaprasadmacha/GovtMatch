@@ -52,7 +52,7 @@ export async function initProfilePage({ session, read = apiRequest } = {}) {
           ${iconSvg('icon-chevron-right', 'icon icon--sm')}
         </a>
         <a href="/onboarding?step=2" class="settings-row">
-          <span class="settings-row__left">${iconSvg('icon-briefcase', 'icon icon--sm')}<span><span class="settings-row__label">Work Experience</span><div class="settings-row__meta">${experience.length === 0 ? 'Fresher' : `${experience.length} record(s)`}</div></span></span>
+          <span class="settings-row__left">${iconSvg('icon-briefcase', 'icon icon--sm')}<span><span class="settings-row__label">Work Experience</span><div class="settings-row__meta">${experience.length === 0 ? 'No work history added' : `${experience.length} record(s)`}</div></span></span>
           ${iconSvg('icon-chevron-right', 'icon icon--sm')}
         </a>
         <a href="/onboarding?step=3" class="settings-row">

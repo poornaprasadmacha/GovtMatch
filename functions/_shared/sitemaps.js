@@ -13,7 +13,6 @@ import {
   STATE_LANDINGS,
   TOOLS_CATALOG,
   buildOrgSlug,
-  buildUpdateSlug,
   getCanonicalBase,
 } from './seoCatalog.js';
 import {
@@ -222,9 +221,9 @@ export async function generateSubSitemap(name, env) {
       try {
         const list = (await executeDbAction(env, 'listUpdates', {})).data || [];
         entries = list
-          .filter((u) => u.indexable !== false)
+          .filter((u) => u.indexable !== false && u.slug)
           .map((u) => ({
-            loc: `${base}/updates/${buildUpdateSlug(u)}`,
+            loc: `${base}/updates/${u.slug}`,
             lastmod: isoDateOnly(u.updated_at || u.published_at),
             changefreq: 'daily',
             priority: '0.7',

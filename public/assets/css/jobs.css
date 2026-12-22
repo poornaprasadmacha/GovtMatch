@@ -222,3 +222,78 @@
 @media (min-width: 1025px) {
   .jobs-layout { grid-template-columns: 246px minmax(0, 1fr); }
 }
+
+.stream-list { margin-block:20px; overflow-wrap:anywhere; container-type:inline-size }
+.stream-list article { padding:18px 0; border-bottom:1px solid var(--border) }
+.stream-list .stream-heading { display:flex; align-items:baseline; justify-content:space-between; gap:8px }
+.stream-list .stream-heading h3 { font-size:1rem; line-height:1.4; margin:0 }
+.stream-heading b { flex:none; font-size:.9375rem; color:var(--primary-dark) }
+.stream-list small { display:block; font-size:.8125rem; color:var(--text-secondary); margin-top:4px }
+.stream-list article p { margin:10px 0 0; font-size:.875rem; line-height:1.55 }
+.stream-list input { margin-top:10px }
+.stream-list table { width:100%; table-layout:fixed; border-spacing:0; border-collapse:separate; margin:12px 0; font-size:.875rem; line-height:1.45; border:1px solid var(--border); border-radius:10px; overflow:hidden }
+.stream-list th,.stream-list td { padding:10px 12px; text-align:left; vertical-align:top; white-space:normal }
+.stream-list thead th { font-size:.8125rem; background:var(--bg-subtle); font-weight:600 }
+.stream-list .stream-counts :is(th,td) { text-align:center; padding:6px 2px; font-variant-numeric:tabular-nums }
+.stream-list .stream-counts th { color:var(--primary-dark); background:var(--primary-light) }
+.stream-counts td { font-weight:700; font-size:1rem }
+.stream-counts tr > * + * { border-left:1px solid var(--border) }
+.stream-options thead th:first-child:nth-last-child(3) { width:27% }
+.stream-options thead th:nth-child(2):nth-last-child(2) { width:22% }
+.stream-options tbody :is(th,td) { border-top:1px solid var(--border) }
+.stream-options tbody th { font-weight:600 }
+.stream-options ul { margin:0; padding-left:16px; list-style:disc }
+.stream-options li::marker { color:var(--primary) }
+.stream-options summary { color:var(--primary-dark); font-weight:600; padding:7px 0; cursor:pointer }
+.stream-options summary:hover { background:var(--primary-light) }
+.stream-match { color:var(--primary-dark); font-size:.875rem; font-weight:600; padding:7px 0 }
+@container (max-width:540px) {
+  .stream-list .stream-counts th { font-size:.6875rem }
+  .stream-list .stream-counts td { font-size:.875rem }
+  .stream-list .stream-options :is(th,td) { padding:8px; font-size:.8125rem }
+  .stream-options tr:has(> :nth-child(3)) { display:grid; grid-template-columns:40% 60% }
+  .stream-options:has(tr > :nth-child(3)) :is(thead,tbody) { display:block }
+  .stream-options tr > :nth-child(3) { grid-area:1/2/3/3; border-left:1px solid var(--border) }
+  .stream-list .stream-options tr > :first-child:nth-last-child(3) { width:auto; padding-bottom:2px }
+  .stream-list .stream-options tr > :nth-child(2):nth-last-child(2) { width:auto; border-top:0; padding-top:0; color:var(--text-secondary); font-weight:400 }
+  .stream-options summary { min-height:44px; padding:12px 0 }
+}
+
+.stream-list article, .profile-checks {scroll-margin-top:90px}
+.stream-list [hidden] {display:none!important}
+.stream-list .post-summary th:first-child {width:53%}
+.stream-list .post-summary tr > :nth-child(2) {width:16%;text-align:center;font-variant-numeric:tabular-nums}
+.stream-list .post-summary tbody tr + tr > * {border-top:1px solid var(--border)}
+.post-summary a {color:var(--primary-dark);font-weight:600}
+.post-summary a:hover {background:var(--primary-light)}
+.stream-list .category-hit, .stream-list .post-qualified .stream-heading, .post-summary tr.post-qualified, .stream-list tr.is-match {
+  background:var(--success-bg);color:var(--success)
+}
+.stream-list .category-hit {border-bottom:3px var(--success)}
+.stream-list .is-match th {border-inline-start:3px solid var(--success)}
+.notice-posts :is(th,td) {padding:.8rem;text-align:left;border-bottom:1px solid var(--border)}
+.notice-posts tr > :last-child {width:23%;text-align:right}
+.notice-posts a[aria-current] {font-weight:700}
+.stream-list .is-match th {border-left:3px solid var(--success)}
+.stream-list [data-work].work-FAILED, .stream-list [data-work].work-MISSING_INFO {color:var(--error);font-weight:600}
+.stream-list [data-work].work-PASSED {color:var(--success)}
+.stream-list [data-check-post] {margin-top:6px;min-height:40px;color:var(--primary-dark)}
+.post-result {display:inline-block;margin-top:4px;font-size:.8125rem;font-weight:600}
+.profile-checks {width:100%;min-width:0;font-size:.875rem;line-height:1.5}
+.profile-checks h2 {font-size:1.125rem;margin-bottom:10px}
+.profile-checks label {display:block;color:var(--text-secondary)}
+.profile-checks select {display:block;width:100%;margin:4px 0 10px;font-size:1rem}
+.profile-checks ul {padding:0;margin:8px 0;list-style:none}
+.profile-checks li {display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid var(--border);overflow-wrap:anywhere}
+.profile-checks svg {flex:none;margin-top:1px}
+.profile-checks .pass,.post-result.pass {color:var(--success)}
+.profile-checks .fail,.profile-checks .missing,.post-result.fail {color:var(--error)}
+.profile-checks .review {color:var(--text-secondary)}
+.profile-checks li p {margin:2px 0 0;color:var(--navy)}
+.profile-checks li:is(.fail,.missing) p {color:var(--error)}
+.profile-checks li a {font-weight:600;color:var(--primary-dark)}
+@container (max-width:540px) {
+  .stream-list .post-summary :is(th,td) {padding:10px 5px;font-size:.8125rem}
+  .stream-list .post-summary th:first-child {width:48%}
+  .stream-list .post-summary tr > :nth-child(2) {width:17%}
+}

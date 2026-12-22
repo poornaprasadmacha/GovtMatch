@@ -25,7 +25,14 @@ export function streamEditor(root,esc,initial=[]) {
       field('name','Stream or post',p.name,'Diploma')+field('seats','Seats',p.seats,'30','number')+
       field('categories','Categories, if published',format(p.categories),'UR 12, OBC 9, SEBC 2, EWS 2, SC 3, ST 2')+
       field('horizontal','Horizontal seats, if published',format(p.horizontal),'PwBD 2')+
-      field('source','Official page or clause',p.source,'Page 1 and Annexure I')+field('note','Other conditions for review',p.note)+'</div><div class="routes"></div>'+button('+ Add course option')+button('Remove group');
+      field('source','Official page or clause',p.source,'Page 1 and Annexure I')+field('note','Other conditions for review',p.note)+
+      field('minimum_age','Minimum age',p.minimum_age,'Use common limit','number')+
+      field('maximum_age','Maximum age',p.maximum_age,'Use common limit','number')+
+      field('age_cutoff_date','Age on',p.age_cutoff_date,'','date')+
+      field('min_experience_months','Experience in months',p.min_experience_months,'Leave blank if unknown','number')+
+      field('experience_domains','Accepted experience fields',(p.experience_domains||[]).join(', '),'Separate by commas')+
+      field('experience_cutoff','Experience up to',p.experience_cutoff,'','date')+
+      '<label><input type="checkbox" data-field="after" '+(p.post_qualification_only?'checked':'')+'> Count only work after the qualifying course</label>'+'</div><div class="routes"></div>'+button('+ Add course option')+button('Remove group');
     const dest=box.querySelector('.routes');
     function addRoute(r={}) {
       const row=document.createElement('fieldset');
@@ -49,6 +56,11 @@ export function streamEditor(root,esc,initial=[]) {
     const pools=Array.from(groups.children,box=>{
       const value=(k,el=box)=>el.querySelector('[data-field='+k+']').value.trim();
       return {name:value('name'),seats:value('seats')?Number(value('seats')):null,source:value('source'),note:value('note'),
+        minimum_age:value('minimum_age')?Number(value('minimum_age')):null,
+        maximum_age:value('maximum_age')?Number(value('maximum_age')):null,age_cutoff_date:value('age_cutoff_date'),
+        min_experience_months:value('min_experience_months')?Number(value('min_experience_months')):null,
+        experience_domains:csv(value('experience_domains')),experience_cutoff:value('experience_cutoff'),
+        post_qualification_only:box.querySelector('[data-field=after]').checked,
         categories:counts(value('categories')),horizontal:counts(value('horizontal')),
         routes:Array.from(box.querySelector('.routes').children,row=>({
           name:value('name',row),degrees:options(value('degrees',row)),branches:options(value('branches',row)),
