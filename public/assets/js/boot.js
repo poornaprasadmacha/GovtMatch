@@ -90,7 +90,7 @@ async function boot() {
       });
     }
   } else if (document.getElementById('app-topbar') && page !== 'updates') {
-    const { initAccountNavigation } = await import('./account-navigation.js?v=20261231e');
+    const { initAccountNavigation } = await import('./account-navigation.js?v=20261231f');
     await initAccountNavigation();
   } else if (page === 'score-analyzer') {
     await import('./answer-key-calculator.js?v=20261231a');

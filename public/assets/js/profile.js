@@ -1,4 +1,4 @@
-import { jobDisplayTitle } from './job-display.js?v=20261231e';
+import { jobDisplayTitle, getOrgLogoPath, getOrgMonogram, jobsTableDeadline } from './job-display.js?v=20261231e';
 import { hasPremium, renderAvatar, renderMembershipBadge } from './account.js?v=20261231a';
 /**
  * GovtMatch - Settings-Style Profile, Saved Jobs, Applications & Preferences
@@ -390,6 +390,137 @@ export async function initSavedJobsPage({ session, read = apiRequest } = {}) {
   load();
 }
 
+const TRACKER_STAGES = [
+  { key: 'all', label: 'All' },
+  { key: 'plan', label: 'To apply' },
+  { key: 'active', label: 'In progress' },
+  { key: 'success', label: 'Shortlisted' },
+  { key: 'closed', label: 'Closed' },
+];
+
+export function getApplicationStage(status = '') {
+  const s = String(status || '').trim();
+  if (['Interested', 'Saved', 'Planning to apply', 'Correction pending'].includes(s)) return 'plan';
+  if (['Shortlisted', 'Interview scheduled', 'Document verification', 'Selected'].includes(s)) return 'success';
+  if (['Not selected', 'Withdrawn'].includes(s)) return 'closed';
+  return 'active';
+}
+
+export function renderApplicationsWorkspace(items = [], { statuses = [], activeFilter = 'all', expandedId = null } = {}) {
+  const counts = { all: items.length, plan: 0, active: 0, success: 0, closed: 0 };
+  items.forEach((a) => {
+    counts[getApplicationStage(a.application_status)] += 1;
+  });
+  const filterKey = counts[activeFilter] > 0 || activeFilter === 'all' ? activeFilter : 'all';
+  const visible = filterKey === 'all'
+    ? items
+    : items.filter((a) => getApplicationStage(a.application_status) === filterKey);
+
+  if (items.length === 0) {
+    return renderEmptyState({
+      title: 'No applications tracked yet',
+      description: 'Save a job or open any recruitment notice and click Track application to keep forms, dates and roll numbers in one private place.',
+      actionHtml: '<a href="/jobs" class="btn btn--primary btn--sm">Browse open jobs</a> <a href="/saved-jobs" class="btn btn--secondary btn--sm">View saved jobs</a>',
+    });
+  }
+
+  return `
+    <div class="tracker-toolbar">
+      <div class="tracker-filters" role="tablist" aria-label="Filter applications by stage">
+        ${TRACKER_STAGES.filter((st) => st.key === 'all' || counts[st.key] > 0).map((st) => `
+          <button type="button" role="tab" class="tracker-filter-chip${filterKey === st.key ? ' is-active' : ''}" aria-selected="${filterKey === st.key ? 'true' : 'false'}" data-tracker-filter="${st.key}">
+            ${esc(st.label)} <span class="tracker-filter-count">${counts[st.key]}</span>
+          </button>
+        `).join('')}
+      </div>
+    </div>
+
+    ${visible.length === 0
+      ? `<p class="tracker-empty-filter">No applications in this stage.</p>`
+      : `<div class="tracker-list" role="list">
+          ${visible.map((a) => {
+            const job = a.job || null;
+            const title = job ? jobDisplayTitle(job) : a.job_id;
+            const jobHref = job?.slug ? `/jobs/${encodeURIComponent(job.slug)}` : `/job?id=${encodeURIComponent(a.job_id)}`;
+            const orgFull = job?.organisation_name || job?.organisation_abbr || 'Recruitment';
+            const orgShort = job?.organisation_abbr || job?.organisation_name || 'Govt';
+            const logoPath = job ? getOrgLogoPath(job.organisation_slug, job.organisation_abbr) : null;
+            const logoHtml = logoPath
+              ? `<div class="job-item__logo"><img src="${esc(logoPath)}" alt="" width="28" height="28" loading="lazy" decoding="async"></div>`
+              : `<div class="job-item__logo job-item__logo--mono" aria-hidden="true">${esc(getOrgMonogram(orgFull, orgShort))}</div>`;
+            const dl = job ? jobsTableDeadline(job) : { dateLabel: '—', pillText: '', tone: '' };
+            const stage = getApplicationStage(a.application_status);
+            const pillTone = stage === 'success' ? 'ok' : stage === 'plan' ? 'plan' : stage === 'closed' ? 'muted' : 'active';
+            const isExpanded = expandedId === a.application_id;
+            const optionList = statuses.length && !statuses.includes(a.application_status)
+              ? [a.application_status, ...statuses].filter(Boolean)
+              : (statuses.length ? statuses : [a.application_status].filter(Boolean));
+
+            return `
+              <article class="tracker-card${isExpanded ? ' is-expanded' : ''}" role="listitem" data-app-id="${esc(a.application_id)}">
+                <div class="tracker-summary">
+                  ${logoHtml}
+                  <div class="tracker-body">
+                    <div class="tracker-meta">
+                      <span class="tracker-org" title="${esc(orgFull)}">${esc(orgShort)}</span>
+                      ${dl.dateLabel && dl.dateLabel !== '—' ? `<span class="tracker-sep" aria-hidden="true">&middot;</span><span class="tracker-close tracker-close--${esc(dl.tone || 'none')}">${dl.pillText === 'Closed' ? 'Closed' : `Closes ${esc(dl.dateLabel)}`}</span>` : ''}
+                    </div>
+                    <div class="tracker-title-row">
+                      <a href="${esc(jobHref)}" class="tracker-title-link">${esc(title)}</a>
+                    </div>
+                    ${(a.applied_date || a.application_reference || a.notes) ? `
+                      <div class="tracker-facts">
+                        ${a.applied_date ? `<span class="tracker-fact">Applied ${esc(formatDate(a.applied_date))}</span>` : ''}
+                        ${a.application_reference ? `<span class="tracker-ref">Ref: ${esc(a.application_reference)}</span>` : ''}
+                        ${a.notes ? `<span class="tracker-note">${esc(a.notes)}</span>` : ''}
+                      </div>
+                    ` : ''}
+                  </div>
+                  <div class="tracker-side">
+                    <span class="tracker-pill tracker-pill--${pillTone}">${esc(a.application_status)}</span>
+                    <div class="tracker-actions">
+                      ${job?.application_url ? `<a href="${esc(job.application_url)}" target="_blank" rel="noopener noreferrer" class="tracker-portal-link">Portal</a>` : ''}
+                      <button type="button" class="tracker-edit-btn" aria-expanded="${isExpanded ? 'true' : 'false'}" data-toggle-edit="${esc(a.application_id)}">${isExpanded ? 'Close' : 'Update'}</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="tracker-editor" ${isExpanded ? '' : 'hidden'}>
+                  <div class="tracker-editor-grid">
+                    <div class="form-group">
+                      <label class="form-label">Status</label>
+                      <select class="form-control app-status-sel">
+                        ${optionList.map((st) => `<option value="${esc(st)}" ${a.application_status === st ? 'selected' : ''}>${esc(st)}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label">Applied date</label>
+                      <input type="date" class="form-control app-date-inp" value="${esc(a.applied_date || '')}">
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label">Reference no.</label>
+                      <input class="form-control app-ref-inp" value="${esc(a.application_reference || '')}" placeholder="REG-2026-001">
+                    </div>
+                    <div class="form-group tracker-editor-notes">
+                      <label class="form-label">Private notes</label>
+                      <input class="form-control app-notes-inp" value="${esc(a.notes || '')}" placeholder="Exam city, fee note, shift time">
+                    </div>
+                  </div>
+                  <div class="tracker-editor-foot">
+                    <div class="tracker-editor-btns">
+                      <button type="button" class="btn btn--primary btn--sm save-app-btn">Save changes</button>
+                      <button type="button" class="btn btn--ghost btn--sm cancel-app-btn">Cancel</button>
+                    </div>
+                    <button type="button" class="tracker-del-btn del-app-btn">Remove</button>
+                  </div>
+                </div>
+              </article>
+            `;
+          }).join('')}
+        </div>`}
+  `;
+}
+
 export async function initApplicationsPage({ session, read = apiRequest } = {}) {
   session ||= await requireUserSession();
   if (!session) return;
@@ -398,65 +529,52 @@ export async function initApplicationsPage({ session, read = apiRequest } = {}) 
 
   const statuses = config.masters?.application_statuses || [];
   const root = document.getElementById('applications-root');
+  let items = [];
+  let activeFilter = 'all';
+  let expandedId = null;
 
-  async function load() {
-    try {
-      const res = await read('/api/applications');
-      const items = res.data || [];
-      if (items.length === 0) {
-        root.innerHTML = renderEmptyState({
-          title: 'No applications tracked',
-          description: 'Track application statuses and notes privately.',
-          actionHtml: '<a href="/jobs" class="btn btn--primary btn--sm">Browse Jobs</a>',
-        });
-        return;
-      }
-      root.innerHTML = `
-        <div style="display:flex;flex-direction:column;gap:10px;">
-          ${items.map((a) => `
-            <div class="card" data-app-id="${esc(a.application_id)}">
-              <div class="card__header" style="margin-bottom:8px;">
-                <div>
-                  <h3 class="card__title">${esc(a.job ? jobDisplayTitle(a.job) : a.job_id)}</h3>
-                  <div class="card__subtitle">${esc(a.job?.organisation_name || '')} &middot; Closes ${esc(formatDate(a.job?.application_end_date))}</div>
-                </div>
-                <span class="badge badge--teal">${esc(a.application_status)}</span>
-              </div>
-              <div class="form-row">
-                <div class="form-group">
-                  <label class="form-label">Status</label>
-                  <select class="form-control app-status-sel">
-                    ${statuses.map((st) => `<option value="${esc(st)}" ${a.application_status === st ? 'selected' : ''}>${esc(st)}</option>`).join('')}
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Applied Date</label>
-                  <input type="date" class="form-control app-date-inp" value="${esc(a.applied_date || '')}">
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Reference No.</label>
-                  <input class="form-control app-ref-inp" value="${esc(a.application_reference || '')}" placeholder="REG-2026-001">
-                </div>
-              </div>
-              <div class="form-group">
-                <label class="form-label">Notes</label>
-                <input class="form-control app-notes-inp" value="${esc(a.notes || '')}" placeholder="Exam city, fee note">
-              </div>
-              <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                <div style="display:flex;gap:8px;">
-                  <button type="button" class="btn btn--primary btn--sm save-app-btn">Save</button>
-                  ${a.job?.application_url ? `<a href="${esc(a.job.application_url)}" target="_blank" rel="noopener noreferrer" class="btn btn--secondary btn--sm">Portal</a>` : ''}
-                </div>
-                <button type="button" class="btn btn--danger btn--sm del-app-btn">Remove</button>
-              </div>
-            </div>
-          `).join('')}
-        </div>
-      `;
+  function render() {
+    root.innerHTML = renderApplicationsWorkspace(items, { statuses, activeFilter, expandedId });
 
-      root.querySelectorAll('.card[data-app-id]').forEach((card) => {
-        const id = card.dataset.appId;
-        card.querySelector('.save-app-btn').onclick = async () => {
+    root.querySelectorAll('[data-tracker-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeFilter = btn.dataset.trackerFilter;
+        render();
+      });
+    });
+
+    root.querySelectorAll('.tracker-card[data-app-id]').forEach((card) => {
+      const id = card.dataset.appId;
+      const toggleBtn = card.querySelector(`[data-toggle-edit="${CSS.escape ? CSS.escape(id) : id}"]`) || card.querySelector('.tracker-edit-btn');
+      const editor = card.querySelector('.tracker-editor');
+      const setOpen = (open) => {
+        expandedId = open ? id : null;
+        if (editor) editor.hidden = !open;
+        card.classList.toggle('is-expanded', open);
+        if (toggleBtn) {
+          toggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+          toggleBtn.textContent = open ? 'Close' : 'Update';
+        }
+      };
+
+      toggleBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setOpen(editor?.hidden !== false);
+      });
+
+      card.querySelector('.tracker-summary')?.addEventListener('click', (e) => {
+        if (e.target.closest('a, button')) return;
+        setOpen(editor?.hidden !== false);
+      });
+
+      card.querySelector('.cancel-app-btn')?.addEventListener('click', () => setOpen(false));
+
+      const saveBtn = card.querySelector('.save-app-btn');
+      saveBtn?.addEventListener('click', async () => {
+        const origLabel = saveBtn.textContent;
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Saving...';
+        try {
           await apiRequest(`/api/applications/${encodeURIComponent(id)}`, {
             method: 'PUT',
             body: JSON.stringify({
@@ -466,20 +584,58 @@ export async function initApplicationsPage({ session, read = apiRequest } = {}) 
               notes: card.querySelector('.app-notes-inp').value,
             }),
           });
+          expandedId = null;
           showToast('Saved.', 'success');
-          load();
-        };
-        card.querySelector('.del-app-btn').onclick = async () => {
-          await apiRequest(`/api/applications/${encodeURIComponent(id)}`, { method: 'DELETE' });
-          showToast('Removed.');
-          load();
-        };
+          await load();
+        } catch (err) {
+          showToast(err.message || 'Could not update application.', 'error');
+          saveBtn.disabled = false;
+          saveBtn.textContent = origLabel;
+        }
       });
+
+      const delBtn = card.querySelector('.del-app-btn');
+      let confirmTimer = null;
+      delBtn?.addEventListener('click', async () => {
+        if (delBtn.dataset.confirm !== '1') {
+          delBtn.dataset.confirm = '1';
+          delBtn.textContent = 'Confirm remove?';
+          delBtn.classList.add('is-confirming');
+          clearTimeout(confirmTimer);
+          confirmTimer = setTimeout(() => {
+            delBtn.dataset.confirm = '0';
+            delBtn.textContent = 'Remove';
+            delBtn.classList.remove('is-confirming');
+          }, 4000);
+          return;
+        }
+        delBtn.disabled = true;
+        delBtn.textContent = 'Removing...';
+        try {
+          await apiRequest(`/api/applications/${encodeURIComponent(id)}`, { method: 'DELETE' });
+          expandedId = null;
+          showToast('Removed from tracker.');
+          await load();
+        } catch (err) {
+          showToast(err.message || 'Could not remove application.', 'error');
+          delBtn.disabled = false;
+          delBtn.dataset.confirm = '0';
+          delBtn.textContent = 'Remove';
+        }
+      });
+    });
+  }
+
+  async function load() {
+    try {
+      const res = await read('/api/applications');
+      items = res.data || [];
+      render();
     } catch (err) {
       root.innerHTML = `<div class="alert alert--error">${esc(err.message)}</div>`;
     }
   }
-  load();
+  await load();
 }
 
 export async function initPreferencesPage({ session, read = apiRequest } = {}) {

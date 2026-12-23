@@ -60,131 +60,167 @@ export function renderDashboardWorkspace(d, { sessionUser = {}, now = Date.now()
   const recentUpdates = (d.recent_updates || []).slice(0, 4);
   const closingCount = Number(s.closing_soon || 0);
   const appliedCount = Number(s.applied_jobs ?? (d.applications || []).length ?? 0);
+  const defaultAside = closingJobs.length > 0 || recentUpdates.length === 0 ? 'closing' : 'updates';
 
   const jobHref = (j) => (j.slug ? `/jobs/${encodeURIComponent(j.slug)}` : `/job?id=${encodeURIComponent(j.job_id)}`);
 
   const html = `
-    <div class="dash-hero">
-      <div class="dash-hero__text">
-        <h1 class="dashboard-greeting">${esc(greeting)}, ${esc(firstName)}</h1>
-        <p class="dashboard-subtitle">${esc(subtitle)}</p>
-      </div>
-      <a href="/jobs" class="btn btn--secondary btn--sm dash-hero__cta">Browse jobs</a>
-    </div>
-
-    <div class="dash-summary-banner" aria-label="Dashboard summary">
-      <div class="dash-summary-grid">
-        <a href="/eligible-jobs" class="dash-summary-item">
-          <div class="dash-summary-label">Eligible matches</div>
-          <div class="dash-summary-value">${esc(s.eligible_jobs ?? 0)}</div>
-          ${Number(s.new_matching_jobs || 0) > 0 ? `<div class="dash-summary-sub">${esc(s.new_matching_jobs)} this month</div>` : ''}
-        </a>
-        <a href="/jobs?status=CLOSING_SOON" class="dash-summary-item${closingCount > 0 ? ' is-warn' : ''}">
-          <div class="dash-summary-label">Closing in 7 days</div>
-          <div class="dash-summary-value">${esc(closingCount)}</div>
-        </a>
-        <a href="/saved-jobs" class="dash-summary-item">
-          <div class="dash-summary-label">Saved jobs</div>
-          <div class="dash-summary-value">${esc(s.saved_jobs ?? savedSet.size)}</div>
-        </a>
-        <a href="/applications" class="dash-summary-item">
-          <div class="dash-summary-label">Applications</div>
-          <div class="dash-summary-value">${esc(appliedCount)}</div>
-        </a>
-      </div>
-    </div>
-
-    ${Number(comp.percentage) < 100 ? `
-      <a href="/onboarding" class="card card--highlight dash-completion-card">
-        <div class="dash-completion-body">
-          <div class="dash-completion-head">
-            <span>Profile ${esc(comp.percentage)}% complete</span>
-            <span class="dash-completion-cta">Finish setup &rarr;</span>
+    <div class="dash-workspace" data-active-view="recommended" data-active-aside="${esc(defaultAside)}">
+      <section class="dash-hero-card">
+        <div class="dash-hero">
+          <div class="dash-hero__text">
+            <h1 class="dashboard-greeting">${esc(greeting)}, ${esc(firstName)}</h1>
+            <p class="dashboard-subtitle">${esc(subtitle)}</p>
           </div>
-          ${Array.isArray(comp.missing_fields) && comp.missing_fields.length ? `<div class="dash-completion-next">Next: ${esc(comp.missing_fields[0])}</div>` : ''}
-          <div class="progress-bar dash-completion-bar"><div class="progress-bar__fill" style="width:${esc(comp.percentage)}%;"></div></div>
+          <a href="/jobs" class="btn btn--secondary btn--sm dash-hero__cta">Browse jobs</a>
         </div>
-      </a>
-    ` : ''}
+        ${Number(comp.percentage) < 100 ? `
+          <a href="/onboarding" class="dash-progress-row">
+            <div class="dash-progress-meta">
+              <span class="dash-progress-title">Profile ${esc(comp.percentage)}% complete</span>
+              ${Array.isArray(comp.missing_fields) && comp.missing_fields.length ? `<span class="dash-progress-next">Next: ${esc(comp.missing_fields[0])}</span>` : ''}
+            </div>
+            <div class="dash-progress-right">
+              <div class="progress-bar dash-progress-track"><div class="progress-bar__fill" style="width:${esc(comp.percentage)}%;"></div></div>
+              <span class="dash-progress-cta">Finish setup &rarr;</span>
+            </div>
+          </a>
+        ` : ''}
+      </section>
 
-    <div class="chip-bar dashboard-links">
-      <a href="/jobs" class="filter-chip">All Jobs</a>
-      <a href="/my-exam-scores" class="filter-chip">Exam Scores</a>
-      <a href="/calendar" class="filter-chip">Calendar</a>
-      <a href="/preferences" class="filter-chip">Alerts</a>
-    </div>
-    <div id="notification-prompt" hidden></div>
-
-    <div class="dashboard-grid">
-      <div>
-        <div class="section__head dash-section-head">
-          <div>
-            <h2 class="section__title">Recommended for You</h2>
-            <p class="dash-section-sub">Matched to your qualifications, age and category.</p>
-          </div>
-          <a href="/eligible-jobs" class="btn btn--ghost btn--sm">View All</a>
-        </div>
-        <div class="dash-rec-list">
-          ${recJobs.length === 0
-            ? renderEmptyState({
-                title: 'No matched jobs yet',
-                description: Number(comp.percentage) < 100 ? 'Add your qualifications and category to see matched notifications.' : 'Browse all open jobs or check back when new notices are published.',
-                actionHtml: Number(comp.percentage) < 100
-                  ? '<a href="/onboarding" class="btn btn--primary btn--sm">Complete Profile</a> <a href="/jobs" class="btn btn--secondary btn--sm">Browse Jobs</a>'
-                  : '<a href="/jobs" class="btn btn--primary btn--sm">Browse Jobs</a>',
-              })
-            : renderJobsTable(recJobs, { showSave: true, savedSet, now, ariaLabel: 'Recommended jobs' })}
-        </div>
+      <div class="dash-stats-strip" role="region" aria-label="Dashboard summary">
+        <a href="/eligible-jobs" class="dash-stat-cell">
+          <span class="dash-stat-label">Eligible matches</span>
+          <span class="dash-stat-value">${esc(s.eligible_jobs ?? 0)}</span>
+          ${Number(s.new_matching_jobs || 0) > 0 ? `<span class="dash-stat-sub">${esc(s.new_matching_jobs)} this month</span>` : ''}
+        </a>
+        <a href="/jobs?status=CLOSING_SOON" class="dash-stat-cell${closingCount > 0 ? ' is-warn' : ''}">
+          <span class="dash-stat-label">Closing in 7 days</span>
+          <span class="dash-stat-value">${esc(closingCount)}</span>
+        </a>
+        <a href="/saved-jobs" class="dash-stat-cell">
+          <span class="dash-stat-label">Saved jobs</span>
+          <span class="dash-stat-value">${esc(s.saved_jobs ?? savedSet.size)}</span>
+        </a>
+        <a href="/applications" class="dash-stat-cell">
+          <span class="dash-stat-label">Applications</span>
+          <span class="dash-stat-value">${esc(appliedCount)}</span>
+        </a>
       </div>
 
-      <aside class="dash-aside">
-        <section class="card card--warning-gradient">
-          <div class="section__head dash-aside-head">
-            <h3 class="card__title">Closing Soon</h3>
-            <a href="/jobs?status=CLOSING_SOON" class="dash-aside-more">View All</a>
-          </div>
-          ${closingJobs.length === 0
-            ? '<p class="dash-aside-empty">No other closing deadlines within 7 days.</p>'
-            : `<div class="dash-feed-list">${closingJobs.map((j) => {
-                const hint = deadlineHint({ ...j, computed_application_status: j.computed_application_status || 'CLOSING_SOON' }, now);
-                return `
-                  <a href="${esc(jobHref(j))}" class="dash-feed-item">
-                    <div class="dash-feed-title">${esc(jobDisplayTitle(j))}</div>
-                    <div class="dash-feed-meta dash-feed-meta--warn">
-                      ${hint ? `<span class="dash-feed-pill">${esc(hint)}</span>` : ''}
-                      <span>Closes ${esc(formatDate(j.application_end_date))}</span>
-                    </div>
-                  </a>
-                `;
-              }).join('')}</div>`}
-        </section>
+      <div class="dash-view-tabs" role="tablist" aria-label="Dashboard sections">
+        <button type="button" role="tab" class="dash-tab-btn is-active" aria-selected="true" data-dash-view="recommended">Recommended${recJobs.length ? ` (${esc(recJobs.length)})` : ''}</button>
+        <button type="button" role="tab" class="dash-tab-btn" aria-selected="false" data-dash-view="closing">Closing Soon${closingJobs.length ? ` (${esc(closingJobs.length)})` : ''}</button>
+        <button type="button" role="tab" class="dash-tab-btn" aria-selected="false" data-dash-view="updates">Updates${recentUpdates.length ? ` (${esc(recentUpdates.length)})` : ''}</button>
+      </div>
 
-        <section class="card">
-          <div class="section__head dash-aside-head">
-            <h3 class="card__title">Updates</h3>
-            <a href="/updates" class="dash-aside-more">View All</a>
+      <div class="dashboard-grid">
+        <div class="dash-primary-pane" data-dash-panel="recommended">
+          <div class="section__head dash-section-head">
+            <div>
+              <h2 class="section__title">Recommended for You</h2>
+              <p class="dash-section-sub">Matched to your qualifications, age and category.</p>
+            </div>
+            <a href="/eligible-jobs" class="dash-more-link">View all &rarr;</a>
           </div>
-          ${recentUpdates.length === 0
-            ? '<p class="dash-aside-empty">No official updates yet.</p>'
-            : `<div class="dash-feed-list">${recentUpdates.map((u) => {
-                const href = u.slug ? `/updates/${encodeURIComponent(u.slug)}` : (u.job_slug ? `/jobs/${encodeURIComponent(u.job_slug)}` : '');
-                const inner = `
-                  <div class="dash-feed-title">${esc(u.update_title)}</div>
-                  <div class="dash-feed-meta">
-                    ${u.update_type ? `<span class="badge badge--teal">${esc(u.update_type)}</span>` : ''}
-                    ${u.effective_date ? `<span>${esc(formatDate(u.effective_date))}</span>` : ''}
-                  </div>
-                `;
-                return href
-                  ? `<a href="${esc(href)}" class="dash-feed-item">${inner}</a>`
-                  : `<div class="dash-feed-item">${inner}</div>`;
-              }).join('')}</div>`}
-        </section>
-      </aside>
+          <div class="dash-rec-list">
+            ${recJobs.length === 0
+              ? renderEmptyState({
+                  title: 'No matched jobs yet',
+                  description: Number(comp.percentage) < 100 ? 'Add your qualifications and category to see matched notifications.' : 'Browse all open jobs or check back when new notices are published.',
+                  actionHtml: Number(comp.percentage) < 100
+                    ? '<a href="/onboarding" class="btn btn--primary btn--sm">Complete Profile</a> <a href="/jobs" class="btn btn--secondary btn--sm">Browse Jobs</a>'
+                    : '<a href="/jobs" class="btn btn--primary btn--sm">Browse Jobs</a>',
+                })
+              : renderJobsTable(recJobs, { showSave: true, savedSet, now, ariaLabel: 'Recommended jobs' })}
+          </div>
+        </div>
+
+        <aside class="dash-aside">
+          <section class="dash-activity-card">
+            <div class="dash-aside-tabs" role="tablist" aria-label="Activity">
+              <button type="button" role="tab" class="dash-aside-tab${defaultAside === 'closing' ? ' is-active' : ''}" aria-selected="${defaultAside === 'closing' ? 'true' : 'false'}" data-dash-aside="closing">Closing Soon (${esc(closingJobs.length)})</button>
+              <button type="button" role="tab" class="dash-aside-tab${defaultAside === 'updates' ? ' is-active' : ''}" aria-selected="${defaultAside === 'updates' ? 'true' : 'false'}" data-dash-aside="updates">Updates (${esc(recentUpdates.length)})</button>
+            </div>
+
+            <div class="dash-aside-panel" data-aside-panel="closing">
+              ${closingJobs.length === 0
+                ? '<p class="dash-aside-empty">No closing deadlines within 7 days.</p>'
+                : `<div class="dash-feed-list">${closingJobs.map((j) => {
+                    const hint = deadlineHint({ ...j, computed_application_status: j.computed_application_status || 'CLOSING_SOON' }, now);
+                    return `
+                      <a href="${esc(jobHref(j))}" class="dash-feed-item">
+                        <div class="dash-feed-title">${esc(jobDisplayTitle(j))}</div>
+                        <div class="dash-feed-meta dash-feed-meta--warn">
+                          ${hint ? `<span class="dash-feed-pill">${esc(hint)}</span>` : ''}
+                          <span>Closes ${esc(formatDate(j.application_end_date))}</span>
+                        </div>
+                      </a>
+                    `;
+                  }).join('')}</div>`}
+              <a href="/jobs?status=CLOSING_SOON" class="dash-panel-foot-link">All closing deadlines &rarr;</a>
+            </div>
+
+            <div class="dash-aside-panel" data-aside-panel="updates">
+              ${recentUpdates.length === 0
+                ? '<p class="dash-aside-empty">No official updates yet.</p>'
+                : `<div class="dash-feed-list">${recentUpdates.map((u) => {
+                    const href = u.slug ? `/updates/${encodeURIComponent(u.slug)}` : (u.job_slug ? `/jobs/${encodeURIComponent(u.job_slug)}` : '');
+                    const inner = `
+                      <div class="dash-feed-title">${esc(u.update_title)}</div>
+                      <div class="dash-feed-meta">
+                        ${u.update_type ? `<span class="badge badge--teal">${esc(u.update_type)}</span>` : ''}
+                        ${u.effective_date ? `<span>${esc(formatDate(u.effective_date))}</span>` : ''}
+                      </div>
+                    `;
+                    return href
+                      ? `<a href="${esc(href)}" class="dash-feed-item">${inner}</a>`
+                      : `<div class="dash-feed-item">${inner}</div>`;
+                  }).join('')}</div>`}
+              <a href="/updates" class="dash-panel-foot-link">All official updates &rarr;</a>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <nav class="dash-utility-links" aria-label="Quick tools">
+        <a href="/calendar" class="dash-utility-link">Calendar</a>
+        <a href="/my-exam-scores" class="dash-utility-link">Exam Scores</a>
+        <a href="/applications" class="dash-utility-link">Applications</a>
+        <a href="/preferences" class="dash-utility-link">Alerts</a>
+      </nav>
+      <div id="notification-prompt" hidden></div>
     </div>
   `;
 
   return { html, member, savedSet };
+}
+
+function bindDashboardTabs(container) {
+  const workspace = container.querySelector('.dash-workspace');
+  if (!workspace) return;
+  container.querySelectorAll('[data-dash-view]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.dashView;
+      workspace.dataset.activeView = target;
+      container.querySelectorAll('[data-dash-view]').forEach((tab) => {
+        const active = tab.dataset.dashView === target;
+        tab.classList.toggle('is-active', active);
+        tab.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+    });
+  });
+  container.querySelectorAll('[data-dash-aside]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.dashAside;
+      workspace.dataset.activeAside = target;
+      container.querySelectorAll('[data-dash-aside]').forEach((tab) => {
+        const active = tab.dataset.dashAside === target;
+        tab.classList.toggle('is-active', active);
+        tab.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+    });
+  });
 }
 
 function bindDashboardBookmarks(container, savedSet) {
@@ -236,6 +272,7 @@ export async function initDashboard({ session, read = apiRequest } = {}) {
 
     root.innerHTML = html;
 
+    bindDashboardTabs(root);
     bindDashboardBookmarks(root, savedSet);
     apiRequest('/api/user/notification-preferences').then(({data})=>{
       if (data.preferences && !data.preferences.push_enabled) return;

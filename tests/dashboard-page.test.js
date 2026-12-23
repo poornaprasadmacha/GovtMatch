@@ -1,10 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   getTimeGreeting,
   computeDashboardSubtitle,
   renderDashboardWorkspace,
 } from '../public/assets/js/dashboard.js';
+import {
+  getApplicationStage,
+  renderApplicationsWorkspace,
+} from '../public/assets/js/profile.js';
 
 const sampleDash = {
   user: { full_name: 'Asha Devi', email: 'asha@example.org', is_premium: true },
@@ -76,6 +81,11 @@ test('dashboard workspace renders personalized greeting, 4 KPI metrics and canon
   assert.match(html, /Applications/);
   assert.match(html, /Profile 85% complete/);
   assert.match(html, /Next: Job category preferences/);
+  assert.match(html, /class="dash-hero-card"/);
+  assert.match(html, /class="dash-stats-strip"/);
+  assert.match(html, /class="dash-view-tabs"/);
+  assert.match(html, /class="dash-aside-tabs"/);
+  assert.doesNotMatch(html, /dash-summary-banner|dash-completion-card|dashboard-links/);
   assert.match(html, /href="\/jobs\/upsc-cms-2026"/);
   assert.match(html, /<div class="job-feed" role="list" aria-label="Recommended jobs">/);
   assert.doesNotMatch(html, /<table class="jobs-table"/);
@@ -97,4 +107,76 @@ test('dashboard subtitle adapts gracefully when there are no urgent deadlines or
     computeDashboardSubtitle({ stats: { closing_soon: 0, eligible_jobs: 0 }, profile_completion: { percentage: 100 } }),
     'Track openings, deadlines and official updates from your workspace.'
   );
+});
+
+test('application tracker hides complexity behind collapsible cards and stage filters', () => {
+  assert.equal(getApplicationStage('Planning to apply'), 'plan');
+  assert.equal(getApplicationStage('Admit card released'), 'active');
+  assert.equal(getApplicationStage('Shortlisted'), 'success');
+  assert.equal(getApplicationStage('Withdrawn'), 'closed');
+
+  const emptyHtml = renderApplicationsWorkspace([]);
+  assert.match(emptyHtml, /No applications tracked yet/);
+  assert.match(emptyHtml, /href="\/jobs"/);
+
+  const sampleApps = [
+    {
+      application_id: 'APP_1',
+      job_id: 'JOB_1',
+      application_status: 'Admit card released',
+      applied_date: '2026-12-10',
+      application_reference: 'REG-2026-108',
+      notes: 'Centre in Hyderabad',
+      job: {
+        job_id: 'JOB_1',
+        slug: 'sbi-dgm-2026',
+        organisation_slug: 'sbi',
+        organisation_abbr: 'SBI',
+        organisation_name: 'State Bank of India',
+        job_title: 'DGM, Incident Response',
+        application_end_date: '2099-12-31',
+        application_url: 'https://sbi.co.in/careers',
+      },
+    },
+    {
+      application_id: 'APP_2',
+      job_id: 'JOB_2',
+      application_status: 'Planning to apply',
+      job: {
+        job_id: 'JOB_2',
+        slug: 'barc-scientific-2026',
+        organisation_abbr: 'BARC',
+        organisation_name: 'Bhabha Atomic Research Centre',
+        job_title: 'Scientific Officer Training',
+        application_end_date: '2099-11-15',
+      },
+    },
+  ];
+
+  const html = renderApplicationsWorkspace(sampleApps, {
+    statuses: ['Planning to apply', 'Applied', 'Admit card released'],
+  });
+  assert.match(html, /class="tracker-list"/);
+  assert.match(html, /src="\/assets\/images\/organisations\/sbi\.svg"/);
+  assert.match(html, /Ref: REG-2026-108/);
+  assert.match(html, /Centre in Hyderabad/);
+  assert.match(html, /href="https:\/\/sbi\.co\.in\/careers"/);
+  assert.match(html, /data-tracker-filter="plan"/);
+  assert.match(html, /data-tracker-filter="active"/);
+  assert.match(html, /<div class="tracker-editor" hidden>/);
+
+  const filteredHtml = renderApplicationsWorkspace(sampleApps, {
+    statuses: ['Planning to apply', 'Applied', 'Admit card released'],
+    activeFilter: 'plan',
+    expandedId: 'APP_2',
+  });
+  assert.doesNotMatch(filteredHtml, /REG-2026-108/);
+  assert.match(filteredHtml, /Scientific Officer Training/);
+  assert.match(filteredHtml, /class="tracker-card is-expanded"[^>]*data-app-id="APP_2"/);
+  assert.match(filteredHtml, /<div class="tracker-editor" >/);
+
+  const dashCss = readFileSync('public/assets/css/dashboard.css', 'utf8');
+  assert.match(dashCss, /\.dash-hero-card\s*\{[^}]*linear-gradient/);
+  assert.match(dashCss, /\.tracker-list\s*\{[^}]*linear-gradient/);
+  assert.doesNotMatch(dashCss, /box-shadow/i);
 });

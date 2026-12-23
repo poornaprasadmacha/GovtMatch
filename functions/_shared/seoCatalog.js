@@ -6,7 +6,7 @@ import { ALL_LOCATIONS } from './masters.js';
 
 export const SITE_URL = 'https://govtmatch.ceeras.in';
 export const SITE_NAME = 'GovtMatch';
-export const ASSET_VERSION = '20261231e';
+export const ASSET_VERSION = '20261231f';
 
 export function getCanonicalBase(env) {
   return String(env?.APP_URL || SITE_URL).trim().replace(/\/+$/, '');
