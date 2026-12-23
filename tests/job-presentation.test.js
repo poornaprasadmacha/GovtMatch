@@ -47,7 +47,7 @@ test('concise vacancy titles work in the source HTML and keep role distinctions 
 test('missing facts and duplicate links stay out of the page, even when the notice is sparse', () => {
   const html = renderJobDetailSsrPage({job:enrich(rail),relatedJobs:[enrich(sports)]});
   assert.match(html, /<h1>Eastern Railway Apprentice Recruitment 2026<\/h1>/);
-  assert.match(html, /<header class="notice-heading">[\s\S]*?<div class="notice-bar">[\s\S]*?<a class="notice-back" href="\/jobs">[\s\S]*?>All jobs<\/a>[\s\S]*?<button type="button" class="icon-btn notice-share" data-share-job aria-label="Share job"[\s\S]*?#icon-share[\s\S]*?<\/header>/);
+  assert.match(html, /<header class="notice-heading">[\s\S]*?<div class="notice-bar">[\s\S]*?<a class="notice-back" href="\/jobs">[\s\S]*?>All jobs<\/a>[\s\S]*?<div class="notice-bar-actions">[\s\S]*?data-bookmark-job="rail"[\s\S]*?data-share-job aria-label="Share job"[\s\S]*?#icon-share[\s\S]*?<\/header>/);
   assert.equal(html.match(/Eastern Railway Apprentice Recruitment 2026/g)?.length > 0, true);
   assert.equal(html.match(/href="https:\/\/example.gov.in\/rail.pdf"/g)?.length,1);
   assert.equal(html.match(/<h1/g)?.length, 1);

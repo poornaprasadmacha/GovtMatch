@@ -4,7 +4,7 @@ import './search-choices.js?v=1';
  * Replaces all inline <script type="module"> blocks so strict script-src 'self' is preserved.
  */
 
-import { mountPublicShell } from './components.js?v=20261230c';
+import { mountPublicShell, setBookmarkButtonState } from './components.js?v=20261230c';
 import { apiRequest, getConfig } from './api.js?v=20261230c';
 import {
   getSessionState,
@@ -186,8 +186,45 @@ async function boot() {
         navigator.sendBeacon?.('/api/analytics', JSON.stringify({ event_type: 'APPLY_CLICK', entity_type: 'JOB', entity_id: btn.dataset.jobId || '', path: window.location.pathname }));
       });
     });
-    getSessionState().then(async (s) => {
+    const sessionPromise = getSessionState();
+    const bookmarkBtn = document.querySelector('[data-bookmark-job]');
+    if (bookmarkBtn) {
+      bookmarkBtn.addEventListener('click', async () => {
+        const s = await sessionPromise.catch(() => ({ authenticated: false }));
+        if (!s.authenticated) {
+          window.location.href = '/login?redirect=' + encodeURIComponent(window.location.pathname + window.location.search);
+          return;
+        }
+        const jobId = bookmarkBtn.dataset.bookmarkJob;
+        if (!jobId) return;
+        const isSaved = bookmarkBtn.getAttribute('aria-pressed') === 'true';
+        bookmarkBtn.disabled = true;
+        try {
+          if (isSaved) {
+            await apiRequest(`/api/saved/${encodeURIComponent(jobId)}`, { method: 'DELETE' });
+            setBookmarkButtonState(bookmarkBtn, false);
+            showToast('Bookmark removed.');
+          } else {
+            await apiRequest('/api/saved', { method: 'POST', body: JSON.stringify({ job_id: jobId }) });
+            setBookmarkButtonState(bookmarkBtn, true);
+            showToast('Saved.', 'success');
+          }
+        } catch (err) {
+          showToast(err.message || 'Could not update saved jobs.', 'error');
+        } finally {
+          bookmarkBtn.disabled = false;
+        }
+      });
+    }
+    sessionPromise.then(async (s) => {
       mountPublicShell({ activePath, user: s.user });
+      if (s.authenticated && bookmarkBtn?.dataset.bookmarkJob) {
+        try {
+          const savedRes = await apiRequest('/api/saved');
+          const isSaved = (savedRes.data || []).some((item) => item.job_id === bookmarkBtn.dataset.bookmarkJob);
+          setBookmarkButtonState(bookmarkBtn, isSaved);
+        } catch {}
+      }
       const eligBox = document.getElementById('ssr-job-eligibility-box');
       if (s.authenticated && eligBox?.dataset.jobId) {
         try {

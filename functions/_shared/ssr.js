@@ -827,8 +827,11 @@ export function renderJobDetailSsrPage({ job, noticeJobs = [], relatedJobs = [],
       <article class="notice-panel">
         <header class="notice-heading">
           <div class="notice-bar">
-            <a class="notice-back" href="/jobs"><svg class="icon icon--sm" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-chevron-left"></use></svg>All jobs</a>
-            <button type="button" class="icon-btn notice-share" data-share-job aria-label="Share job" title="Share"><svg class="icon" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-share"></use></svg></button>
+            <a class="notice-back" href="/jobs"><svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m6 6l-6-6 6-6"/></svg>All jobs</a>
+            <div class="notice-bar-actions">
+              ${!isUpdate ? `<button type="button" class="bookmark-btn notice-action-btn" data-bookmark-job="${escapeHtml(job.job_id)}" aria-pressed="false" aria-label="Save job" title="Save job"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12a1 1 0 0 1 1 1v16l-7-4-7 4V5a1 1 0 0 1 1-1z"/></svg></button>` : ''}
+              <button type="button" class="icon-btn notice-share notice-action-btn" data-share-job aria-label="Share job" title="Share"><svg class="icon" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-share"></use></svg></button>
+            </div>
           </div>
           <div class="notice-byline">
             ${orgPath && orgName ? `<a href="${escapeHtml(orgPath)}">${escapeHtml(orgName)}</a>` : `<span>${escapeHtml(orgName)}</span>`}
@@ -873,7 +876,7 @@ export function renderJobDetailSsrPage({ job, noticeJobs = [], relatedJobs = [],
     title: pageTitle,
     description: pageDesc,
     canonicalPath,
-    assetVersion:ASSET_VERSION+'-notice5',
+    assetVersion:ASSET_VERSION+'-notice6',
     ogTitle: pageTitle,
     ogDescription: job.og_description || pageDesc,
     ogImage: job.og_image_url || `${base}/assets/icons/icon-512.png`,

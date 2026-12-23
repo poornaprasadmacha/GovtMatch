@@ -6,7 +6,7 @@
   line-height: 1.2;
   letter-spacing: -.035em;
 }
-.jobs-search, .job-results-head, .notice-bar, .notice-byline, .notice-back,
+.jobs-search, .job-results-head, .notice-bar, .notice-bar-actions, .notice-byline, .notice-back,
 .notice-tools, .notice-actions, .notice-foot {
   display: flex;
   align-items: center;
@@ -66,10 +66,16 @@
 .job-card .bookmark-btn { min-height: 40px; min-width: 40px; }
 .job-card:focus-within { border-color: var(--primary); }
 .notice-page { padding-block: 18px 32px; overflow-wrap: anywhere; }
-.notice-bar { justify-content: space-between; margin-bottom: 10px; }
-.notice-back { width: fit-content; min-height: 40px; gap: 6px; padding: 4px 8px 4px 2px; margin-left: -2px; border-radius: 8px; font-size: .875rem; font-weight: 600; }
-.notice-share { min-width: 40px; min-height: 40px; margin-right: -8px; color: var(--navy); border-radius: 10px; flex-shrink: 0; }
-.notice-share:hover, .notice-page .notice-back:hover { background-color: rgba(2, 127, 129, 0.09); color: var(--primary-dark); }
+.notice-bar { justify-content: space-between; margin-bottom: 14px; }
+.notice-bar-actions { gap: 8px; flex-shrink: 0; }
+.notice-back { width: fit-content; min-height: 40px; gap: 6px; padding: 4px 8px 4px 2px; margin-left: -2px; border-radius: 8px; font-size: .875rem; font-weight: 600; color: var(--primary-dark); }
+.notice-action-btn { width: 40px; height: 40px; min-width: 40px; min-height: 40px; padding: 0; border-radius: 9999px; border: 1px solid var(--border-home-card); background-color: rgba(255, 255, 255, 0.9); color: var(--navy); flex-shrink: 0; transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease; }
+.bookmark-btn.notice-action-btn.is-saved,
+.bookmark-btn.notice-action-btn[aria-pressed="true"] { background-color: rgba(255, 255, 255, 0.95); border-color: var(--border-teal); color: var(--primary); }
+.notice-page .notice-back:hover { background-color: rgba(2, 127, 129, 0.09); color: var(--primary-dark); }
+@media (hover: hover) {
+  .notice-action-btn:hover { background-color: #FFFFFF; border-color: var(--border-teal); color: var(--primary-dark); }
+}
 .notice-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.85fr) minmax(316px, 1fr);
@@ -105,7 +111,7 @@
   line-height: 1.22;
   text-wrap: balance;
 }
-.notice-heading p { margin: 9px 0 0; font-size: .875rem; line-height: 1.55; }
+.notice-heading p { margin: 9px 0 0; font-size: .875rem; line-height: 1.55; color: var(--text-secondary); }
 .notice-content { padding: var(--notice-space); display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
 .notice-page h2 { margin: 0; color: var(--navy); font-size: 1.0625rem; letter-spacing: -.02em; }
 .notice-key {
@@ -293,10 +299,10 @@
   .notice-page { padding-top:0; --gutter:clamp(12px,3.6vw,18px) }
   .notice-page .notice-related { margin-inline:var(--gutter) }
   .notice-page .notice-panel { border:0; border-radius:0; --notice-space:var(--gutter) }
-  .notice-page .notice-heading { border-radius:0; border-top:0; border-bottom:1px solid var(--border-home-card); padding-top:6px }
-  .notice-page .notice-bar { margin-bottom:6px }
-  .notice-page .notice-back, .notice-page .notice-share { min-height:44px }
-  .notice-page .notice-share { min-width:44px }
+  .notice-page .notice-heading { border-radius:0; border-top:0; border-bottom:1px solid var(--border-home-card); padding-top:8px }
+  .notice-page .notice-bar { margin-bottom:12px }
+  .notice-page .notice-back { min-height:44px }
+  .notice-page .notice-action-btn { width:44px; height:44px; min-width:44px; min-height:44px }
   .notice-page .notice-heading h1 { margin-top:8px; font-size:1.3rem; line-height:1.32 }
   .notice-page .notice-heading p { margin-top:5px }
   .notice-page .notice-content { gap:16px; padding-block:14px 20px }
