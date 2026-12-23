@@ -1,10 +1,10 @@
-import { jobDisplayTitle, boardColumns, jobCardSummary } from './job-display.js?v=20261230c';
-import { hasPremium, renderAvatar, renderMembershipBadge, renderViewSwitcher } from './account.js?v=20261230c';
+import { jobDisplayTitle, boardColumns, jobCardSummary } from './job-display.js?v=20261231a';
+import { hasPremium, renderAvatar, renderMembershipBadge, renderViewSwitcher } from './account.js?v=20261231a';
 /**
  * GovtMatch - Reusable UI Shell, SVG Logo, Compact Job Cards & Mobile Navigation
  */
 
-import { esc, daysUntil } from './utils.js?v=20261230c';
+import { esc, daysUntil } from './utils.js?v=20261231a';
 
 export function iconSvg(id, cls = 'icon') {
   return `<svg class="${esc(cls)}" aria-hidden="true"><use href="/assets/svg/icons.svg#${esc(id)}"></use></svg>`;
@@ -223,7 +223,7 @@ export function mountUserShell({ activePage = 'dashboard', user = null, onLogout
     `;
     document.getElementById('sidebar-logout-btn')?.addEventListener('click', () => {
       if (onLogout) onLogout();
-      else import('./auth.js?v=20261230c').then(({ logoutUser }) => logoutUser());
+      else import('./auth.js?v=20261231a').then(({ logoutUser }) => logoutUser());
     });
   }
 
@@ -302,7 +302,7 @@ export function mountAdminShell({ activePage = 'overview', user = null, pageTitl
     `;
     document.getElementById('admin-logout-btn')?.addEventListener('click', () => {
       if (onLogout) onLogout();
-      else import('./auth.js?v=20261230c').then(({ logoutUser }) => logoutUser());
+      else import('./auth.js?v=20261231a').then(({ logoutUser }) => logoutUser());
     });
   }
 

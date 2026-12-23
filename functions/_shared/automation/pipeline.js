@@ -79,24 +79,27 @@ export async function recoverStuckJobs(env) {
 
 export async function claimPendingExtractionJobs(env, { limit = 2, leaseOwner = genId('WKR') } = {}) {
   const safeLimit = Math.max(1, Math.min(10, Number(limit) || 2));
+  // Use a MATERIALIZED CTE so PostgreSQL never re-evaluates LIMIT + FOR UPDATE SKIP LOCKED per outer row in a Nested Loop Semi Join.
   const res = await sqlQuery(
     env,
-    `UPDATE extraction_jobs
+    `WITH claimed AS MATERIALIZED (
+       SELECT extraction_job_id
+       FROM extraction_jobs
+       WHERE status = 'PENDING' AND next_retry_at <= now() AND (lease_until IS NULL OR lease_until < now())
+       ORDER BY priority ASC, next_retry_at ASC, created_at ASC
+       LIMIT $2::int
+       FOR UPDATE SKIP LOCKED
+     )
+     UPDATE extraction_jobs AS e
      SET status = 'LEASED',
          lease_owner = $1,
          lease_until = now() + INTERVAL '5 minutes',
          attempt_count = attempt_count + 1,
          updated_at = now()
-     WHERE extraction_job_id IN (
-       SELECT extraction_job_id
-       FROM extraction_jobs
-       WHERE status = 'PENDING' AND next_retry_at <= now() AND (lease_until IS NULL OR lease_until < now())
-       ORDER BY priority ASC, next_retry_at ASC, created_at ASC
-       LIMIT $2
-       FOR UPDATE SKIP LOCKED
-     )
-     AND status = 'PENDING'
-     RETURNING *`,
+     FROM claimed
+     WHERE e.extraction_job_id = claimed.extraction_job_id
+       AND e.status = 'PENDING'
+     RETURNING e.*`,
     [leaseOwner, safeLimit]
   );
   return res.rows || [];
@@ -107,7 +110,7 @@ export async function claimPendingExtractionJobs(env, { limit = 2, leaseOwner = 
  * rule-based extraction, Gemini API fallback, strict schema + evidence validation,
  * and immediate temporary buffer disposal (no PDF storage).
  */
-export async function processSingleExtractionJob(env, jobRow, { fetcher = fetch, cfg = null } = {}) {
+export async function processSingleExtractionJob(env, jobRow, { fetcher = fetch, cfg = null, robotsCache = null } = {}) {
   cfg ||= await getAutomationConfig(env);
   const doc = await sqlOne(env, 'SELECT * FROM discovered_documents WHERE document_id = $1 LIMIT 1', [jobRow.document_id]);
   if (!doc) {
@@ -153,9 +156,10 @@ export async function processSingleExtractionJob(env, jobRow, { fetcher = fetch,
     const targetUrl = doc.official_pdf_url || doc.canonical_url;
     const fetched = await safeFetchPublicResource(targetUrl, {
       fetcher,
+      robotsCache,
       includeDiscoveryBoards: source.source_kind === 'discovery',
       maxBytes: Math.min(cfg.max_input_bytes, 10 * 1024 * 1024),
-      timeoutMs: 15000,
+      timeoutMs: 12000,
     });
     finalUrl = fetched.url;
     if (fetched.status === 200 && fetched.bytes.byteLength > 0) {
@@ -171,6 +175,36 @@ export async function processSingleExtractionJob(env, jobRow, { fetcher = fetch,
         `UPDATE discovered_documents SET content_hash = $2, official_pdf_url = CASE WHEN $3 THEN $4 ELSE official_pdf_url END, last_verified_at = now(), updated_at = now() WHERE document_id = $1`,
         [doc.document_id, contentHash, isPdf, isPdf ? finalUrl : '']
       );
+
+      // If discovery deferred hashing, check cache by contentHash now before spending Gemini quota on duplicate/mirror PDFs
+      if (!doc.content_hash) {
+        const cachedAfterFetch = await findCachedExtractionByHash(env, contentHash);
+        if (cachedAfterFetch) {
+          const resultId = genId('EXR');
+          const extractedObj = typeof cachedAfterFetch.extracted_json === 'string'
+            ? JSON.parse(cachedAfterFetch.extracted_json)
+            : cachedAfterFetch.extracted_json;
+          const val = validateExtractionPayload(extractedObj, { source, document: doc, publishingMode: cfg.publishing_mode });
+          await sqlQuery(
+            env,
+            `INSERT INTO extraction_results (
+               extraction_result_id, extraction_job_id, document_id, schema_version, extraction_source,
+               model_id, content_hash, extracted_json, validation_status, validation_flags_json, publish_recommendation
+             ) VALUES ($1,$2,$3,'1.0','CACHE',$4,$5,$6::jsonb,$7,$8::jsonb,$9)`,
+            [
+              resultId, jobRow.extraction_job_id, doc.document_id, cachedAfterFetch.model_id || '', contentHash,
+              JSON.stringify(val.normalized || extractedObj), val.validation_status, JSON.stringify(val.flags), val.publish_recommendation,
+            ]
+          );
+          await sqlQuery(
+            env,
+            `UPDATE extraction_jobs SET status = 'VALIDATED', model_used = 'CACHE', lease_owner = '', lease_until = NULL, completed_at = now(), updated_at = now() WHERE extraction_job_id = $1`,
+            [jobRow.extraction_job_id]
+          );
+          await sqlQuery(env, "UPDATE discovered_documents SET status = 'EXTRACTED', updated_at = now() WHERE document_id = $1", [doc.document_id]);
+          return { status: 'VALIDATED', extraction_result_id: resultId, cached: true, publish_recommendation: val.publish_recommendation };
+        }
+      }
     }
 
     // 3. Rule-based extraction first (conserves free-tier quota)
@@ -189,6 +223,7 @@ export async function processSingleExtractionJob(env, jobRow, { fetcher = fetch,
         pdfBytes,
         htmlOrText,
         fetcher,
+        cfg,
       });
       extractedPayload = geminiRes.extracted;
       modelUsed = geminiRes.model_id;
@@ -220,21 +255,29 @@ export async function processSingleExtractionJob(env, jobRow, { fetcher = fetch,
       ]
     );
 
-    const evidenceRows = Array.isArray(extractedPayload?.evidence) ? extractedPayload.evidence : [];
-    for (const ev of evidenceRows.slice(0, 40)) {
-      await sqlQuery(
-        env,
-        `INSERT INTO extraction_evidence (evidence_id, extraction_result_id, document_id, field_path, source_url, page_number, section_heading, excerpt, confidence)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-        [
-          genId('EVD'), resultId, doc.document_id,
+    const evidenceRows = Array.isArray(extractedPayload?.evidence) ? extractedPayload.evidence.slice(0, 25) : [];
+    if (evidenceRows.length) {
+      const evParams = [];
+      const evTuples = evidenceRows.map((ev, idx) => {
+        const base = idx * 9;
+        evParams.push(
+          genId('EVD'),
+          resultId,
+          doc.document_id,
           String(ev.field_path || 'general').slice(0, 120),
           finalUrl,
           ev.page_number ?? null,
           String(ev.section_heading || '').slice(0, 160),
           String(ev.excerpt || '').slice(0, 500),
-          ev.confidence ?? null,
-        ]
+          ev.confidence ?? null
+        );
+        return `($${base + 1},$${base + 2},$${base + 3},$${base + 4},$${base + 5},$${base + 6},$${base + 7},$${base + 8},$${base + 9})`;
+      });
+      await sqlQuery(
+        env,
+        `INSERT INTO extraction_evidence (evidence_id, extraction_result_id, document_id, field_path, source_url, page_number, section_heading, excerpt, confidence)
+         VALUES ${evTuples.join(',')}`,
+        evParams
       );
     }
 
@@ -445,6 +488,9 @@ export async function runAutonomousPipelineTick(env, {
     return { enabled: false, skipped: true };
   }
 
+  const tickStartedAt = Date.now();
+  const robotsCache = fetcher === fetch ? null : new Map();
+
   await seedDefaultSources(env).catch(() => {});
   const summary = {
     recovered: null,
@@ -456,14 +502,26 @@ export async function runAutonomousPipelineTick(env, {
     notifications_queued: 0,
   };
 
-  if (phase === 'all' || phase === 'retry') {
+  if (phase === 'all' || phase === 'retry' || phase === 'discover') {
     summary.recovered = await recoverStuckJobs(env);
   }
 
   if (phase === 'all' || phase === 'discover') {
-    const dueSources = await claimDueSources(env, { maxSources: cfg.max_sources_per_tick });
+    // Keep per-invocation work within Cloudflare Workers Free Plan's 50-subrequest and CPU/wall-clock limits.
+    const discoverCap = phase === 'discover'
+      ? Math.min(cfg.max_sources_per_tick, 3)
+      : Math.min(cfg.max_sources_per_tick, 2);
+    const dueSources = await claimDueSources(env, { maxSources: discoverCap });
     for (const source of dueSources) {
-      const outcome = await crawlSingleSource(env, source, { fetcher, triggerType: 'CRON' });
+      if (Date.now() - tickStartedAt > 14000) break;
+      const outcome = await crawlSingleSource(env, source, {
+        fetcher,
+        triggerType: 'CRON',
+        limit: phase === 'discover' ? 8 : 3,
+        pageLimit: 1,
+        requestTimeoutMs: 7000,
+        deferDocumentFetch: true,
+      });
       await recordSourceRunAndRelease(env, source, outcome);
       summary.sources_scanned++;
       summary.new_documents += Number(outcome.new_documents || 0);
@@ -471,9 +529,16 @@ export async function runAutonomousPipelineTick(env, {
   }
 
   if (phase === 'all' || phase === 'extract') {
-    const pendingJobs = await claimPendingExtractionJobs(env, { limit: cfg.max_concurrent_jobs });
+    const extractElapsedOk = phase === 'extract' || Date.now() - tickStartedAt < 14000;
+    const extractCap = phase === 'extract'
+      ? Math.min(cfg.max_concurrent_jobs, 2)
+      : summary.sources_scanned > 0 ? 1 : Math.min(cfg.max_concurrent_jobs, 2);
+    const pendingJobs = extractElapsedOk
+      ? await claimPendingExtractionJobs(env, { limit: extractCap })
+      : [];
     for (const jobRow of pendingJobs) {
-      const res = await processSingleExtractionJob(env, jobRow, { fetcher, cfg });
+      if (Date.now() - tickStartedAt > 20000) break;
+      const res = await processSingleExtractionJob(env, jobRow, { fetcher, cfg, robotsCache });
       summary.extractions_processed++;
       if (res.status === 'VALIDATED' && res.publish_recommendation === 'AUTO_PUBLISH' && cfg.publishing_mode === 'AUTO_VALIDATED') {
         const resRow = await sqlOne(env, 'SELECT * FROM extraction_results WHERE extraction_result_id = $1', [res.extraction_result_id]);
@@ -507,14 +572,16 @@ export async function runAutonomousPipelineTick(env, {
     triggerAutoIndexing(env, requestUrl, waitUntil);
   }
 
-  // Periodic automated SEO audit (max once per 60 minutes, reusing existing 5-min Cron Trigger per Section 29)
-  try {
-    const lastAudit = await sqlOne(env, 'SELECT created_at FROM seo_audit_runs ORDER BY created_at DESC LIMIT 1');
-    const ageMs = lastAudit?.created_at ? Date.now() - Date.parse(lastAudit.created_at) : Infinity;
-    if (ageMs > 60 * 60 * 1000) {
-      summary.seo_audit = await runAutomatedSeoAudit(env, { triggerType: 'CRON', autoFixSafe: true });
-    }
-  } catch {}
+  // Periodic automated SEO audit (max once per 60 minutes, or dedicated ?phase=audit; skipped when discovery/extraction already used subrequest budget)
+  if (phase === 'audit' || (phase === 'all' && summary.sources_scanned === 0 && summary.extractions_processed === 0 && Date.now() - tickStartedAt < 10000)) {
+    try {
+      const lastAudit = await sqlOne(env, 'SELECT created_at FROM seo_audit_runs ORDER BY created_at DESC LIMIT 1');
+      const ageMs = lastAudit?.created_at ? Date.now() - Date.parse(lastAudit.created_at) : Infinity;
+      if (phase === 'audit' || ageMs > 60 * 60 * 1000) {
+        summary.seo_audit = await runAutomatedSeoAudit(env, { triggerType: 'CRON', autoFixSafe: true, maxAutoFixes: 2 });
+      }
+    } catch {}
+  }
 
   await sqlQuery(
     env,

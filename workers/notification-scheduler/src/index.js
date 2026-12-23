@@ -38,7 +38,14 @@ export async function runScheduled(env, fetcher=fetch) {
 // Search discovery must run even if candidate alerts are paused.
 export const scheduleIndexNow=(env,fetcher=fetch)=>scheduleSearch(env,'indexnow',fetcher);
 export const scheduleGoogle=(env,fetcher=fetch)=>scheduleSearch(env,'google-indexing',fetcher);
-export const scheduleAutomation=(env,fetcher=fetch)=>scheduleSearch(env,'automation',fetcher);
+export const scheduleAutomation = async (env, fetcher = fetch) => {
+  // Split discovery and extraction into dedicated Pages invocations so each gets its own 50-subrequest budget.
+  await scheduleSearch(env, 'automation?phase=discover', fetcher);
+  await scheduleSearch(env, 'automation?phase=extract', fetcher);
+  if (new Date().getUTCMinutes() < 5) {
+    await scheduleSearch(env, 'automation?phase=audit', fetcher).catch(() => {});
+  }
+};
 async function scheduleSearch(env,provider,fetcher) {
   const base=new URL(env.GOVTMATCH_URL);
   if(base.protocol!=='https:' || base.username || base.password || base.pathname!=='/' || base.search ||

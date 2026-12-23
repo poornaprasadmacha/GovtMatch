@@ -1,12 +1,12 @@
-import { hasPremium, renderMembershipBadge, renderAvatar } from './account.js?v=20261230c';
+import { hasPremium, renderMembershipBadge, renderAvatar } from './account.js?v=20261231a';
 /**
  * GovtMatch - Pricing, Razorpay Checkout & Membership Status
  */
 
-import { apiRequest, getConfig } from './api.js?v=20261230c';
-import { getSessionState, requireUserSession, logoutUser, getCachedUserHint } from './auth.js?v=20261230c';
-import { mountPublicShell, mountUserShell } from './components.js?v=20261230c';
-import { esc, formatDate, showToast } from './utils.js?v=20261230c';
+import { apiRequest, getConfig } from './api.js?v=20261231a';
+import { getSessionState, requireUserSession, logoutUser, getCachedUserHint } from './auth.js?v=20261231a';
+import { mountPublicShell, mountUserShell } from './components.js?v=20261231a';
+import { esc, formatDate, showToast } from './utils.js?v=20261231a';
 
 function loadRazorpaySdk() {
   return new Promise((resolve, reject) => {

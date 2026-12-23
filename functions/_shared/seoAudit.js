@@ -138,9 +138,10 @@ export async function regenerateJobSeoById(
  * Periodic & on-demand technical SEO audit (Section 27 & 29).
  * Safely repairs missing fallback metadata/content and marks expired active states without touching manual overrides.
  */
-export async function runAutomatedSeoAudit(env, { triggerType = 'CRON', autoFixSafe = true } = {}) {
+export async function runAutomatedSeoAudit(env, { triggerType = 'CRON', autoFixSafe = true, maxAutoFixes = null } = {}) {
   const todayStr = todayIstDateStr();
   const base = getCanonicalBase(env);
+  const fixBudget = Math.max(0, Number(maxAutoFixes ?? (triggerType === 'CRON' ? 2 : 10)));
 
   const [jobsRes, updatesRes] = await Promise.all([
     sqlQuery(
@@ -186,6 +187,9 @@ export async function runAutomatedSeoAudit(env, { triggerType = 'CRON', autoFixS
   let expiredJobPostingFlags = 0;
   let brokenOfficialLinks = 0;
   let autoFixedCount = 0;
+  let autoRegenCount = 0;
+  const expiredFixIds = [];
+  const auditUpdates = [];
 
   for (const raw of jobs) {
     const ej = enrichJobForSeo(raw, env, todayStr);
@@ -240,11 +244,7 @@ export async function runAutomatedSeoAudit(env, { triggerType = 'CRON', autoFixS
       expiredJobPostingFlags++;
       jobIssues.push('EXPIRED_STILL_MARKED_INDEX');
       if (autoFixSafe) {
-        await sqlQuery(
-          env,
-          "UPDATE job_posts SET indexability_status = 'NOINDEX_EXPIRED', last_seo_audited_at = $2 WHERE job_id = $1",
-          [raw.job_id, new Date().toISOString()]
-        ).catch(() => {});
+        expiredFixIds.push(raw.job_id);
         autoFixedCount++;
       }
     }
@@ -260,24 +260,44 @@ export async function runAutomatedSeoAudit(env, { triggerType = 'CRON', autoFixS
       hashMap.set(raw.content_hash, (hashMap.get(raw.content_hash) || 0) + 1);
     }
 
-    // Safe auto-regeneration ONLY if manual override is false and metadata/content missing
-    if (autoFixSafe && !raw.seo_manual_override && (!raw.seo_title || !raw.meta_description || !raw.canonical_url)) {
+    // Safe auto-regeneration ONLY if manual override is false, metadata/content missing, and budget allows
+    if (autoFixSafe && autoRegenCount < fixBudget && !raw.seo_manual_override && (!raw.seo_title || !raw.meta_description || !raw.canonical_url)) {
       try {
         await regenerateJobSeoById(env, raw.job_id, { forceOverride: false });
         autoFixedCount++;
+        autoRegenCount++;
       } catch {}
     }
 
     if (jobIssues.length) {
-      await sqlQuery(
-        env,
-        `UPDATE job_posts SET seo_audit_json = $2::jsonb, last_seo_audited_at = $3 WHERE job_id = $1`,
-        [raw.job_id, JSON.stringify({ issues: jobIssues, checked_at: new Date().toISOString() }), new Date().toISOString()]
-      ).catch(() => {});
+      auditUpdates.push({
+        job_id: raw.job_id,
+        audit: JSON.stringify({ issues: jobIssues, checked_at: new Date().toISOString() }),
+      });
       if (issues.length < 100) {
         issues.push({ entity_id: raw.job_id, slug: raw.slug || ej.slug, title: raw.job_title, issues: jobIssues });
       }
     }
+  }
+
+  const nowIso = new Date().toISOString();
+  if (expiredFixIds.length) {
+    await sqlQuery(
+      env,
+      "UPDATE job_posts SET indexability_status = 'NOINDEX_EXPIRED', last_seo_audited_at = $2 WHERE job_id = ANY($1::text[])",
+      [expiredFixIds, nowIso]
+    ).catch(() => {});
+  }
+  if (auditUpdates.length) {
+    await sqlQuery(
+      env,
+      `UPDATE job_posts AS j
+       SET seo_audit_json = v.audit::jsonb,
+           last_seo_audited_at = $3
+       FROM UNNEST($1::text[], $2::text[]) AS v(job_id, audit)
+       WHERE j.job_id = v.job_id`,
+      [auditUpdates.map((u) => u.job_id), auditUpdates.map((u) => u.audit), nowIso]
+    ).catch(() => {});
   }
 
   for (const [, count] of titleMap) if (count > 1) duplicateTitles += count - 1;

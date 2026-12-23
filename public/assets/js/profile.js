@@ -1,14 +1,14 @@
-import { jobDisplayTitle } from './job-display.js?v=20261230c';
-import { hasPremium, renderAvatar, renderMembershipBadge } from './account.js?v=20261230c';
+import { jobDisplayTitle } from './job-display.js?v=20261231a';
+import { hasPremium, renderAvatar, renderMembershipBadge } from './account.js?v=20261231a';
 /**
  * GovtMatch - Settings-Style Profile, Saved Jobs, Applications & Preferences
  */
 
-import { apiRequest, getConfig } from './api.js?v=20261230c';
-import { requireUserSession, logoutUser, setCachedUserHint } from './auth.js?v=20261230c';
-import { mountUserShell, renderJobCard, renderEmptyState, iconSvg } from './components.js?v=20261230c';
-import { canOfferInstall, isStandaloneMode, triggerPwaInstall } from './pwa.js?v=20261230c';
-import { esc, safeJson, formatDate, showToast, confirmAction } from './utils.js?v=20261230c';
+import { apiRequest, getConfig } from './api.js?v=20261231a';
+import { requireUserSession, logoutUser, setCachedUserHint } from './auth.js?v=20261231a';
+import { mountUserShell, renderJobCard, renderEmptyState, iconSvg } from './components.js?v=20261231a';
+import { canOfferInstall, isStandaloneMode, triggerPwaInstall } from './pwa.js?v=20261231a';
+import { esc, safeJson, formatDate, showToast, confirmAction } from './utils.js?v=20261231a';
 
 export function computeProfileStrength(data = {}) {
   const user = data.user || {};
@@ -478,7 +478,7 @@ export async function initPreferencesPage({ session, read = apiRequest } = {}) {
   mountUserShell({ activePage: 'preferences', user: session.user, onLogout: () => logoutUser(), demoMode: session.demo_mode });
 
   const root = document.getElementById('preferences-root');
-  const { mountNotificationPreferences } = await import('./notification-preferences.js?v=20261230c');
+  const { mountNotificationPreferences } = await import('./notification-preferences.js?v=20261231a');
   if (await mountNotificationPreferences(root, config, read)) return;
   const res = await apiRequest('/api/user/preferences');
   const pref = res.data || {};

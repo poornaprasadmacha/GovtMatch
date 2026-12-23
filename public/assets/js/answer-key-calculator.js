@@ -1,10 +1,10 @@
 import './search-choices.js?v=1';
-import { mountPublicShell } from './components.js?v=20261230c';
-import { getCachedUserHint, getSessionState } from './auth.js?v=20261230c';
-import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261230c';
-import { renderCbtScorecard } from './cbt-scorecard.js?v=20261230c';
-import { findCalculator, isCompatibleCalculator, matchCalculator } from './answer-key-catalog.js?v=20261230c';
-import { isDigiAlmSheetUrl } from './response-sheet-providers.js?v=20261230c';
+import { mountPublicShell } from './components.js?v=20261231a';
+import { getCachedUserHint, getSessionState } from './auth.js?v=20261231a';
+import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261231a';
+import { renderCbtScorecard } from './cbt-scorecard.js?v=20261231a';
+import { findCalculator, isCompatibleCalculator, matchCalculator } from './answer-key-catalog.js?v=20261231a';
+import { isDigiAlmSheetUrl } from './response-sheet-providers.js?v=20261231a';
 
 async function readSheet(response) {
   const limit = 3 * 1024 * 1024;

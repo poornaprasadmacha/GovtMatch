@@ -50,7 +50,7 @@ export async function getAutomationConfig(env) {
     retry_limit: Number(row?.retry_limit || 4),
     extraction_timeout_ms: Number(row?.extraction_timeout_ms || 25000),
     default_frequency_minutes: Number(row?.default_frequency_minutes || 60),
-    max_sources_per_tick: Number(row?.max_sources_per_tick || 6),
+    max_sources_per_tick: Number(row?.max_sources_per_tick || 2),
     notifications_enabled: row ? Boolean(row.notifications_enabled) : true,
   };
 }
@@ -142,7 +142,7 @@ export async function logAiUsage(env, entry) {
     `INSERT INTO ai_usage_logs (
        usage_log_id, extraction_job_id, provider, model_id, period_day, period_month, period_minute,
        prompt_tokens, candidate_tokens, total_tokens, estimated_cost_usd, http_status, latency_ms, status, error_code
-     ) VALUES ($1,$15,'gemini',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+     ) VALUES ($1,$14,'gemini',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
     [
       'AIU_' + crypto.randomUUID().replace(/-/g, '').slice(0, 14),
       String(entry.model_id || ''),
@@ -188,9 +188,10 @@ export async function extractWithGemini(
     pdfBytes = null,
     htmlOrText = '',
     fetcher = fetch,
+    cfg = null,
   }
 ) {
-  const cfg = await getAutomationConfig(env);
+  cfg ||= await getAutomationConfig(env);
   if (!cfg.gemini_enabled) {
     throw Object.assign(new Error('Gemini extraction is disabled in automation settings.'), { status: 503, code: 'GEMINI_DISABLED' });
   }

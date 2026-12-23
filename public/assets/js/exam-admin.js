@@ -1,5 +1,5 @@
-import { apiRequest } from './api.js?v=20261230c';
-import { esc, safeJson, showToast } from './utils.js?v=20261230c';
+import { apiRequest } from './api.js?v=20261231a';
+import { esc, safeJson, showToast } from './utils.js?v=20261231a';
 
 let examRows = [];
 let analyticsRows = [];

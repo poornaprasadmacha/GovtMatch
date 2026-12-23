@@ -255,17 +255,35 @@ export async function resolveParentRecruitment(env, { organisationId, advertisem
  * Deduplicate and register a discovered URL + hash in Neon, creating an idempotent
  * extraction_job whenever new or modified content is seen.
  */
-export async function registerDiscoveredDocument(env, source, entry, { fetcher = fetch } = {}) {
+export async function registerDiscoveredDocument(
+  env,
+  source,
+  entry,
+  { fetcher = fetch, deferFetch = false, existingDocsByUrl = null, robotsCache = null } = {}
+) {
   const canonicalUrl = sanitizePublicUrl(entry.url, source.recruitment_page_url, {
     includeDiscoveryBoards: source.source_kind === 'discovery',
   });
   if (!canonicalUrl) return { action: 'skipped_unapproved' };
 
-  const existingByUrl = await sqlOne(
-    env,
-    'SELECT * FROM discovered_documents WHERE canonical_url = $1 LIMIT 1',
-    [canonicalUrl]
-  );
+  const existingByUrl = existingDocsByUrl instanceof Map
+    ? (existingDocsByUrl.get(canonicalUrl) || null)
+    : await sqlOne(
+        env,
+        'SELECT * FROM discovered_documents WHERE canonical_url = $1 LIMIT 1',
+        [canonicalUrl]
+      );
+
+  // Fast skip during batch discovery when document URL and title/event already recorded
+  if (
+    deferFetch &&
+    existingByUrl &&
+    !entry.force_recheck &&
+    String(existingByUrl.normalised_title || '') === String(entry.normalised_title || '') &&
+    String(existingByUrl.event_type || '') === String(entry.event_type || existingByUrl.event_type || '')
+  ) {
+    return { action: 'unchanged', document_id: existingByUrl.document_id };
+  }
 
   // If official host PDF URL, check lightweight headers or fingerprint safely when new or flagged
   let contentHash = existingByUrl?.content_hash || '';
@@ -274,11 +292,13 @@ export async function registerDiscoveredDocument(env, source, entry, { fetcher =
   let pdfUrl = entry.is_pdf && isOfficialIndianHost(new URL(canonicalUrl).hostname) ? canonicalUrl : (existingByUrl?.official_pdf_url || '');
 
   // Transiently compute content hash if this is an official link and has no hash yet (or if existing needs change check)
+  // Batch crawls defer per-link HTTP fetching to extraction so Worker subrequests stay well below Cloudflare Free tier's 50 limit.
   let bytesForFingerprint = null;
-  if (isOfficialIndianHost(new URL(canonicalUrl).hostname) && (!existingByUrl || entry.force_recheck)) {
+  if (!deferFetch && isOfficialIndianHost(new URL(canonicalUrl).hostname) && (!existingByUrl || entry.force_recheck)) {
     try {
       const res = await safeFetchPublicResource(canonicalUrl, {
         fetcher,
+        robotsCache,
         etag,
         modified,
         maxBytes: 4 * 1024 * 1024,
@@ -417,16 +437,29 @@ export async function registerDiscoveredDocument(env, source, entry, { fetcher =
 /**
  * Scan a single claimed or manual source and record discovered/changed documents.
  */
-export async function crawlSingleSource(env, source, { fetcher = fetch, triggerType = 'CRON', limit = 25 } = {}) {
+export async function crawlSingleSource(
+  env,
+  source,
+  {
+    fetcher = fetch,
+    triggerType = 'CRON',
+    limit = 8,
+    pageLimit = null,
+    requestTimeoutMs = 8000,
+    deferDocumentFetch = true,
+  } = {}
+) {
   const startedAt = new Date();
+  const effectivePageLimit = Math.max(1, Math.min(3, Number(pageLimit) || (triggerType === 'CRON' ? 1 : 2)));
   const urlsToScan = [
     source.feed_url,
     source.recruitment_page_url,
-    source.careers_page_url,
     source.admit_card_page_url,
     source.results_page_url,
+    source.careers_page_url,
   ].filter(Boolean);
-  const uniqueUrls = [...new Set(urlsToScan)].slice(0, 3); // Keep per-source subrequest budget tight for Workers free tier
+  const uniqueUrls = [...new Set(urlsToScan)].slice(0, effectivePageLimit);
+  const robotsCache = new Map();
 
   let pagesFetched = 0;
   let linksDiscovered = 0;
@@ -437,15 +470,32 @@ export async function crawlSingleSource(env, source, { fetcher = fetch, triggerT
   let lastHash = '';
   const errors = [];
 
+  // Prefetch existing documents for this source in 1 query to avoid N+1 Neon subrequests
+  const existingDocsByUrl = new Map();
+  if (source.source_id) {
+    const existingRes = await sqlQuery(
+      env,
+      `SELECT document_id, canonical_url, normalised_title, content_hash, event_type, etag, last_modified, official_pdf_url
+       FROM discovered_documents
+       WHERE source_id = $1
+       LIMIT 250`,
+      [source.source_id]
+    ).catch(() => ({ rows: [] }));
+    for (const row of existingRes.rows || []) {
+      existingDocsByUrl.set(row.canonical_url, row);
+    }
+  }
+
   for (const pageUrl of uniqueUrls) {
     try {
       const res = await safeFetchPublicResource(pageUrl, {
         fetcher,
+        robotsCache,
         includeDiscoveryBoards: source.source_kind === 'discovery',
         etag: pageUrl === source.recruitment_page_url ? (source.last_etag || '') : '',
         modified: pageUrl === source.recruitment_page_url ? (source.last_modified || '') : '',
         maxBytes: 4 * 1024 * 1024,
-        timeoutMs: 12000,
+        timeoutMs: requestTimeoutMs,
       });
       pagesFetched++;
       if (res.status === 304) continue;
@@ -454,13 +504,23 @@ export async function crawlSingleSource(env, source, { fetcher = fetch, triggerT
       lastHash = await sha256HexBytes(res.bytes);
 
       const html = new TextDecoder().decode(res.bytes);
-      const entries = extractListingEntries(html, res.url, source, limit);
+      const entries = extractListingEntries(html, res.url, source, 25);
       linksDiscovered += entries.length;
 
       for (const entry of entries) {
-        const reg = await registerDiscoveredDocument(env, source, entry, { fetcher });
-        if (reg.action === 'new') newDocuments++;
-        else if (reg.action === 'changed') changedDocuments++;
+        if (newDocuments + changedDocuments >= limit) break;
+        const reg = await registerDiscoveredDocument(env, source, entry, {
+          fetcher,
+          deferFetch: deferDocumentFetch,
+          existingDocsByUrl,
+          robotsCache,
+        });
+        if (reg.action === 'new') {
+          newDocuments++;
+          existingDocsByUrl.set(entry.url, { document_id: reg.document_id, normalised_title: entry.normalised_title, event_type: entry.event_type });
+        } else if (reg.action === 'changed') {
+          changedDocuments++;
+        }
       }
     } catch (err) {
       errors.push({ url: pageUrl, code: err?.code || 'FETCH_ERROR', message: String(err?.message || 'Error').slice(0, 180) });

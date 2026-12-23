@@ -6,6 +6,8 @@
 
 const USER_AGENT = 'GovtMatchBot/2.0 (+https://govtmatch.ceeras.in)';
 const MAX_REDIRECTS = 4;
+const ROBOTS_TTL_MS = 30 * 60 * 1000;
+const ROBOTS_CACHE = new Map();
 
 const BASE_APPROVED_HOSTS = [
   'ssc.gov.in', 'sscer.org', 'sscmpr.org', 'sscner.org.in', 'sscnwr.org', 'sscwr.net',
@@ -218,6 +220,7 @@ export async function safeFetchPublicResource(
     maxBytes = 8 * 1024 * 1024,
     timeoutMs = 15000,
     checkRobots = true,
+    robotsCache = null,
   } = {}
 ) {
   let url = sanitizePublicUrl(rawUrl, undefined, { allowlistHosts, includeDiscoveryBoards });
@@ -230,27 +233,45 @@ export async function safeFetchPublicResource(
     ...(modified ? { 'If-Modified-Since': modified } : {}),
   };
 
+  const cacheStore = robotsCache instanceof Map ? robotsCache : (fetcher === fetch ? ROBOTS_CACHE : null);
+
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     const parsed = new URL(url);
     if (checkRobots) {
-      try {
-        const robotsResp = await fetcher(`${parsed.origin}/robots.txt`, {
-          method: 'GET',
-          redirect: 'manual',
-          headers: { 'User-Agent': USER_AGENT },
-          signal: AbortSignal.timeout(5000),
-        });
-        if (robotsResp.status === 200) {
-          const robotsBytes = await readBoundedBytes(robotsResp, 256 * 1024);
-          const policy = parseRobotsTxt(new TextDecoder().decode(robotsBytes), parsed.pathname + parsed.search);
+      const cachedRobots = cacheStore?.get(parsed.origin);
+      if (cachedRobots && cachedRobots.expiresAt > Date.now()) {
+        if (cachedRobots.body) {
+          const policy = parseRobotsTxt(cachedRobots.body, parsed.pathname + parsed.search);
           if (!policy.allowed) {
             throw Object.assign(new Error('Blocked by robots.txt policy.'), { code: 'ROBOTS_DISALLOWED' });
           }
-        } else if (robotsResp.status >= 400 && ![404, 410].includes(robotsResp.status)) {
-          // Do not bypass hard robots errors other than missing/gone
         }
-      } catch (err) {
-        if (err?.code === 'ROBOTS_DISALLOWED') throw err;
+      } else {
+        try {
+          const robotsResp = await fetcher(`${parsed.origin}/robots.txt`, {
+            method: 'GET',
+            redirect: 'manual',
+            headers: { 'User-Agent': USER_AGENT },
+            signal: AbortSignal.timeout(2500),
+          });
+          if (robotsResp.status === 200) {
+            const robotsBytes = await readBoundedBytes(robotsResp, 256 * 1024);
+            const robotsBody = new TextDecoder().decode(robotsBytes);
+            if (cacheStore) {
+              if (cacheStore.size > 300) cacheStore.clear();
+              cacheStore.set(parsed.origin, { body: robotsBody, expiresAt: Date.now() + ROBOTS_TTL_MS });
+            }
+            const policy = parseRobotsTxt(robotsBody, parsed.pathname + parsed.search);
+            if (!policy.allowed) {
+              throw Object.assign(new Error('Blocked by robots.txt policy.'), { code: 'ROBOTS_DISALLOWED' });
+            }
+          } else if (cacheStore && [404, 410].includes(robotsResp.status)) {
+            if (cacheStore.size > 300) cacheStore.clear();
+            cacheStore.set(parsed.origin, { body: '', expiresAt: Date.now() + ROBOTS_TTL_MS });
+          }
+        } catch (err) {
+          if (err?.code === 'ROBOTS_DISALLOWED') throw err;
+        }
       }
     }
 

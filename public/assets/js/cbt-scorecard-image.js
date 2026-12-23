@@ -1,5 +1,5 @@
-import { isDigiAlmImageUrl } from './response-sheet-providers.js?v=20261230c';
-import { formatMarkInput, scorePoints, maximumPoints } from './cbt-marking.js?v=20261230c';
+import { isDigiAlmImageUrl } from './response-sheet-providers.js?v=20261231a';
+import { formatMarkInput, scorePoints, maximumPoints } from './cbt-marking.js?v=20261231a';
 
 export function getScorecardDetails(header = {}, category = '') {
   return [

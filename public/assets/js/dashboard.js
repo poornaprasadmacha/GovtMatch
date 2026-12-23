@@ -1,14 +1,14 @@
-import { requestPushPermission, registerDevice } from './push-notifications.js?v=20261230c';
-import { jobDisplayTitle, deadlineHint } from './job-display.js?v=20261230c';
-import { hasPremium } from './account.js?v=20261230c';
+import { requestPushPermission, registerDevice } from './push-notifications.js?v=20261231a';
+import { jobDisplayTitle, deadlineHint } from './job-display.js?v=20261231a';
+import { hasPremium } from './account.js?v=20261231a';
 /**
  * GovtMatch - User Dashboard & Eligible Jobs Controller (Mobile-First Compact)
  */
 
-import { apiRequest } from './api.js?v=20261230c';
-import { requireUserSession, logoutUser, setCachedUserHint } from './auth.js?v=20261230c';
-import { mountUserShell, renderJobCard, renderEmptyState, setBookmarkButtonState } from './components.js?v=20261230c';
-import { esc, formatDate, showToast } from './utils.js?v=20261230c';
+import { apiRequest } from './api.js?v=20261231a';
+import { requireUserSession, logoutUser, setCachedUserHint } from './auth.js?v=20261231a';
+import { mountUserShell, renderJobCard, renderEmptyState, setBookmarkButtonState } from './components.js?v=20261231a';
+import { esc, formatDate, showToast } from './utils.js?v=20261231a';
 
 export function getTimeGreeting(date = new Date()) {
   const hour = date.getHours();

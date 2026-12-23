@@ -1,8 +1,8 @@
-import { mountPublicShell } from './components.js?v=20261230c';
-import { getCachedUserHint } from './auth.js?v=20261230c';
-import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261230c';
-import { renderCbtScorecard, renderCbtRanking } from './cbt-scorecard.js?v=20261230c';
-import { CBT_PROFILE_OPTIONS } from './cbt-profile-options.js?v=20261230c';
+import { mountPublicShell } from './components.js?v=20261231a';
+import { getCachedUserHint } from './auth.js?v=20261231a';
+import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261231a';
+import { renderCbtScorecard, renderCbtRanking } from './cbt-scorecard.js?v=20261231a';
+import { CBT_PROFILE_OPTIONS } from './cbt-profile-options.js?v=20261231a';
 
 const $ = (id) => document.getElementById(id);
 

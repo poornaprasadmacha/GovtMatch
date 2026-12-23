@@ -3,10 +3,10 @@ import { enableCustomChoices } from './search-choices.js?v=1';
  * GovtMatch - Simplified 5-Step Mobile-First Eligibility Setup
  */
 
-import { apiRequest, getConfig } from './api.js?v=20261230c';
-import { requireUserSession, logoutUser, setCachedUserHint } from './auth.js?v=20261230c';
-import { mountUserShell } from './components.js?v=20261230c';
-import { esc, safeJson, showToast } from './utils.js?v=20261230c';
+import { apiRequest, getConfig } from './api.js?v=20261231a';
+import { requireUserSession, logoutUser, setCachedUserHint } from './auth.js?v=20261231a';
+import { mountUserShell } from './components.js?v=20261231a';
+import { esc, safeJson, showToast } from './utils.js?v=20261231a';
 
 const STEPS = [
   '1. Personal',

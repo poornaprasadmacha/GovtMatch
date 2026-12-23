@@ -1,13 +1,13 @@
 import { mountChecklist } from './checklist.js';
 import { renderStreams, vacancyTables } from './streams.js';
 import { syncChoices } from './search-choices.js?v=1';
-import { jobDisplayTitle, noticeFact, jobPay, jobAge } from './job-display.js?v=20261230c';
+import { jobDisplayTitle, noticeFact, jobPay, jobAge } from './job-display.js?v=20261231a';
 /**
  * GovtMatch - Mobile-First Jobs Listing (Bottom Filter Sheet) & Job Details Controller
  */
 
-import { apiRequest, getConfig, fetchSwrJson } from './api.js?v=20261230c';
-import { getSessionState, getCachedUserHint } from './auth.js?v=20261230c';
+import { apiRequest, getConfig, fetchSwrJson } from './api.js?v=20261231a';
+import { getSessionState, getCachedUserHint } from './auth.js?v=20261231a';
 import {
   mountPublicShell,
   renderJobCard,
@@ -16,8 +16,8 @@ import {
   iconSvg,
   bookmarkIconSvg,
   setBookmarkButtonState,
-} from './components.js?v=20261230c';
-import { esc, safeJson, formatDate, debounce, showToast } from './utils.js?v=20261230c';
+} from './components.js?v=20261231a';
+import { esc, safeJson, formatDate, debounce, showToast } from './utils.js?v=20261231a';
 
 export async function initJobsListing() {
   mountPublicShell({ activePath: '/jobs', user: getCachedUserHint() });

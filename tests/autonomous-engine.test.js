@@ -22,9 +22,9 @@ import { sanitizePublicUrl, isPrivateOrUnsafeHost, detectPromptInjectionSignals,
 import { DEFAULT_RECRUITMENT_SOURCES, seedDefaultSources, claimDueSources, recordSourceRunAndRelease } from '../functions/_shared/automation/sourceRegistry.js';
 import { classifyLifecycleEvent, registerDiscoveredDocument, crawlSingleSource } from '../functions/_shared/automation/lifecycleMonitor.js';
 import { validateExtractionPayload } from '../functions/_shared/automation/validator.js';
-import { extractWithGemini } from '../functions/_shared/automation/geminiService.js';
+import { extractWithGemini, logAiUsage } from '../functions/_shared/automation/geminiService.js';
 import { publishExtractedRecord } from '../functions/_shared/automation/publisher.js';
-import { recoverStuckJobs, runAutonomousPipelineTick, dispatchTargetedAutomationPush } from '../functions/_shared/automation/pipeline.js';
+import { recoverStuckJobs, claimPendingExtractionJobs, runAutonomousPipelineTick, dispatchTargetedAutomationPush } from '../functions/_shared/automation/pipeline.js';
 import { encryptPushToken } from '../functions/_shared/notificationProviders.js';
 
 const baseProfile = {
@@ -676,6 +676,50 @@ test('Scenarios 17-32: End-to-End Autonomous Engine, Gemini Validation, Deduplic
     assert.equal(totalJobs, 2, 'Lifecycle updates must NEVER create duplicate job listings');
     const totalRevisions = Number((await db.query('SELECT COUNT(*)::int AS cnt FROM recruitment_revisions')).rows[0].cnt);
     assert.ok(totalRevisions >= 4, 'Revisions history must preserve every update');
+
+    // Verify Cloudflare Workers Free-tier subrequest bounding & robots cache on crowded listings
+    let budgetRobotsFetches = 0;
+    let budgetDocFetches = 0;
+    const bulkLinks = Array.from({ length: 18 }, (_, i) => `<a href="https://www.isro.gov.in/careers/advt-${i + 10}-2026.pdf">ISRO Recruitment Scientist ${i + 10} 2026</a>`).join('');
+    const budgetFetcher = async (u) => {
+      const s = String(u);
+      if (s.endsWith('/robots.txt')) {
+        budgetRobotsFetches++;
+        return new Response('User-agent: *\nAllow: /', { status: 200 });
+      }
+      if (s === 'https://www.isro.gov.in/Careers.html') {
+        return new Response(`<html><body>${bulkLinks}</body></html>`, { status: 200, headers: { 'content-type': 'text/html' } });
+      }
+      budgetDocFetches++;
+      return new Response('%PDF-1.4\nNotice', { status: 200, headers: { 'content-type': 'application/pdf' } });
+    };
+    const bulkOutcome = await crawlSingleSource(env, { ...isroSource, last_etag: '', last_modified: '' }, {
+      fetcher: budgetFetcher,
+      triggerType: 'CRON',
+      limit: 6,
+      deferDocumentFetch: true,
+    });
+    assert.equal(bulkOutcome.new_documents, 6);
+    assert.equal(budgetDocFetches, 0, 'Batch discovery must defer per-document fetches to keep Worker subrequests < 50');
+    assert.ok(budgetRobotsFetches <= 1, 'robots.txt must be cached per origin during crawl');
+
+    // Verify claimPendingExtractionJobs strictly respects LIMIT even with many equally-prioritized PENDING rows
+    const claimedOne = await claimPendingExtractionJobs(env, { limit: 1 });
+    assert.equal(claimedOne.length, 1, 'Materialized CTE claim must never claim more rows than requested limit');
+
+    // Verify AI usage logging inserts cleanly without parameter mismatch
+    await logAiUsage(env, {
+      extraction_job_id: 'EXJ_LOGTEST',
+      model_id: 'gemini-2.5-flash-lite',
+      prompt_tokens: 150,
+      candidate_tokens: 60,
+      total_tokens: 210,
+      http_status: 200,
+      latency_ms: 350,
+      status: 'SUCCESS',
+    });
+    const usageCount = Number((await db.query("SELECT COUNT(*)::int AS cnt FROM ai_usage_logs WHERE extraction_job_id = 'EXJ_LOGTEST'")).rows[0].cnt);
+    assert.equal(usageCount, 1);
 
     // Verify full pipeline runner executes cleanly without crashing when gated/enabled
     const tick = await runAutonomousPipelineTick(env, { phase: 'retry', bypassEnabledCheck: true });

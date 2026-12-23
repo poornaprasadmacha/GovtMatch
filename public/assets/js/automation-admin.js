@@ -3,8 +3,8 @@
  * Overview, Source Registry, Extraction Review, Matching Tester, and Free-Tier Settings.
  */
 
-import { apiRequest } from './api.js?v=20261230c';
-import { esc, formatDate, showToast } from './utils.js?v=20261230c';
+import { apiRequest } from './api.js?v=20261231a';
+import { esc, formatDate, showToast } from './utils.js?v=20261231a';
 
 export async function renderRecruitmentAutomation(root) {
   let activeTab = 'overview';
@@ -218,16 +218,26 @@ export async function renderRecruitmentAutomation(root) {
     panel.querySelectorAll('.scan-src-btn').forEach((btn) => {
       btn.onclick = async () => {
         btn.disabled = true;
-        const out = await apiRequest('/api/admin/automation/sources', { method: 'POST', body: JSON.stringify({ action: 'scanNow', source_id: btn.dataset.id }) });
-        showToast(out.message || 'Source scanned.', 'success');
-        renderSourcesPanel(panel);
+        try {
+          const out = await apiRequest('/api/admin/automation/sources', { method: 'POST', body: JSON.stringify({ action: 'scanNow', source_id: btn.dataset.id }) });
+          showToast(out.message || 'Source scanned.', 'success');
+          renderSourcesPanel(panel);
+        } catch (err) {
+          showToast(err.message, 'error');
+        } finally {
+          btn.disabled = false;
+        }
       };
     });
     panel.querySelectorAll('.toggle-src-btn').forEach((btn) => {
       btn.onclick = async () => {
-        const out = await apiRequest('/api/admin/automation/sources', { method: 'POST', body: JSON.stringify({ action: 'toggleActive', source_id: btn.dataset.id }) });
-        showToast(out.message || 'Updated.', 'success');
-        renderSourcesPanel(panel);
+        try {
+          const out = await apiRequest('/api/admin/automation/sources', { method: 'POST', body: JSON.stringify({ action: 'toggleActive', source_id: btn.dataset.id }) });
+          showToast(out.message || 'Updated.', 'success');
+          renderSourcesPanel(panel);
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
       };
     });
   }
@@ -294,32 +304,54 @@ export async function renderRecruitmentAutomation(root) {
 
     panel.querySelectorAll('.retry-ext-btn').forEach((b) => {
       b.onclick = async () => {
-        const out = await apiRequest('/api/admin/automation/extractions', { method: 'POST', body: JSON.stringify({ action: 'retry', extraction_job_id: b.dataset.id, run_now: true }) });
-        showToast(out.message || 'Retried.', 'success');
-        renderExtractionsPanel(panel);
+        b.disabled = true;
+        try {
+          const out = await apiRequest('/api/admin/automation/extractions', { method: 'POST', body: JSON.stringify({ action: 'retry', extraction_job_id: b.dataset.id, run_now: true }) });
+          showToast(out.message || 'Retried.', 'success');
+          renderExtractionsPanel(panel);
+        } catch (err) {
+          showToast(err.message, 'error');
+        } finally {
+          b.disabled = false;
+        }
       };
     });
     panel.querySelectorAll('.save-ext-btn').forEach((b) => {
       b.onclick = async () => {
-        const jsonVal = panel.querySelector(`.ext-json-editor[data-id="${b.dataset.id}"]`).value;
-        const out = await apiRequest('/api/admin/automation/extractions', { method: 'POST', body: JSON.stringify({ action: 'saveEdits', extraction_result_id: b.dataset.id, extracted_json: jsonVal }) });
-        showToast(out.message || 'Saved.', 'success');
-        renderExtractionsPanel(panel);
+        try {
+          const jsonVal = panel.querySelector(`.ext-json-editor[data-id="${b.dataset.id}"]`).value;
+          const out = await apiRequest('/api/admin/automation/extractions', { method: 'POST', body: JSON.stringify({ action: 'saveEdits', extraction_result_id: b.dataset.id, extracted_json: jsonVal }) });
+          showToast(out.message || 'Saved.', 'success');
+          renderExtractionsPanel(panel);
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
       };
     });
     panel.querySelectorAll('.approve-ext-btn').forEach((b) => {
       b.onclick = async () => {
-        const jsonVal = panel.querySelector(`.ext-json-editor[data-id="${b.dataset.id}"]`).value;
-        const out = await apiRequest('/api/admin/automation/extractions', { method: 'POST', body: JSON.stringify({ action: 'approvePublish', extraction_result_id: b.dataset.id, extracted_json: jsonVal }) });
-        showToast(out.message || 'Published.', 'success');
-        renderExtractionsPanel(panel);
+        b.disabled = true;
+        try {
+          const jsonVal = panel.querySelector(`.ext-json-editor[data-id="${b.dataset.id}"]`).value;
+          const out = await apiRequest('/api/admin/automation/extractions', { method: 'POST', body: JSON.stringify({ action: 'approvePublish', extraction_result_id: b.dataset.id, extracted_json: jsonVal }) });
+          showToast(out.message || 'Published.', 'success');
+          renderExtractionsPanel(panel);
+        } catch (err) {
+          showToast(err.message, 'error');
+        } finally {
+          b.disabled = false;
+        }
       };
     });
     panel.querySelectorAll('.reject-ext-btn').forEach((b) => {
       b.onclick = async () => {
-        await apiRequest('/api/admin/automation/extractions', { method: 'POST', body: JSON.stringify({ action: 'reject', extraction_result_id: b.dataset.id }) });
-        showToast('Extraction rejected.', 'success');
-        renderExtractionsPanel(panel);
+        try {
+          await apiRequest('/api/admin/automation/extractions', { method: 'POST', body: JSON.stringify({ action: 'reject', extraction_result_id: b.dataset.id }) });
+          showToast('Extraction rejected.', 'success');
+          renderExtractionsPanel(panel);
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
       };
     });
   }
@@ -377,38 +409,46 @@ export async function renderRecruitmentAutomation(root) {
 
     document.getElementById('auto-match-test-form').onsubmit = async (e) => {
       e.preventDefault();
-      let extra = {};
-      const raw = document.getElementById('mt-payload').value.trim();
-      if (raw) extra = JSON.parse(raw);
-      const out = await apiRequest('/api/admin/automation/matching', {
-        method: 'POST',
-        body: JSON.stringify({
-          action: 'testProfile',
-          job_id: document.getElementById('mt-job').value,
-          user_email: document.getElementById('mt-email').value.trim(),
-          ...extra,
-        }),
-      });
-      const r = out.data || {};
-      document.getElementById('mt-output').innerHTML = `
-        <div class="card card--compact" style="background:var(--bg-subtle);">
-          <div><strong>Overall Status:</strong> <span class="badge">${esc(r.status_label || r.overall_status)}</span></div>
-          <div style="margin-top:6px;"><strong>Explanation:</strong> ${esc(r.explanation || '')}</div>
-          ${r.applicable_qualification_pathway ? `<div><strong>Pathway:</strong> ${esc(r.applicable_qualification_pathway)}</div>` : ''}
-          ${r.experience_calculation ? `<div><strong>Experience Calculated:</strong> ${esc(r.experience_calculation.total_months)} months</div>` : ''}
-          <ul style="margin:6px 0 0 18px;font-size:0.8125rem;">
-            ${(r.rule_results || []).map((c) => `<li><strong>${esc(c.criterion)} [${esc(c.status)}]:</strong> ${esc(c.reason)}</li>`).join('')}
-          </ul>
-        </div>
-      `;
+      try {
+        let extra = {};
+        const raw = document.getElementById('mt-payload').value.trim();
+        if (raw) extra = JSON.parse(raw);
+        const out = await apiRequest('/api/admin/automation/matching', {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'testProfile',
+            job_id: document.getElementById('mt-job').value,
+            user_email: document.getElementById('mt-email').value.trim(),
+            ...extra,
+          }),
+        });
+        const r = out.data || {};
+        document.getElementById('mt-output').innerHTML = `
+          <div class="card card--compact" style="background:var(--bg-subtle);">
+            <div><strong>Overall Status:</strong> <span class="badge">${esc(r.status_label || r.overall_status)}</span></div>
+            <div style="margin-top:6px;"><strong>Explanation:</strong> ${esc(r.explanation || '')}</div>
+            ${r.applicable_qualification_pathway ? `<div><strong>Pathway:</strong> ${esc(r.applicable_qualification_pathway)}</div>` : ''}
+            ${r.experience_calculation ? `<div><strong>Experience Calculated:</strong> ${esc(r.experience_calculation.total_months)} months</div>` : ''}
+            <ul style="margin:6px 0 0 18px;font-size:0.8125rem;">
+              ${(r.rule_results || []).map((c) => `<li><strong>${esc(c.criterion)} [${esc(c.status)}]:</strong> ${esc(c.reason)}</li>`).join('')}
+            </ul>
+          </div>
+        `;
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
     };
 
     document.getElementById('mt-recalc-btn').onclick = async () => {
       const jobId = document.getElementById('mt-job').value;
       if (!jobId) return showToast('Select a job post first.', 'error');
-      const out = await apiRequest('/api/admin/automation/matching', { method: 'POST', body: JSON.stringify({ action: 'recalculateJob', job_id: jobId }) });
-      showToast(out.message || 'Recalculated.', 'success');
-      renderMatchingPanel(panel);
+      try {
+        const out = await apiRequest('/api/admin/automation/matching', { method: 'POST', body: JSON.stringify({ action: 'recalculateJob', job_id: jobId }) });
+        showToast(out.message || 'Recalculated.', 'success');
+        renderMatchingPanel(panel);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
     };
   }
 

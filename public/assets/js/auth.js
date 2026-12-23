@@ -4,13 +4,13 @@
  * third-party tokens and cookie lifecycles stay encapsulated away from UI views.
  */
 
-import { apiRequest, getConfig, readSwrCache, writeSwrCache, removeSwrCache } from './api.js?v=20261230c';
+import { apiRequest, getConfig, readSwrCache, writeSwrCache, removeSwrCache } from './api.js?v=20261231a';
 import {
   loadAuthProvider,
   prefetchAuthProvider,
   mountFirstPartyAuthForm,
   mountLegacyGoogleButton,
-} from './auth-provider.js?v=20261230c';
+} from './auth-provider.js?v=20261231a';
 
 const USER_HINT_KEY = 'gm_user_hint_v1';
 const USER_HINT_MAX_AGE_MS = 5 * 60 * 1000;
@@ -53,14 +53,14 @@ export async function getSessionState(signal = AbortSignal.timeout?.(15000)) {
 export async function logoutUser(redirectTo = '/login') {
   try {
     if (localStorage.getItem('gm_push_device_v1') === '1') {
-      await (await import('./push-notifications.js?v=20261230c')).forgetLocalDevice();
+      await (await import('./push-notifications.js?v=20261231a')).forgetLocalDevice();
     }
   } catch {}
   removeSwrCache(USER_HINT_KEY);
   try {
     await apiRequest('/api/auth/logout', { method: 'POST' });
   } catch {
-    const { showToast } = await import('./utils.js?v=20261230c');
+    const { showToast } = await import('./utils.js?v=20261231a');
     showToast('Couldn\u2019t sign out. Check your connection and try again.', 'error');
     return;
   }

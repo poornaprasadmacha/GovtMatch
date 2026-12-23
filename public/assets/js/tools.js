@@ -3,7 +3,7 @@
  * Pure client-side calculators (zero PII stored, instant execution).
  */
 
-import { esc } from './utils.js?v=20261230c';
+import { esc } from './utils.js?v=20261231a';
 
 function parseIsoDate(s) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(s || ''))) return null;

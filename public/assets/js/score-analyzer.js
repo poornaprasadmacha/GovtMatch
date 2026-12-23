@@ -1,10 +1,10 @@
-import { apiRequest } from './api.js?v=20261230c';
-import { getCachedUserHint } from './auth.js?v=20261230c';
-import { mountPublicShell, mountUserShell } from './components.js?v=20261230c';
-import { logoutUser, requireUserSession } from './auth.js?v=20261230c';
-import { esc, showToast } from './utils.js?v=20261230c';
-import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261230c';
-import { downloadScorecardPng } from './cbt-scorecard-image.js?v=20261230c';
+import { apiRequest } from './api.js?v=20261231a';
+import { getCachedUserHint } from './auth.js?v=20261231a';
+import { mountPublicShell, mountUserShell } from './components.js?v=20261231a';
+import { logoutUser, requireUserSession } from './auth.js?v=20261231a';
+import { esc, showToast } from './utils.js?v=20261231a';
+import { analyzeLocalResponseSheet } from './offline-response-sheet.js?v=20261231a';
+import { downloadScorecardPng } from './cbt-scorecard-image.js?v=20261231a';
 
 const ACCESS_KEY = 'gm_exam_access_v1';
 let session = { authenticated: false, user: null };

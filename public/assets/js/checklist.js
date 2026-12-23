@@ -1,4 +1,4 @@
-import { esc } from './utils.js?v=20261230c';
+import { esc } from './utils.js?v=20261231a';
 
 function verdict(status) {
   if(status==='ELIGIBLE') return '<span class="post-result pass">Eligible</span>';

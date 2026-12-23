@@ -18,7 +18,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   }
 
   const phase = new URL(request.url).searchParams.get('phase') || 'all';
-  if (!['all', 'discover', 'extract', 'retry'].includes(phase)) {
+  if (!['all', 'discover', 'extract', 'retry', 'audit'].includes(phase)) {
     return privateJson({ error: 'INVALID_PHASE' }, 400);
   }
 

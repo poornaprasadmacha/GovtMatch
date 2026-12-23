@@ -518,13 +518,10 @@ export async function upsertRecruitmentSource(env, payload = {}) {
  */
 export async function claimDueSources(env, { maxSources = 6, leaseOwner = crypto.randomUUID(), leaseMinutes = 5 } = {}) {
   const safeMax = Math.max(1, Math.min(25, Number(maxSources) || 6));
+  // Use a MATERIALIZED CTE so PostgreSQL materializes LIMIT $3 once before updating rows.
   const res = await sqlQuery(
     env,
-    `UPDATE recruitment_sources
-     SET lease_owner = $1,
-         lease_until = now() + ($2::int * INTERVAL '1 minute'),
-         updated_at = now()
-     WHERE source_id IN (
+    `WITH claimed AS MATERIALIZED (
        SELECT source_id
        FROM recruitment_sources
        WHERE active = TRUE
@@ -533,11 +530,17 @@ export async function claimDueSources(env, { maxSources = 6, leaseOwner = crypto
        ORDER BY CASE priority
          WHEN 'CRITICAL' THEN 0 WHEN 'HIGH' THEN 1 WHEN 'NORMAL' THEN 2 WHEN 'LOW' THEN 3 ELSE 4 END,
          next_check_at ASC, source_id ASC
-       LIMIT $3
+       LIMIT $3::int
        FOR UPDATE SKIP LOCKED
      )
-     AND (lease_until IS NULL OR lease_until < now())
-     RETURNING *`,
+     UPDATE recruitment_sources AS s
+     SET lease_owner = $1,
+         lease_until = now() + ($2::int * INTERVAL '1 minute'),
+         updated_at = now()
+     FROM claimed
+     WHERE s.source_id = claimed.source_id
+       AND (s.lease_until IS NULL OR s.lease_until < now())
+     RETURNING s.*`,
     [leaseOwner, Math.max(1, Number(leaseMinutes) || 5), safeMax]
   );
   return res.rows || [];

@@ -1,5 +1,5 @@
-import { apiRequest } from './api.js?v=20261230c';
-import { esc, showToast } from './utils.js?v=20261230c';
+import { apiRequest } from './api.js?v=20261231a';
+import { esc, showToast } from './utils.js?v=20261231a';
 const types={NEW_JOB:'New jobs',DEADLINE:'Application deadlines',CORRECTION:'Correction windows',ADMIT_CARD:'Admit cards',EXAM_DATE:'Exam dates',ANSWER_KEY:'Answer keys',RESULT:'Results',SHORTLIST:'Shortlists',DOCUMENT_VERIFICATION:'Document verification',INTERVIEW:'Interviews',ANNOUNCEMENT:'Official announcements',OTHER:'Other updates'};
 const parse=v=>{try { const a=JSON.parse(v || '[]');return Array.isArray(a)?a:[]; } catch {return [];}};
 const selected=name=>[...document.querySelectorAll('input[name="'+name+'"]:checked')].map(x=>x.value);
@@ -30,7 +30,7 @@ export async function mountNotificationPreferences(root,config,read=apiRequest) 
     if (!('Notification' in window) || !('serviceWorker' in navigator) || !window.isSecureContext) throw new Error('Push is unavailable in this browser.');
     if (Notification.permission==='denied') throw new Error('Notifications are blocked in browser settings.');
     if (Notification.permission!=='granted' && await Notification.requestPermission()!=='granted') throw new Error('Notification permission was not granted.');
-    return import('./push-notifications.js?v=20261230c');
+    return import('./push-notifications.js?v=20261231a');
   }
   root.querySelector('#np-device')?.addEventListener('click',async()=>{
     try {
@@ -51,7 +51,7 @@ export async function mountNotificationPreferences(root,config,read=apiRequest) 
       if (values.push && !savedPush) mod=await connectDevice();
       await apiRequest('/api/user/notification-preferences',{method:'PUT',body:JSON.stringify(values)});
       if (mod) await mod.registerDevice();
-      if (!values.push) { const m=await import('./push-notifications.js?v=20261230c'); await m.forgetLocalDevice(); }
+      if (!values.push) { const m=await import('./push-notifications.js?v=20261231a'); await m.forgetLocalDevice(); }
       savedPush=values.push; showToast('Preferences saved.','success');
     } catch(err) { showToast(err.message,'error'); }
   });
