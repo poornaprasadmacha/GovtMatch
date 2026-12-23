@@ -4,7 +4,7 @@ import { evaluateCandidateForJob } from '../../_shared/eligibility.js';
 import { getEdgeCachedResponse, putEdgeCachedResponse } from '../../_shared/edgeCache.js';
 import { getCachedPublicJobs, getCachedUserProfileBundle } from '../../_shared/dataCache.js';
 import { enrichJobForSeo } from '../../_shared/jobMatcher.js';
-
+import { isJobVisibleToCandidate } from '../../_shared/departmental.js';
 import { filterJobListings } from '../../_shared/jobFilters.js';
 
 export async function onRequestGet({ request, env, waitUntil }) {
@@ -43,6 +43,9 @@ export async function onRequestGet({ request, env, waitUntil }) {
     filters.delete('eligible_only');
   }
   jobs = filterJobListings(jobs.map(raw => enrichJobForSeo(raw, env, todayStr)), filters);
+  if (profileBundle?.profile) {
+    jobs = jobs.filter((j) => isJobVisibleToCandidate(j, profileBundle.profile, profileBundle.experience || []));
+  }
   jobs = jobs.map((j, index) => {
     let eligibility = null;
     if (profileBundle?.profile && (personalised || (index >= (page - 1) * limit && index < page * limit))) {

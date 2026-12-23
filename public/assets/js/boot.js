@@ -14,7 +14,7 @@ import {
   safeNext,
   showSessionProblem,
   logoutUser,
-} from './auth.js?v=20261231a';
+} from './auth.js?v=20261231c';
 import { initPwa } from './pwa.js?v=20261231a';
 import { showToast } from './utils.js?v=20261231a';
 
@@ -26,7 +26,7 @@ const page = bootTag?.dataset.page || '';
 async function boot() {
   document.addEventListener('input', async event => {
     if (event.target.matches?.('[data-find-stream]')) {
-      const {searchStreams}=await import('./streams.js');
+      const {searchStreams}=await import('./streams.js?v=20261231c');
       searchStreams(event.target);
     }
   });
@@ -44,10 +44,10 @@ async function boot() {
     if (main) main.style.visibility = '';
     await initHomepage(session);
   } else if (page === 'jobs') {
-    const { initJobsListing } = await import('./jobs.js?v=20261231a');
+    const { initJobsListing } = await import('./jobs.js?v=20261231c');
     await initJobsListing();
   } else if (page === 'job') {
-    const { initJobDetails } = await import('./jobs.js?v=20261231a');
+    const { initJobDetails } = await import('./jobs.js?v=20261231c');
     await initJobDetails();
   } else if (page === 'login' || page === 'signup') {
     const accessPath = page === 'signup' ? '/signup' : '/login';
@@ -90,7 +90,7 @@ async function boot() {
       });
     }
   } else if (document.getElementById('app-topbar') && page !== 'updates') {
-    const { initAccountNavigation } = await import('./account-navigation.js?v=20261231a');
+    const { initAccountNavigation } = await import('./account-navigation.js?v=20261231c');
     await initAccountNavigation();
   } else if (page === 'score-analyzer') {
     await import('./answer-key-calculator.js?v=20261231a');
@@ -239,7 +239,7 @@ async function boot() {
       if (s.authenticated && eligBox?.dataset.jobId) {
         const userId = s.user?.user_id || '';
         const jobId = eligBox.dataset.jobId;
-        const { mountChecklist, readLocalAnalysis } = await import('./checklist.js?v=20261231b');
+        const { mountChecklist, readLocalAnalysis } = await import('./checklist.js?v=20261231c');
         const cached = readLocalAnalysis(userId, jobId);
         if (cached?.evaluation?.overall_status) {
           mountChecklist(eligBox, cached.evaluation, document, { userId, jobId });

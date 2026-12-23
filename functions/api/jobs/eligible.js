@@ -3,6 +3,7 @@ import { jsonResponse } from '../../_shared/security.js';
 import { requireAuth } from '../../_shared/authMiddleware.js';
 import { getCachedDashboardSummary } from '../../_shared/dataCache.js';
 import { evaluateCandidateForJob, OVERALL_STATUS } from '../../_shared/eligibility.js';
+import { isJobVisibleToCandidate } from '../../_shared/departmental.js';
 
 export async function onRequestGet({ request, env, waitUntil }) {
   const auth = await requireAuth(request, env);
@@ -13,7 +14,11 @@ export async function onRequestGet({ request, env, waitUntil }) {
   const isPremium = Boolean(auth.actor.is_premium || profileBundle?.subscription?.is_active);
 
   const today = todayIstDateStr();
-  const evaluated = (jobs || []).filter(job => ['OPEN','CLOSING_SOON','OPENING_SOON'].includes(computeApplicationStatus(job, today))).map((job) => {
+  const profileObj = profileBundle?.profile || {};
+  const expList = profileBundle?.experience || [];
+  const evaluated = (jobs || [])
+    .filter(job => ['OPEN','CLOSING_SOON','OPENING_SOON'].includes(computeApplicationStatus(job, today)) && isJobVisibleToCandidate(job, profileObj, expList))
+    .map((job) => {
     const evalResult = evaluateCandidateForJob({
       userId: auth.actor.user_id,
       profile: profileBundle?.profile || {},

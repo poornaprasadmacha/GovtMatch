@@ -205,10 +205,46 @@ test('inline eligibility verdicts and local Analysis card follow strict clarity 
     assert.match(heroVerdict.innerHTML, /verdict-inline--eligible">Eligible<\/span>/);
     assert.match(postVerdict0.innerHTML, /post-result pass">Eligible<\/span>/);
     assert.match(postVerdict1.innerHTML, /post-result fail">Not eligible<\/span>/);
-    assert.match(box.innerHTML, /Eligibility Analysis/);
-    assert.doesNotMatch(box.innerHTML, /Your checklist|AI generated|AI Powered/i);
-    assert.match(listEl.innerHTML, /B\.Tech CSE/);
+    assert.match(box.innerHTML, /<span class="analysis-card__title">Eligibility Analysis<\/span>/);
+    assert.doesNotMatch(box.innerHTML, /<h[1-6]|Your checklist|AI generated|AI Powered|Did this analysis help|<\/footer>/i);
+    assert.match(listEl.innerHTML, /class="pass"[\s\S]*<strong>Qualification:<\/strong>[\s\S]*B\.Tech CSE/);
+    assert.doesNotMatch(listEl.innerHTML, /Other conditions|Check the official notice/i);
     assert.ok(readLocalAnalysis('U_1', 'JOB_1'));
+
+    // Checks compact card shows green ticks for PASSED Age/Qualification/Experience, red cross for FAILED, and strips Other conditions
+    const box2 = {
+      dataset: { jobId: 'JOB_2' },
+      innerHTML: '',
+      classList: { add() { throw new Error('must not add profile-checks'); } },
+      querySelector(sel) {
+        if (sel === '.analysis-card__header') return toggleBtn;
+        if (sel === '.analysis-card__body') return bodyEl;
+        if (sel === '.analysis-card__list') return listEl;
+        return null;
+      },
+      querySelectorAll() { return []; },
+    };
+    mountChecklist(box2, {
+      overall_status: 'NOT_ELIGIBLE',
+      selected_post: 0,
+      posts: [{
+        name: 'DGM Incident Response',
+        status: 'NOT_ELIGIBLE',
+        rows: [],
+        categories: [],
+        checks: [
+          { criterion: 'Age', status: 'PASSED', reason: 'Age on 2026-11-30 is 40y.' },
+          { criterion: 'Education', status: 'PASSED', reason: 'B.Tech · CSE' },
+          { criterion: 'Experience', status: 'FAILED', reason: '15 years required · 24 qualifying months in your profile.' },
+          { criterion: 'Other conditions', status: 'NEEDS_VERIFICATION', reason: 'Check the official notice.' },
+        ],
+      }],
+    }, root, { userId: 'U_1', jobId: 'JOB_2' });
+    assert.match(listEl.innerHTML, /<li class="pass">.*<strong>Age:<\/strong>/);
+    assert.match(listEl.innerHTML, /<li class="pass">.*<strong>Qualification:<\/strong>/);
+    assert.match(listEl.innerHTML, /<li class="fail">.*<strong>Experience:<\/strong>/);
+    assert.doesNotMatch(listEl.innerHTML, /Other conditions|Check the official notice/);
+    assert.match(fs.readFileSync('public/assets/css/jobs.css', 'utf8'), /\.analysis-card__list\s*\{[^}]*gap:\s*4px/);
 
     // When status is uncertain, show nothing near Contractual or post headers
     mountChecklist(box, {

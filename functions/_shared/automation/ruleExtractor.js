@@ -6,6 +6,8 @@
 
 import { stripHtmlNoise, detectPromptInjectionSignals } from './security.js';
 import { extractAdvertisementHint } from './lifecycleMonitor.js';
+import { inferExperienceSpec, inferAgeSpec } from '../../../public/assets/js/streams.js';
+import { extractDepartmentalRestriction } from '../departmental.js';
 
 const MONTHS = {
   jan: '01', january: '01', feb: '02', february: '02', mar: '03', march: '03',
@@ -59,6 +61,15 @@ export function runRuleBasedExtraction({ document, source, htmlOrText, isPdf = f
   const examDate = labeledDate(cleanText, /(?:date\s+of\s+exam(?:ination)?|exam(?:ination)?\s+(?:date|scheduled\s+on))\s*[:-]?\s*([^\n.;]{6,40})/i);
   const vacMatch = /\btotal\s+vacanc(?:y|ies)\s*[:-]?\s*(\d{1,6})\b/i.exec(cleanText);
   const ageMatch = /\bage\s*(?:limit)?\s*[:-]?\s*(\d{2})\s*(?:to|-|–)\s*(\d{2})\s*years\b/i.exec(cleanText);
+  const ageSpec = inferAgeSpec(cleanText);
+  const expSpec = inferExperienceSpec(cleanText);
+  const deptRestriction = extractDepartmentalRestriction({
+    job_title: title,
+    qualification_summary: cleanText.slice(0, 500),
+    organisation_name: source?.organisation_name || '',
+    organisation_abbr: source?.abbreviation || '',
+    department: source?.ministry_department || '',
+  });
 
   const isSimpleUpdate = document?.document_type === 'UPDATE' && [
     'Admit card', 'Hall ticket', 'Examination schedule', 'Examination postponement',
@@ -107,7 +118,7 @@ export function runRuleBasedExtraction({ document, source, htmlOrText, isPdf = f
       application_end_time: '23:59',
       fee_payment_deadline: null,
       qualification_cutoff_date: null,
-      age_cutoff_date: null,
+      age_cutoff_date: ageSpec.age_cutoff_date || null,
       experience_cutoff_date: null,
       correction_start_date: null,
       correction_end_date: null,
@@ -132,13 +143,23 @@ export function runRuleBasedExtraction({ document, source, htmlOrText, isPdf = f
           job_location: source?.state || 'All India',
           vacancies: { notes: 'Extracted by rule parser pending detailed verification.' },
           education: { original_wording: 'Verify exact educational qualification in official notice.' },
-          experience: { original_wording: null },
-          age: {
-            minimum_age: ageMatch ? Number(ageMatch[1]) : null,
-            maximum_age: ageMatch ? Number(ageMatch[2]) : null,
-            age_cutoff_date: null,
+          experience: {
+            mandatory: expSpec.min_experience_months > 0,
+            freshers_eligible: expSpec.freshers_eligible || expSpec.min_experience_months === 0,
+            min_experience_months: expSpec.min_experience_months,
+            post_qualification_only: expSpec.post_qualification_only,
+            required_domains: expSpec.allowed_domains,
+            original_wording: null,
           },
-          additional_eligibility: {},
+          age: {
+            minimum_age: ageMatch ? Number(ageMatch[1]) : ageSpec.minimum_age,
+            maximum_age: ageMatch ? Number(ageMatch[2]) : ageSpec.maximum_age,
+            age_cutoff_date: ageSpec.age_cutoff_date || null,
+          },
+          additional_eligibility: {
+            departmental_only: deptRestriction.departmental_only,
+            eligible_departments: deptRestriction.eligible_departments,
+          },
           salary_benefits: {},
           application_fee: {},
           selection_process: { stages: [], exam_pattern: {} },

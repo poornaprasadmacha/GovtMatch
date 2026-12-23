@@ -3,7 +3,7 @@ import { getCachedUserHint, getSessionState, logoutUser, showSessionProblem } fr
 import { mountUserShell } from './components.js?v=20261231a';
 
 const dashboard = () => import('./dashboard.js?v=20261231a');
-const profile = () => import('./profile.js?v=20261231a');
+const profile = () => import('./profile.js?v=20261231c');
 const membership = () => import('./payments.js?v=20261231a');
 const pages = new Map([
   ['/dashboard', { key: 'dashboard', load: dashboard, init: 'initDashboard', data: ['/api/dashboard'] }],
@@ -13,7 +13,7 @@ const pages = new Map([
   ['/applications', { key: 'applications', load: profile, init: 'initApplicationsPage', data: ['/api/applications'], config: true }],
   ['/calendar', { key: 'calendar', load: () => import('./calendar.js?v=20261231a'), init: 'initCalendarPage', data: ['/api/dashboard'] }],
   ['/membership', { key: 'membership', load: membership, init: 'initMembershipPage', data: ['/api/subscription', '/api/payments/history'] }],
-  ['/onboarding', { key: 'profile', load: () => import('./onboarding.js?v=20261231a'), init: 'initOnboarding', data: ['/api/user/profile'], config: true }],
+  ['/onboarding', { key: 'profile', load: () => import('./onboarding.js?v=20261231c'), init: 'initOnboarding', data: ['/api/user/profile'], config: true }],
   ['/preferences', { key: 'preferences', load: profile, init: 'initPreferencesPage', data: ['/api/user/notification-preferences'], config: true }],
   ['/my-exam-scores', { key: 'exam-scores', load: () => import('./score-analyzer.js?v=20261231a'), init: 'initMyExamScores', data: ['/api/user/exam-analysis', '/api/exam-analysis/subscriptions'] }],
 ]);

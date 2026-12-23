@@ -69,7 +69,7 @@ export function renderProfileWorkspace(data = {}, { sessionUser = {}, showInstal
     profile.pwbd_status === 'YES' && (profile.disability_category ? `PwBD (${profile.disability_category})` : 'PwBD'),
     profile.ex_serviceman === 'YES' && 'Ex-Serviceman',
     profile.government_employee === 'YES' && 'Govt Employee',
-    profile.departmental_candidate === 'YES' && 'Departmental',
+    profile.departmental_candidate === 'YES' && (profile.other_conditions?.department ? `Departmental (${profile.other_conditions.department})` : 'Departmental'),
   ].filter(Boolean);
 
   const personalParts = [

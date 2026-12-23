@@ -37,12 +37,99 @@ export function streamsOf(job) {
   } catch { return []; }
 }
 
-// Only structured requirements can decide eligibility. Text-only durations are review prompts.
-export function experienceHint(note='') {
-  const match=String(note).match(/(?:^|[.;]\s*)(?:(?:at least|minimum(?: of)?)\s+)?(\d+|one|two|three|four|five|six|seven|eight|nine|ten|fifteen)\s+(years?|yrs?|months?)\s+(?:of\s+)?(?:(?:relevant|working|post-qualification|professional|qualifying|related|academic|supervisory|research|legal|management-level|finance|administrative)\s+){0,4}experience\b/i);
-  if(!match) return null;
-  const n=Number(match[1]) || ({one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,fifteen:15})[match[1].toLowerCase()];
-  return n * (/^month/i.test(match[2])?1:12);
+const WORD_NUMS = {
+  half: 0.5, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
+  ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
+  seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20,
+};
+
+const EXP_EXCLUDED = /\b(?:age|contract|term|bond|probation|degree|diploma|course|study|training|relaxation|years?\s+(?:old|of\s+age))\b/i;
+
+export function experienceHint(note = '') {
+  const sentences = String(note || '').split(/[.;\n]+/).map((s) => s.trim()).filter(Boolean);
+  for (const s of sentences) {
+    if (EXP_EXCLUDED.test(s) && !/\b(?:experience|officer\s+service|managing)\b/i.test(s)) continue;
+    const match = s.match(/(?:^|\b(?:at least|minimum(?: of)?|with|check|requiring)\s+)?(\d+|half|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)\s+(years?|yrs?|months?)\s+(?:(?:of\s+)?(?:[\w,&/-]+\s+){0,7}(?:experience|officer\s+service|service\s+experience)|(?:in|managing)\s+(?:[a-z][\w\s,&/-]{2,60}))/i);
+    if (!match) continue;
+    if (/^\d+\s+to\s+\d+\s+years?$/i.test(s)) continue;
+    if (/\b(?:age|up to)\s+\d+\s+years?\b/i.test(s) && !/\bexperience\b/i.test(match[0])) continue;
+    const n = Number(match[1]) || WORD_NUMS[match[1].toLowerCase()];
+    if (!n || n > 35 && !/^month/i.test(match[2])) continue;
+    return Math.round(n * (/^month/i.test(match[2]) ? 1 : 12));
+  }
+  return null;
+}
+
+const DOMAIN_HINTS = [
+  { re: /\b(?:information security|cyber\s*security|infosec|incident response)\b/i, domains: ['Information Security', 'Cyber Security', 'Cybersecurity', 'Incident Response', 'IT Security'] },
+  { re: /\b(?:linux(?:\s+systems?)?|systems?\s+admin|network(?:ing)?|cloud\s+infrastructure)\b/i, domains: ['Linux Administration', 'Systems Administration', 'Networking', 'IT Infrastructure', 'IT'] },
+  { re: /\bandroid\b/i, domains: ['Android', 'Mobile Development', 'Software Development', 'IT'] },
+  { re: /\b(?:software\s+(?:engineering|development)|programming|full[- ]stack)\b/i, domains: ['Software Engineering', 'Software Development', 'Software', 'IT'] },
+  { re: /\b(?:accounts|finance|audit|taxation|budget\s+work)\b/i, domains: ['Accounts', 'Finance', 'Audit', 'Taxation'] },
+  { re: /\b(?:banking|eligible bank|officer service)\b/i, domains: ['Banking', 'Finance'] },
+  { re: /\bresearch\b/i, domains: ['Research'] },
+  { re: /\b(?:defence manufacturing|warship)\b/i, domains: ['Defence Manufacturing'] },
+  { re: /\b(?:child protection|counsel(?:l)?ing|child care)\b/i, domains: ['Social Work', 'Counselling'] },
+];
+
+export function inferExperienceSpec(text = '') {
+  const raw = String(text || '').trim();
+  const minMonths = experienceHint(raw) || 0;
+  const freshers = /\b(?:freshers?\s+(?:are\s+)?eligible|no\s+(?:prior|previous)?\s*(?:work|experience)\s+(?:is\s+)?required|no\s+previous\s+work\s+required|experience\s*(?::|is)?\s*(?:nil|none|not required))\b/i.test(raw);
+  const postQual = /\b(?:post[- ]qualification|after\s+graduation|after\s+obtaining)\b/i.test(raw);
+  const allowedDomains = [];
+  if (minMonths > 0) {
+    for (const entry of DOMAIN_HINTS) {
+      if (entry.re.test(raw)) {
+        for (const d of entry.domains) {
+          if (!allowedDomains.includes(d)) allowedDomains.push(d);
+        }
+      }
+    }
+  }
+  return {
+    min_experience_months: freshers ? 0 : minMonths,
+    freshers_eligible: Boolean(freshers),
+    post_qualification_only: postQual,
+    allowed_domains: allowedDomains,
+  };
+}
+
+const MONTHS_MAP = {
+  jan: '01', january: '01', feb: '02', february: '02', mar: '03', march: '03',
+  apr: '04', april: '04', may: '05', jun: '06', june: '06', jul: '07', july: '07',
+  aug: '08', august: '08', sep: '09', sept: '09', september: '09',
+  oct: '10', october: '10', nov: '11', november: '11', dec: '12', december: '12',
+};
+
+export function inferAgeSpec(text = '') {
+  const raw = String(text || '').trim();
+  let minAge = null;
+  let maxAge = null;
+  let cutoff = '';
+
+  const rangeMatch = raw.match(/\b(?:age(?:\s+limit|\s+criteria)?\s*(?:[—–:-]|\bis)?\s*)(\d{2})\s*(?:to|[-–])\s*(\d{2})(?:\s+years?)?/i);
+  if (rangeMatch) {
+    minAge = Number(rangeMatch[1]);
+    maxAge = Number(rangeMatch[2]);
+  } else {
+    const maxMatch = raw.match(/\b(?:maximum\s+age(?:\s+limit)?\s*(?:is|:)?\s*|up\s+to\s+)(\d{2})(?:\s+years?)?\b/i);
+    if (maxMatch) maxAge = Number(maxMatch[1]);
+    const minMatch = raw.match(/\bminimum\s+age(?:\s+limit)?\s*(?:is|:)?\s*(\d{2})(?:\s+years?)?\b/i);
+    if (minMatch) minAge = Number(minMatch[1]);
+  }
+
+  const dateTextMatch = raw.match(/\b(?:eligibility|age(?:\s+limit)?)(?:\s+(?:reckoned|calculated))?\s+(?:as\s+)?on\s+(\d{1,2})\s+(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\s+(20\d{2})\b/i);
+  if (dateTextMatch) {
+    const dd = dateTextMatch[1].padStart(2, '0');
+    const mm = MONTHS_MAP[dateTextMatch[2].toLowerCase()];
+    if (mm) cutoff = `${dateTextMatch[3]}-${mm}-${dd}`;
+  } else {
+    const numDateMatch = raw.match(/\b(?:eligibility|age(?:\s+limit)?)(?:\s+(?:reckoned|calculated))?\s+(?:as\s+)?on\s+(\d{2})[./-](\d{2})[./-](20\d{2})\b/i);
+    if (numDateMatch) cutoff = `${numDateMatch[3]}-${numDateMatch[2]}-${numDateMatch[1]}`;
+  }
+
+  return { minimum_age: minAge, maximum_age: maxAge, age_cutoff_date: cutoff };
 }
 
 export function durationLabel(months) {

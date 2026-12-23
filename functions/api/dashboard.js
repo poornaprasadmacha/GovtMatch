@@ -3,6 +3,7 @@ import { jsonResponse } from '../_shared/security.js';
 import { requireAuth } from '../_shared/authMiddleware.js';
 import { getCachedDashboardSummary } from '../_shared/dataCache.js';
 import { evaluateCandidateForJob, OVERALL_STATUS } from '../_shared/eligibility.js';
+import { isJobVisibleToCandidate } from '../_shared/departmental.js';
 
 function computeProfileCompletion(bundle) {
   const p = bundle?.profile || {};
@@ -31,7 +32,11 @@ export async function onRequestGet({ request, env, waitUntil }) {
   const todayStr = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
   const sevenDaysStr = new Date(Date.now() + (5.5 * 3600 + 7 * 86400) * 1000).toISOString().slice(0, 10);
 
-  const evaluatedJobs = (jobs || []).filter(job => ['OPEN','CLOSING_SOON','OPENING_SOON'].includes(computeApplicationStatus(job, todayStr))).map((job) => {
+  const visibleJobs = (jobs || []).filter((job) =>
+    ['OPEN','CLOSING_SOON','OPENING_SOON'].includes(computeApplicationStatus(job, todayStr)) &&
+    isJobVisibleToCandidate(job, profileBundle?.profile || {}, profileBundle?.experience || [])
+  );
+  const evaluatedJobs = visibleJobs.map((job) => {
     const evalRes = evaluateCandidateForJob({
       userId: auth.actor.user_id,
       profile: profileBundle?.profile || {},

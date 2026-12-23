@@ -49,7 +49,9 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
       ex_serviceman: bundle.profile?.ex_serviceman || 'NO',
       government_employee: bundle.profile?.government_employee || 'NO',
       departmental_candidate: bundle.profile?.departmental_candidate || 'NO',
+      department: bundle.profile?.other_conditions?.department || '',
     },
+    other_conditions: bundle.profile?.other_conditions || {},
     qualifications: bundle.qualifications || [],
     experience: bundle.experience || [],
     certifications: bundle.certifications || [],
@@ -117,6 +119,7 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
       state.category.ex_serviceman = val('ob-esm') || 'NO';
       state.category.government_employee = val('ob-gov-emp') || 'NO';
       state.category.departmental_candidate = val('ob-dept') || 'NO';
+      state.category.department = val('ob-dept-name');
     } else if (currentStep === 3) {
       state.preferences.preferred_states = checkedVals('pref-states');
       state.preferences.recruitment_categories = checkedVals('pref-cats');
@@ -174,7 +177,13 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
           const langList = String(state.personal.languages || '').split(',').map((s) => s.trim()).filter(Boolean);
           await apiRequest('/api/user/profile', {
             method: 'PUT',
-            body: JSON.stringify({ ...state.personal, languages: langList, ...state.category, onboarding_completed: true }),
+            body: JSON.stringify({
+              ...state.personal,
+              languages: langList,
+              ...state.category,
+              other_conditions: { ...(state.other_conditions || {}), department: state.category.department || '' },
+              onboarding_completed: true,
+            }),
           });
           await apiRequest('/api/user/preferences', {
             method: 'PUT',
@@ -189,7 +198,12 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
             const langList = String(state.personal.languages || '').split(',').map((s) => s.trim()).filter(Boolean);
             await apiRequest('/api/user/profile', {
               method: 'PUT',
-              body: JSON.stringify({ ...state.personal, languages: langList, ...state.category }),
+              body: JSON.stringify({
+                ...state.personal,
+                languages: langList,
+                ...state.category,
+                other_conditions: { ...(state.other_conditions || {}), department: state.category.department || '' },
+              }),
             });
             const gKey = String(state.personal.gender || '').toLowerCase();
             setCachedUserHint({ ...session.user, avatar: ['male', 'female'].includes(gKey) ? gKey : 'tiger' });
@@ -281,6 +295,9 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
             </div>
             <div class="form-group"><label class="form-label" for="ob-dept">Departmental</label>
               <select id="ob-dept" class="form-control"><option value="NO" ${state.category.departmental_candidate === 'NO' ? 'selected' : ''}>No</option><option value="YES" ${state.category.departmental_candidate === 'YES' ? 'selected' : ''}>Yes</option></select>
+            </div>
+            <div class="form-group"><label class="form-label" for="ob-dept-name">Department / Organisation</label>
+              <input id="ob-dept-name" class="form-control" value="${esc(state.category.department)}" placeholder="e.g. CBI, India Post, Railways">
             </div>
           </div>
         </div>

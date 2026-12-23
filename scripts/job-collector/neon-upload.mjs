@@ -7,6 +7,8 @@ import { sqlOne, sqlQuery, isSqlConfigured } from '../../functions/_shared/datab
 import { ALL_LOCATIONS, RECRUITMENT_CATEGORIES, UPDATE_TYPES } from '../../functions/_shared/masters.js';
 import { PRIORITY_ORGANISATIONS, buildJobSlug, buildOrgSlug, buildUpdateSlug, getCanonicalBase } from '../../functions/_shared/seoCatalog.js';
 import { enqueueIndexingEvent } from '../../functions/_shared/indexingApi.js';
+import { inferExperienceSpec, inferAgeSpec } from '../../public/assets/js/streams.js';
+import { extractDepartmentalRestriction } from '../../functions/_shared/departmental.js';
 import { SOURCES, isOfficialHost } from './sources.mjs';
 import { cleanUrl } from './network.mjs';
 
@@ -551,6 +553,21 @@ async function uploadRecruitmentItem(env, item, draft, org, officialUrl, now) {
       post.source_page_reference ? `Source reference: ${post.source_page_reference}` : '',
     ].filter(Boolean).join('\n');
 
+    const postText = [expText, qualText, extraNotes, post.job_description].filter(Boolean).join('. ');
+    const postAgeSpec = inferAgeSpec(postText);
+    const resolvedAgeCutoff = ageCutoff || postAgeSpec.age_cutoff_date || '';
+    const postMinAge = Number.isInteger(post.minimum_age) ? post.minimum_age : (ageRange?.min ?? postAgeSpec.minimum_age ?? null);
+    const postMaxAge = Number.isInteger(post.maximum_age) ? post.maximum_age : (ageRange?.max ?? postAgeSpec.maximum_age ?? null);
+    const postExpSpec = inferExperienceSpec(postText);
+    const deptSpec = extractDepartmentalRestriction({
+      job_title: jobTitle,
+      qualification_summary: qualText,
+      additional_conditions: extraNotes,
+      job_description: compact(post.job_description || ''),
+      organisation_name: org.organisation_name,
+      organisation_abbr: org.abbreviation,
+    });
+
     await sqlOne(
       env,
       `INSERT INTO job_posts (
@@ -565,6 +582,7 @@ async function uploadRecruitmentItem(env, item, draft, org, officialUrl, now) {
        ON CONFLICT (job_id) DO UPDATE SET
          total_vacancies = CASE WHEN EXCLUDED.total_vacancies > 0 THEN EXCLUDED.total_vacancies ELSE job_posts.total_vacancies END,
          category_vacancies_json = CASE WHEN job_posts.category_vacancies_json LIKE '%"streams"%' THEN job_posts.category_vacancies_json WHEN EXCLUDED.category_vacancies_json <> '{}' THEN EXCLUDED.category_vacancies_json ELSE job_posts.category_vacancies_json END,
+         age_cutoff_date = CASE WHEN job_posts.age_cutoff_date = '' THEN EXCLUDED.age_cutoff_date ELSE job_posts.age_cutoff_date END,
          application_start_date = CASE WHEN EXCLUDED.application_start_date <> '' THEN EXCLUDED.application_start_date ELSE job_posts.application_start_date END,
          application_end_date = CASE WHEN EXCLUDED.application_end_date <> '' THEN EXCLUDED.application_end_date ELSE job_posts.application_end_date END,
          official_source_url = EXCLUDED.official_source_url,
@@ -584,9 +602,9 @@ async function uploadRecruitmentItem(env, item, draft, org, officialUrl, now) {
         JSON.stringify(locations),
         totalVacancies,
         JSON.stringify(categoryJson),
-        Number.isInteger(post.minimum_age) ? post.minimum_age : (ageRange?.min ?? null),
-        Number.isInteger(post.maximum_age) ? post.maximum_age : (ageRange?.max ?? null),
-        ageCutoff,
+        postMinAge,
+        postMaxAge,
+        resolvedAgeCutoff,
         qualText,
         expText,
         payText,
@@ -609,6 +627,19 @@ async function uploadRecruitmentItem(env, item, draft, org, officialUrl, now) {
         type: 'MANUAL_VERIFICATION',
         description: qualText || 'Verify exact educational qualification, age, and experience conditions in the official notice.',
       },
+      experience: {
+        mandatory: postExpSpec.min_experience_months > 0,
+        freshers_eligible: postExpSpec.freshers_eligible || postExpSpec.min_experience_months === 0,
+        min_experience_months: postExpSpec.min_experience_months,
+        post_qualification_only: postExpSpec.post_qualification_only,
+        allowed_domains: postExpSpec.allowed_domains,
+      },
+      meta: {
+        required_citizenship: 'Indian',
+        departmental_only: deptSpec.departmental_only,
+        eligible_departments: deptSpec.eligible_departments,
+        allow_govt_deputation: deptSpec.allow_govt_deputation,
+      },
     };
     await sqlQuery(
       env,
@@ -616,7 +647,10 @@ async function uploadRecruitmentItem(env, item, draft, org, officialUrl, now) {
          rule_id, job_id, rule_version, rule_group_json, source_page_reference, mandatory,
          verification_status, created_by, created_at, updated_at
        ) VALUES ($1,$2,1,$3,$4,TRUE,'COLLECTED','collectjobs',$5,$5)
-       ON CONFLICT (rule_id) DO NOTHING`,
+       ON CONFLICT (rule_id) DO UPDATE SET
+         rule_group_json = EXCLUDED.rule_group_json,
+         updated_at = EXCLUDED.updated_at
+       WHERE eligibility_rules.created_by = 'collectjobs'`,
       ['RUL_' + jobId, jobId, JSON.stringify(ruleGroup), String(post.source_page_reference || ''), now]
     );
 

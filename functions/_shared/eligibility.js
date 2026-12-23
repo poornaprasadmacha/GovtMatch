@@ -1,4 +1,5 @@
-import { streamsOf, matchStreams, experienceHint, durationLabel } from '../../public/assets/js/streams.js';
+import { streamsOf, matchStreams, experienceHint, durationLabel, inferExperienceSpec, inferAgeSpec } from '../../public/assets/js/streams.js';
+import { extractDepartmentalRestriction, candidateMatchesDepartment } from './departmental.js';
 /**
  * GovtMatch by CEERAS - Deterministic Rule-Based Eligibility Engine
  *
@@ -169,79 +170,7 @@ export function resolveApplicableCategory(profile, job) {
   };
 }
 
-/**
- * Evaluate Age & Category Relaxation for a job.
- */
-export function evaluateAgeEligibility(profile, job, ageRelaxations = []) {
-  const cutoffDate = job.age_cutoff_date;
-  if (!profile?.date_of_birth) {
-    return {
-      criterion: 'Age',
-      status: COND_STATUS.MISSING_INFO,
-      reason: 'Date of birth is missing from your profile.',
-    };
-  }
-  if (!cutoffDate) {
-    return {
-      criterion: 'Age',
-      status: COND_STATUS.NEEDS_VERIFICATION,
-      reason: 'Official age cut-off date is not specified in this record; verify against official PDF.',
-    };
-  }
-
-  const age = calculateAgeOnDate(profile.date_of_birth, cutoffDate);
-  if (!age || age.invalid) {
-    return {
-      criterion: 'Age',
-      status: COND_STATUS.FAILED,
-      reason: `Date of birth (${profile.date_of_birth}) is after the age cut-off date (${cutoffDate}).`,
-    };
-  }
-
-  // Exact DOB range check if notification specifies dob_min / dob_max
-  const dobParsed = parseIsoDate(profile.date_of_birth);
-  if (job.dob_min) {
-    const minDob = parseIsoDate(job.dob_min);
-    if (minDob && dobParsed.utcMs < minDob.utcMs) {
-      return {
-        criterion: 'Age',
-        status: COND_STATUS.FAILED,
-        reason: `Date of birth (${profile.date_of_birth}) is earlier than permitted earliest DOB (${job.dob_min}).`,
-      };
-    }
-  }
-  if (job.dob_max) {
-    const maxDob = parseIsoDate(job.dob_max);
-    if (maxDob && dobParsed.utcMs > maxDob.utcMs) {
-      return {
-        criterion: 'Age',
-        status: COND_STATUS.FAILED,
-        reason: `Date of birth (${profile.date_of_birth}) is later than permitted latest DOB (${job.dob_max}).`,
-      };
-    }
-  }
-
-  const minAge = job.minimum_age != null && job.minimum_age !== '' ? Number(job.minimum_age) : null;
-  const maxAge = job.maximum_age != null && job.maximum_age !== '' ? Number(job.maximum_age) : null;
-  const minInclusive = job.min_age_inclusive !== false;
-  const maxInclusive = job.max_age_inclusive !== false;
-
-  if (minAge !== null && !isAgeAtLeast(age, minAge, minInclusive)) {
-    return {
-      criterion: 'Age',
-      status: COND_STATUS.FAILED,
-      reason: `Age on ${cutoffDate} is ${age.years}y ${age.months}m ${age.days}d, below minimum age ${minAge} years.`,
-    };
-  }
-
-  if (maxAge === null) {
-    return {
-      criterion: 'Age',
-      status: COND_STATUS.PASSED,
-      reason: `Age on ${cutoffDate} is ${age.years}y ${age.months}m ${age.days}d (no upper age cap specified).`,
-    };
-  }
-
+function resolveRelaxationBounds(profile, job, ageRelaxations, maxAge) {
   const catInfo = resolveApplicableCategory(profile, job);
   const userFlags = {
     category: catInfo.category,
@@ -251,7 +180,7 @@ export function evaluateAgeEligibility(profile, job, ageRelaxations = []) {
     departmental_candidate: profile.departmental_candidate === 'YES' || profile.departmental_candidate === true,
   };
 
-  let applicableRelaxations = [];
+  const applicableRelaxations = [];
   for (const rel of ageRelaxations) {
     const relCat = (rel.applicable_category || '').toUpperCase();
     const cond = typeof rel.applicable_conditions_json === 'string'
@@ -298,7 +227,178 @@ export function evaluateAgeEligibility(profile, job, ageRelaxations = []) {
     }
   }
 
-  if (applicableRelaxations.some((relaxation) => relaxation.noUpperAgeLimit)) {
+  let totalRelaxation = 0;
+  let effectiveCap = null;
+  if (applicableRelaxations.length > 0) {
+    const stackableOnes = applicableRelaxations.filter((r) => r.stackable);
+    const nonStackableMax = applicableRelaxations.reduce((m, r) => Math.max(m, r.years), 0);
+    if (stackableOnes.length > 1) {
+      totalRelaxation = Math.max(stackableOnes.reduce((sum, r) => sum + r.years, 0), nonStackableMax);
+    } else {
+      totalRelaxation = nonStackableMax;
+    }
+    const maxCumulative = Number(job.max_cumulative_relaxation_years || job.max_cumulative_relaxation || 0);
+    if (maxCumulative > 0) totalRelaxation = Math.min(totalRelaxation, maxCumulative);
+    const caps = applicableRelaxations.map((r) => r.maxCap).filter((c) => c !== null);
+    if (caps.length > 0) effectiveCap = Math.max(...caps);
+  }
+
+  let effectiveMaxAge = maxAge === null ? null : maxAge + totalRelaxation;
+  if (effectiveMaxAge !== null && effectiveCap !== null) effectiveMaxAge = Math.min(effectiveMaxAge, effectiveCap);
+
+  return {
+    catInfo,
+    applicableRelaxations,
+    totalRelaxation,
+    effectiveMaxAge,
+    noUpperAgeLimit: applicableRelaxations.some((r) => r.noUpperAgeLimit),
+  };
+}
+
+/**
+ * Evaluate Age & Category Relaxation for a job.
+ */
+export function evaluateAgeEligibility(profile, job, ageRelaxations = []) {
+  if (!profile?.date_of_birth) {
+    return {
+      criterion: 'Age',
+      status: COND_STATUS.MISSING_INFO,
+      reason: 'Date of birth is missing from your profile.',
+    };
+  }
+  const minAge = job.minimum_age != null && job.minimum_age !== '' ? Number(job.minimum_age) : null;
+  const maxAge = job.maximum_age != null && job.maximum_age !== '' ? Number(job.maximum_age) : null;
+  if (minAge === null && maxAge === null && !job.dob_min && !job.dob_max) {
+    return {
+      criterion: 'Age',
+      status: COND_STATUS.PASSED,
+      reason: 'No age limit restriction specified for this post.',
+    };
+  }
+
+  const cutoffDate = job.age_cutoff_date || inferAgeSpec([job.additional_conditions, job.job_description].join(' ')).age_cutoff_date;
+  if (!cutoffDate) {
+    const approxRef = (job.application_end_date && parseIsoDate(job.application_end_date))
+      ? job.application_end_date
+      : new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+    const age = calculateAgeOnDate(profile.date_of_birth, approxRef);
+    if (!age || age.invalid) {
+      return { criterion: 'Age', status: COND_STATUS.NEEDS_VERIFICATION, reason: 'Check official age cut-off date in notice.' };
+    }
+    const bounds = resolveRelaxationBounds(profile, job, ageRelaxations, maxAge);
+    if (bounds.noUpperAgeLimit) {
+      return {
+        criterion: 'Age',
+        status: COND_STATUS.PASSED,
+        reason: `Age ~${age.years}y; departmental-candidate rule has no upper age limit.`,
+        age,
+      };
+    }
+    if (minAge !== null && age.years < minAge - 1) {
+      return {
+        criterion: 'Age',
+        status: COND_STATUS.FAILED,
+        reason: `Age (~${age.years}y) is below minimum age ${minAge} years.`,
+        age,
+      };
+    }
+    if (bounds.effectiveMaxAge !== null && age.years > bounds.effectiveMaxAge + 1) {
+      if (bounds.catInfo.needsVerification || !bounds.catInfo.category || bounds.catInfo.category === 'PREFER_NOT') {
+        return {
+          criterion: 'Age',
+          status: COND_STATUS.NEEDS_VERIFICATION,
+          reason: bounds.catInfo.reason || 'Check whether you qualify for an age relaxation.',
+          age,
+        };
+      }
+      return {
+        criterion: 'Age',
+        status: COND_STATUS.FAILED,
+        reason: `Age (~${age.years}y) exceeds upper limit of ${bounds.effectiveMaxAge} years${bounds.totalRelaxation > 0 ? ` (base ${maxAge} + relaxation ${bounds.totalRelaxation})` : ''}.`,
+        age,
+        relaxation_years: bounds.totalRelaxation,
+        effective_max_age: bounds.effectiveMaxAge,
+      };
+    }
+    if ((minAge === null || age.years >= minAge + 1) && (bounds.effectiveMaxAge === null || age.years <= bounds.effectiveMaxAge - 1)) {
+      if (bounds.catInfo.needsVerification && bounds.totalRelaxation > 0) {
+        return {
+          criterion: 'Age',
+          status: COND_STATUS.NEEDS_VERIFICATION,
+          reason: `Age (~${age.years}y) within relaxed limit ${bounds.effectiveMaxAge}, but ${bounds.catInfo.reason}`,
+          age,
+        };
+      }
+      return {
+        criterion: 'Age',
+        status: COND_STATUS.PASSED,
+        reason: `Age (~${age.years}y) is within permitted range (${minAge ?? 0} to ${bounds.effectiveMaxAge ?? 'no limit'} years${bounds.totalRelaxation > 0 ? `, includes ${bounds.totalRelaxation}y relaxation` : ''}).`,
+        age,
+        relaxation_years: bounds.totalRelaxation,
+        effective_max_age: bounds.effectiveMaxAge,
+      };
+    }
+    return {
+      criterion: 'Age',
+      status: COND_STATUS.NEEDS_VERIFICATION,
+      reason: `Age (~${age.years}y) is near the ${minAge ?? 0}–${bounds.effectiveMaxAge ?? '—'}y limit; confirm official cut-off date in notice.`,
+      age,
+    };
+  }
+
+  const age = calculateAgeOnDate(profile.date_of_birth, cutoffDate);
+  if (!age || age.invalid) {
+    return {
+      criterion: 'Age',
+      status: COND_STATUS.FAILED,
+      reason: `Date of birth (${profile.date_of_birth}) is after the age cut-off date (${cutoffDate}).`,
+    };
+  }
+
+  // Exact DOB range check if notification specifies dob_min / dob_max
+  const dobParsed = parseIsoDate(profile.date_of_birth);
+  if (job.dob_min) {
+    const minDob = parseIsoDate(job.dob_min);
+    if (minDob && dobParsed.utcMs < minDob.utcMs) {
+      return {
+        criterion: 'Age',
+        status: COND_STATUS.FAILED,
+        reason: `Date of birth (${profile.date_of_birth}) is earlier than permitted earliest DOB (${job.dob_min}).`,
+      };
+    }
+  }
+  if (job.dob_max) {
+    const maxDob = parseIsoDate(job.dob_max);
+    if (maxDob && dobParsed.utcMs > maxDob.utcMs) {
+      return {
+        criterion: 'Age',
+        status: COND_STATUS.FAILED,
+        reason: `Date of birth (${profile.date_of_birth}) is later than permitted latest DOB (${job.dob_max}).`,
+      };
+    }
+  }
+
+  const minInclusive = job.min_age_inclusive !== false;
+  const maxInclusive = job.max_age_inclusive !== false;
+
+  if (minAge !== null && !isAgeAtLeast(age, minAge, minInclusive)) {
+    return {
+      criterion: 'Age',
+      status: COND_STATUS.FAILED,
+      reason: `Age on ${cutoffDate} is ${age.years}y ${age.months}m ${age.days}d, below minimum age ${minAge} years.`,
+    };
+  }
+
+  if (maxAge === null) {
+    return {
+      criterion: 'Age',
+      status: COND_STATUS.PASSED,
+      reason: `Age on ${cutoffDate} is ${age.years}y ${age.months}m ${age.days}d (no upper age cap specified).`,
+    };
+  }
+
+  const { catInfo, applicableRelaxations, totalRelaxation, effectiveMaxAge, noUpperAgeLimit } = resolveRelaxationBounds(profile, job, ageRelaxations, maxAge);
+  if (noUpperAgeLimit) {
     return {
       criterion: 'Age',
       status: COND_STATUS.PASSED,
@@ -307,30 +407,6 @@ export function evaluateAgeEligibility(profile, job, ageRelaxations = []) {
       relaxation_years: null,
       effective_max_age: null,
     };
-  }
-
-  let totalRelaxation = 0;
-  let effectiveCap = null;
-  if (applicableRelaxations.length > 0) {
-    const stackableOnes = applicableRelaxations.filter((r) => r.stackable);
-    const nonStackableMax = applicableRelaxations.reduce((m, r) => Math.max(m, r.years), 0);
-    if (stackableOnes.length > 1) {
-      totalRelaxation = stackableOnes.reduce((sum, r) => sum + r.years, 0);
-      totalRelaxation = Math.max(totalRelaxation, nonStackableMax);
-    } else {
-      totalRelaxation = nonStackableMax;
-    }
-    const maxCumulative = Number(job.max_cumulative_relaxation_years || job.max_cumulative_relaxation || 0);
-    if (maxCumulative > 0) {
-      totalRelaxation = Math.min(totalRelaxation, maxCumulative);
-    }
-    const caps = applicableRelaxations.map((r) => r.maxCap).filter((c) => c !== null);
-    if (caps.length > 0) effectiveCap = Math.max(...caps);
-  }
-
-  let effectiveMaxAge = maxAge + totalRelaxation;
-  if (effectiveCap !== null) {
-    effectiveMaxAge = Math.min(effectiveMaxAge, effectiveCap);
   }
 
   if (!isAgeAtMost(age, effectiveMaxAge, maxInclusive)) {
@@ -879,12 +955,13 @@ function experienceMatchesFilter(exp, opts = {}) {
     return { ok: false };
   }
   if (opts.allowedDomains && opts.allowedDomains.length > 0) {
-    const allowedSet = new Set(opts.allowedDomains.map(norm));
+    const canonDomain = (v) => norm(v).replace(/cyber[- ]security/g, 'cybersecurity').replace(/\binfosec\b/g, 'information security');
+    const allowedSet = new Set(opts.allowedDomains.map(canonDomain));
     const candDomains = [
       exp.experience_domain,
       ...arrayFromField(exp.experience_domains_json),
       ...arrayFromField(exp.skills_json),
-    ].map(norm).filter(Boolean);
+    ].map(canonDomain).filter(Boolean);
     if (!candDomains.some((d) => allowedSet.has(d))) return { ok: false };
   }
   if (opts.requiredIndustries && opts.requiredIndustries.length > 0) {
@@ -1311,24 +1388,46 @@ function evaluateSingle({
     post_qualification_only: pool?.post_qualification_only || expReq.post_qualification_only,
     cutoff_date: pool?.experience_cutoff || expReq.cutoff_date,
   };
+  const poolExp = inferExperienceSpec(pool?.note || '');
+  const summaryExp = inferExperienceSpec([job.experience_summary, !streams.length ? job.qualification_summary : ''].filter(Boolean).join('. '));
+  const inferredExp = poolExp.min_experience_months > 0 ? poolExp : (summaryExp.min_experience_months > 0 ? summaryExp : (poolExp.freshers_eligible ? poolExp : summaryExp));
+  const hasExplicitExp = Boolean(Number(required.min_experience_months) > 0 || (Array.isArray(required.components) && required.components.length));
+  if (!hasExplicitExp && inferredExp.min_experience_months > 0) {
+    required.min_experience_months = inferredExp.min_experience_months;
+    required.post_qualification_only = Boolean(required.post_qualification_only || inferredExp.post_qualification_only);
+    if (!required.allowed_domains?.length && inferredExp.allowed_domains.length) {
+      required.allowed_domains = inferredExp.allowed_domains;
+    }
+  }
+  const hasComponentOrDuration = Boolean(Number(required.min_experience_months) > 0 || (Array.isArray(required.components) && required.components.length));
   let expRes;
-  const hint = experienceHint(pool?.note) || experienceHint(job.experience_summary);
+  const hint = experienceHint(pool?.note) || experienceHint(job.experience_summary) || (inferredExp.min_experience_months || null);
   if (eduRes?.experienceResult) {
     expRes = eduRes.experienceResult;
     results.push(expRes);
-  } else if (!required.min_experience_months && !(Array.isArray(required.components) && required.components.length) && hint) {
-    expRes = {
-      criterion: 'Experience', status: experience.length ? COND_STATUS.NEEDS_VERIFICATION : COND_STATUS.MISSING_INFO,
-      reason: durationLabel(hint) + ' mentioned in the notice. ' + (experience.length ? 'Check the required field.' : 'Add your work history.'),
-    };
+  } else if (hasComponentOrDuration) {
+    expRes = evaluateExperience(experience, qualifyingRecords, required, profile, job);
     results.push(expRes);
-  } else if (!Number(required.min_experience_months) && !(Array.isArray(required.components) && required.components.length) && (manual ||
-    (/\bexperience\b/i.test(job.experience_summary || '') && !/\b(no experience|experience (?:is )?not required|freshers? (?:eligible|can apply))\b/i.test(job.experience_summary)))) {
-    expRes = { criterion: 'Experience', status: COND_STATUS.NEEDS_VERIFICATION, reason: 'Check experience in the notice.' };
+  } else if (!inferredExp.freshers_eligible && !/^\s*(?:fresher|no\s+(?:prior\s+)?experience|see\s+the\s+role\s+requirements)/i.test(job.experience_summary || '') &&
+    (/\b(?:relevant|qualifying|post[- ]qualification|prior|specialist|officer service|supervisory|administrative|research)\s+(?:experience|service)\b|\bexperience\s+(?:is\s+)?required\b/i.test([pool?.note, job.experience_summary].filter(Boolean).join(' ')))) {
+    expRes = { criterion: 'Experience', status: COND_STATUS.NEEDS_VERIFICATION, reason: 'Check required experience in the notice.' };
     results.push(expRes);
   } else {
     expRes = evaluateExperience(experience, qualifyingRecords, required, profile, job);
     results.push(expRes);
+  }
+
+  // 3b. Departmental Exam / Serving Staff Restriction
+  const deptRestriction = extractDepartmentalRestriction(job, ruleMeta);
+  if (deptRestriction.departmental_only) {
+    const deptCheck = candidateMatchesDepartment(profile, experience, deptRestriction);
+    results.push({
+      criterion: 'Departmental Eligibility',
+      status: deptCheck.matched ? COND_STATUS.PASSED : COND_STATUS.FAILED,
+      reason: deptCheck.matched
+        ? `Matches ${deptRestriction.label} departmental requirement.`
+        : `Restricted to eligible ${deptRestriction.label} departmental/serving staff only.`,
+    });
   }
 
   // 4. Domicile & Citizenship
@@ -1389,20 +1488,6 @@ function evaluateSingle({
     } else {
       results.push({ criterion: 'GATE Qualification', status: COND_STATUS.PASSED, reason: `GATE score (${gateCert.paper || 'verified'}) meets requirement.` });
     }
-  }
-
-  if (streams.some((p) => p.note && matches.some((m) => m.pool === p.name))) {
-    results.push({
-      criterion: 'Stream conditions', status: COND_STATUS.NEEDS_VERIFICATION,
-      reason: streams.filter((p) => p.note && matches.some((m) => m.pool === p.name)).map((p) => p.note).join(' '),
-    });
-  }
-  if (job.additional_conditions) {
-    results.push({
-      criterion: 'Additional Conditions',
-      status: COND_STATUS.NEEDS_VERIFICATION,
-      reason: job.additional_conditions,
-    });
   }
 
   // Aggregate Overall Status (strictly deterministic)
@@ -1489,7 +1574,7 @@ function categoryCheck(profile,job,counts={}) {
     status==='FAILED'?'No open or matching category seat listed.':'Check your category and the reservation rules.'};
 }
 
-function checklist(result,course,manual,hasExperienceRule) {
+function checklist(result,course,manual) {
   const rows=[];
   for(const rule of result.rule_results) {
     const {criterion,status,reason}=rule;
@@ -1498,12 +1583,12 @@ function checklist(result,course,manual,hasExperienceRule) {
     } else if(criterion==='Educational Qualification' && rows.some(r=>r.criterion==='Education')) {
       if(status!=='PASSED' && !manual && rows.find(r=>r.criterion==='Education').status==='PASSED')
         rows.push({criterion:'Course requirements',status,reason});
-    } else if(criterion==='Experience' && !hasExperienceRule && status==='PASSED') {
-      if(manual) rows.push({criterion,status:'NEEDS_VERIFICATION',reason:'Check experience in the notice.'});
+    } else if(criterion==='Experience') {
+      rows.push({criterion,status,reason});
     } else if(criterion==='Domicile & Citizenship' && status==='PASSED' && reason.startsWith('Open to eligible candidates')) {
       continue;
     } else if(['Additional Conditions','Stream conditions'].includes(criterion)) {
-      rows.push({criterion:'Other conditions',status,reason:'Check the official notice.'});
+      continue;
     } else rows.push({criterion,status,reason});
   }
   return rows.filter((r,i)=>rows.findIndex(other=>other.criterion===r.criterion)===i);
@@ -1524,8 +1609,9 @@ export function evaluateCandidateForJob(input) {
     const {matches}=matchStreams(group,qualifications);
     // Evaluate each qualifying record separately so marks and experience use the same degree.
     const indices=[...new Set(matches.flatMap(m=>m.qualified))];
-    const localJob=pool?{...job,minimum_age:pool.minimum_age??job.minimum_age,maximum_age:pool.maximum_age??job.maximum_age,
-      age_cutoff_date:pool.age_cutoff_date||job.age_cutoff_date,total_vacancies:pool.seats}:job;
+    const poolAge = pool ? inferAgeSpec(pool.note || '') : { minimum_age: null, maximum_age: null, age_cutoff_date: '' };
+    const localJob=pool?{...job,minimum_age:pool.minimum_age??poolAge.minimum_age??job.minimum_age,maximum_age:pool.maximum_age??poolAge.maximum_age??job.maximum_age,
+      age_cutoff_date:pool.age_cutoff_date||poolAge.age_cutoff_date||job.age_cutoff_date,total_vacancies:pool.seats}:job;
     const variants=(indices.length?indices:[null]).map(index=>{
       const selected=index==null?qualifications:[qualifications[index]];
       const result=evaluateSingle({...input,job:localJob,qualifications:selected},group,pool?.categories??totals,manual);
@@ -1538,7 +1624,7 @@ export function evaluateCandidateForJob(input) {
     }).sort((a,b)=>rank[a.result.overall_status]-rank[b.result.overall_status]);
     const {result,course}=variants[0];
     const routes=Array.from(new Map(variants.flatMap(v=>v.routes).map(m=>[m.row,m])).values());
-    const checks=checklist(result,course,manual,result.hasExperienceRule);
+    const checks=checklist(result,course,manual);
     return {result,routes,summary:{name:pool?.name||job.job_title,status:result.overall_status,
       rows:routes.filter(m=>m.specific || result.overall_status==='ELIGIBLE').map(m=>m.row),
       categories:result.rule_results.flatMap(r=>'matches' in r?r.matches:[]),checks}};

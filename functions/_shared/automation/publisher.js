@@ -14,6 +14,8 @@ import { resolveParentRecruitment } from './lifecycleMonitor.js';
 import { recalculateMatchesForJob } from './matchingService.js';
 import { buildHybridJobSeoPackage, buildUpdateSeoPackage } from '../seoContentEngine.js';
 import { regenerateJobSeoById } from '../seoAudit.js';
+import { inferExperienceSpec } from '../../../public/assets/js/streams.js';
+import { extractDepartmentalRestriction } from '../departmental.js';
 
 function genId(prefix) {
   return `${prefix}_${crypto.randomUUID().replace(/-/g, '').slice(0, 14)}`;
@@ -88,10 +90,28 @@ async function recordRevisionSnapshot(env, { entityType, entityId, documentId = 
   return nextNum;
 }
 
-function buildRuleGroupFromPost(post, dates) {
+function buildRuleGroupFromPost(post, dates, context = {}) {
   const edu = post.education || {};
   const exp = post.experience || {};
   const add = post.additional_eligibility || {};
+  const inferredExp = inferExperienceSpec(exp.original_wording || edu.original_wording || '');
+  const resolvedMinExp = Number(exp.min_experience_months || 0) > 0
+    ? Number(exp.min_experience_months)
+    : (exp.freshers_eligible === true ? 0 : inferredExp.min_experience_months);
+  const resolvedDomains = Array.isArray(exp.required_domains) && exp.required_domains.length
+    ? exp.required_domains
+    : inferredExp.allowed_domains;
+  const deptRestriction = extractDepartmentalRestriction({
+    job_title: post.post_name || context.recruitment_title || '',
+    qualification_summary: edu.original_wording || '',
+    additional_conditions: Array.isArray(add.other_mandatory_conditions) ? add.other_mandatory_conditions.join('; ') : '',
+    department: post.department || context.ministry_department || '',
+    organisation_name: context.organisation_name || '',
+    organisation_abbr: context.organisation_abbreviation || '',
+  }, {
+    departmental_only: add.departmental_only,
+    eligible_departments: add.eligible_departments,
+  });
 
   let educationRule = edu.rule_tree && (edu.rule_tree.operator || edu.rule_tree.type)
     ? edu.rule_tree
@@ -119,11 +139,11 @@ function buildRuleGroupFromPost(post, dates) {
   return {
     education: educationRule,
     experience: {
-      mandatory: Boolean(exp.mandatory),
-      freshers_eligible: exp.freshers_eligible !== false && !(Number(exp.min_experience_months) > 0),
-      min_experience_months: Number(exp.min_experience_months || 0),
+      mandatory: Boolean(exp.mandatory || resolvedMinExp > 0),
+      freshers_eligible: exp.freshers_eligible !== false && !(resolvedMinExp > 0),
+      min_experience_months: resolvedMinExp,
       max_experience_months: exp.max_experience_months ?? null,
-      post_qualification_only: Boolean(exp.post_qualification_only),
+      post_qualification_only: Boolean(exp.post_qualification_only || inferredExp.post_qualification_only),
       cutoff_date: exp.experience_cutoff_date || dates.experience_cutoff_date || undefined,
       full_time_only: exp.full_time_only !== false,
       internship_accepted: Boolean(exp.internship_accepted),
@@ -132,7 +152,7 @@ function buildRuleGroupFromPost(post, dates) {
       contractual_accepted: exp.contractual_accepted !== false,
       self_employment_accepted: Boolean(exp.self_employment_accepted),
       allowed_sectors: exp.allowed_sectors || [],
-      allowed_domains: exp.required_domains || [],
+      allowed_domains: resolvedDomains || [],
       required_industries: exp.required_industries || [],
       required_job_roles: exp.required_job_roles || [],
       required_skills: exp.required_skills || [],
@@ -155,6 +175,9 @@ function buildRuleGroupFromPost(post, dates) {
       gate_paper_codes: Array.isArray(add.gate_paper_codes) ? add.gate_paper_codes : [],
       min_gate_score: add.min_gate_score ?? null,
       net_set_required: Boolean(add.net_set_required),
+      departmental_only: Boolean(deptRestriction.departmental_only),
+      eligible_departments: deptRestriction.eligible_departments || [],
+      allow_govt_deputation: Boolean(deptRestriction.allow_govt_deputation),
     },
   };
 }
@@ -523,7 +546,12 @@ export async function publishExtractedRecord(env, {
       ]
     );
 
-    const ruleGroup = buildRuleGroupFromPost(post, dates);
+    const ruleGroup = buildRuleGroupFromPost(post, dates, {
+      recruitment_title: gen.recruitment_title,
+      ministry_department: gen.ministry_department,
+      organisation_name: org.organisation_name,
+      organisation_abbreviation: org.abbreviation,
+    });
     const vac = post.vacancies || {};
     const vCounts = vac.vertical_counts || {};
     const hCounts = vac.horizontal_counts || {};
