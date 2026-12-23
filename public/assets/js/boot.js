@@ -4,7 +4,7 @@ import './search-choices.js?v=1';
  * Replaces all inline <script type="module"> blocks so strict script-src 'self' is preserved.
  */
 
-import { mountPublicShell, setBookmarkButtonState } from './components.js?v=20261231e';
+import { mountPublicShell, setBookmarkButtonState } from './components.js?v=20261231i';
 import { apiRequest, getConfig } from './api.js?v=20261231a';
 import {
   getSessionState,
@@ -38,16 +38,16 @@ async function boot() {
     if (hinted && main) main.style.visibility = 'hidden';
     const [session, { initHomepage }] = await Promise.all([
       getSessionState(),
-      import('./app.js?v=20261231e'),
+      import('./app.js?v=20261231i'),
     ]);
     if (session.authenticated) return location.replace('/dashboard');
     if (main) main.style.visibility = '';
     await initHomepage(session);
   } else if (page === 'jobs') {
-    const { initJobsListing } = await import('./jobs.js?v=20261231g');
+    const { initJobsListing } = await import('./jobs.js?v=20261231i');
     await initJobsListing();
   } else if (page === 'job') {
-    const { initJobDetails } = await import('./jobs.js?v=20261231g');
+    const { initJobDetails } = await import('./jobs.js?v=20261231i');
     await initJobDetails();
   } else if (page === 'login' || page === 'signup') {
     const accessPath = page === 'signup' ? '/signup' : '/login';
@@ -90,7 +90,7 @@ async function boot() {
       });
     }
   } else if (document.getElementById('app-topbar') && page !== 'updates') {
-    const { initAccountNavigation } = await import('./account-navigation.js?v=20261231f');
+    const { initAccountNavigation } = await import('./account-navigation.js?v=20261231i');
     await initAccountNavigation();
   } else if (page === 'score-analyzer') {
     await import('./answer-key-calculator.js?v=20261231a');

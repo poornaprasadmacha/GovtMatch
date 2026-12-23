@@ -3,10 +3,11 @@
  */
 
 import { ALL_LOCATIONS } from './masters.js';
+import { getOrgLogoPath } from '../../public/assets/js/job-display.js';
 
 export const SITE_URL = 'https://govtmatch.ceeras.in';
 export const SITE_NAME = 'GovtMatch';
-export const ASSET_VERSION = '20261231h';
+export const ASSET_VERSION = '20261231i';
 
 export function getCanonicalBase(env) {
   return String(env?.APP_URL || SITE_URL).trim().replace(/\/+$/, '');
@@ -475,38 +476,40 @@ export const STATE_LANDINGS = Object.fromEntries(
 );
 
 export const PRIORITY_ORGANISATIONS = [
-  { slug: 'ssc', abbr: 'SSC', name: 'Staff Selection Commission', category: 'Central', sectors: ['central'], website: 'https://ssc.gov.in', logo: null },
-  { slug: 'upsc', abbr: 'UPSC', name: 'Union Public Service Commission', category: 'Central', sectors: ['central'], website: 'https://upsc.gov.in', logo: null },
-  { slug: 'rrb', abbr: 'RRB', name: 'Railway Recruitment Boards', category: 'Railways', sectors: ['railways', 'central'], website: 'https://indianrailways.gov.in', logo: '/assets/images/organisations/rrb.svg' },
-  { slug: 'isro', abbr: 'ISRO', name: 'Indian Space Research Organisation', category: 'Research', sectors: ['research', 'central'], website: 'https://www.isro.gov.in/Careers.html', logo: '/assets/images/organisations/isro.svg' },
-  { slug: 'drdo', abbr: 'DRDO', name: 'Defence Research and Development Organisation', category: 'Defence', sectors: ['defence', 'research', 'central'], website: 'https://www.drdo.gov.in', logo: null },
-  { slug: 'barc', abbr: 'BARC', name: 'Bhabha Atomic Research Centre', category: 'Research', sectors: ['research', 'central'], website: 'https://www.barc.gov.in', logo: null },
-  { slug: 'bel', abbr: 'BEL', name: 'Bharat Electronics Limited', category: 'PSU', sectors: ['psu', 'defence'], website: 'https://bel-india.in', logo: '/assets/images/organisations/bel.webp' },
-  { slug: 'bhel', abbr: 'BHEL', name: 'Bharat Heavy Electricals Limited', category: 'PSU', sectors: ['psu'], website: 'https://careers.bhel.in', logo: '/assets/images/organisations/bhel.svg' },
-  { slug: 'coal-india', abbr: 'Coal India', name: 'Coal India Limited', category: 'PSU', sectors: ['psu'], website: 'https://www.coalindia.in', logo: null },
-  { slug: 'ntpc', abbr: 'NTPC', name: 'NTPC Limited', category: 'PSU', sectors: ['psu'], website: 'https://careers.ntpc.co.in', logo: '/assets/images/organisations/ntpc.svg' },
-  { slug: 'ongc', abbr: 'ONGC', name: 'Oil and Natural Gas Corporation', category: 'PSU', sectors: ['psu'], website: 'https://ongcindia.com', logo: '/assets/images/organisations/ongc.svg' },
-  { slug: 'gail', abbr: 'GAIL', name: 'GAIL (India) Limited', category: 'PSU', sectors: ['psu'], website: 'https://gailonline.com', logo: '/assets/images/organisations/gail.svg' },
-  { slug: 'iocl', abbr: 'IOCL', name: 'Indian Oil Corporation Limited', category: 'PSU', sectors: ['psu'], website: 'https://iocl.com', logo: '/assets/images/organisations/iocl.svg' },
-  { slug: 'hal', abbr: 'HAL', name: 'Hindustan Aeronautics Limited', category: 'PSU', sectors: ['psu', 'defence'], website: 'https://hal-india.co.in', logo: '/assets/images/organisations/hal.webp' },
-  { slug: 'sail', abbr: 'SAIL', name: 'Steel Authority of India Limited', category: 'PSU', sectors: ['psu'], website: 'https://sailcareers.com', logo: '/assets/images/organisations/sail.svg' },
-  { slug: 'pgcil', abbr: 'PGCIL', name: 'Power Grid Corporation of India', category: 'PSU', sectors: ['psu'], website: 'https://www.powergrid.in', logo: null },
-  { slug: 'avnl', abbr: 'AVNL', name: 'Armoured Vehicles Nigam Limited', category: 'PSU', sectors: ['psu', 'defence'], website: 'https://avnl.co.in', logo: null },
-  { slug: 'ecil', abbr: 'ECIL', name: 'Electronics Corporation of India Limited', category: 'PSU', sectors: ['psu', 'defence'], website: 'https://www.ecil.co.in', logo: '/assets/images/organisations/ecil.svg' },
-  { slug: 'icar', abbr: 'ICAR', name: 'Indian Council of Agricultural Research', category: 'Research', sectors: ['research', 'central'], website: 'https://icar.org.in', logo: '/assets/images/organisations/icar.svg' },
-  { slug: 'csir', abbr: 'CSIR', name: 'Council of Scientific and Industrial Research', category: 'Research', sectors: ['research', 'central'], website: 'https://www.csir.res.in', logo: '/assets/images/organisations/csir.webp' },
-  { slug: 'sbi', abbr: 'SBI', name: 'State Bank of India', category: 'Banking', sectors: ['banking'], website: 'https://sbi.co.in/web/careers', logo: '/assets/images/organisations/sbi.svg' },
-  { slug: 'ibps', abbr: 'IBPS', name: 'Institute of Banking Personnel Selection', category: 'Banking', sectors: ['banking'], website: 'https://www.ibps.in', logo: '/assets/images/organisations/ibps.webp' },
-  { slug: 'rbi', abbr: 'RBI', name: 'Reserve Bank of India', category: 'Banking', sectors: ['banking'], website: 'https://opportunities.rbi.org.in', logo: '/assets/images/organisations/rbi.svg' },
-  { slug: 'nabard', abbr: 'NABARD', name: 'National Bank for Agriculture and Rural Development', category: 'Banking', sectors: ['banking'], website: 'https://www.nabard.org', logo: null },
-  { slug: 'exim-bank', abbr: 'EXIM Bank', name: 'Export-Import Bank of India', category: 'Banking', sectors: ['banking'], website: 'https://www.eximbankindia.in', logo: '/assets/images/organisations/exim-bank.webp' },
-  { slug: 'aiims', abbr: 'AIIMS', name: 'All India Institute of Medical Sciences', category: 'Central', sectors: ['central'], website: 'https://www.aiimsexams.ac.in', logo: '/assets/images/organisations/aiims.webp' },
-  { slug: 'esic', abbr: 'ESIC', name: 'Employees State Insurance Corporation', category: 'Central', sectors: ['central'], website: 'https://www.esic.gov.in', logo: null },
-  { slug: 'epfo', abbr: 'EPFO', name: 'Employees Provident Fund Organisation', category: 'Central', sectors: ['central'], website: 'https://www.epfindia.gov.in', logo: null },
-  { slug: 'fci', abbr: 'FCI', name: 'Food Corporation of India', category: 'PSU', sectors: ['psu', 'central'], website: 'https://fci.gov.in', logo: null },
-];
+  { slug: 'ssc', abbr: 'SSC', name: 'Staff Selection Commission', category: 'Central', sectors: ['central'], website: 'https://ssc.gov.in' },
+  { slug: 'upsc', abbr: 'UPSC', name: 'Union Public Service Commission', category: 'Central', sectors: ['central'], website: 'https://upsc.gov.in' },
+  { slug: 'rrb', abbr: 'RRB', name: 'Railway Recruitment Boards', category: 'Railways', sectors: ['railways', 'central'], website: 'https://indianrailways.gov.in' },
+  { slug: 'isro', abbr: 'ISRO', name: 'Indian Space Research Organisation', category: 'Research', sectors: ['research', 'central'], website: 'https://www.isro.gov.in/Careers.html' },
+  { slug: 'drdo', abbr: 'DRDO', name: 'Defence Research and Development Organisation', category: 'Defence', sectors: ['defence', 'research', 'central'], website: 'https://www.drdo.gov.in' },
+  { slug: 'barc', abbr: 'BARC', name: 'Bhabha Atomic Research Centre', category: 'Research', sectors: ['research', 'central'], website: 'https://www.barc.gov.in' },
+  { slug: 'bel', abbr: 'BEL', name: 'Bharat Electronics Limited', category: 'PSU', sectors: ['psu', 'defence'], website: 'https://bel-india.in' },
+  { slug: 'bhel', abbr: 'BHEL', name: 'Bharat Heavy Electricals Limited', category: 'PSU', sectors: ['psu'], website: 'https://careers.bhel.in' },
+  { slug: 'coal-india', abbr: 'Coal India', name: 'Coal India Limited', category: 'PSU', sectors: ['psu'], website: 'https://www.coalindia.in' },
+  { slug: 'ntpc', abbr: 'NTPC', name: 'NTPC Limited', category: 'PSU', sectors: ['psu'], website: 'https://careers.ntpc.co.in' },
+  { slug: 'ongc', abbr: 'ONGC', name: 'Oil and Natural Gas Corporation', category: 'PSU', sectors: ['psu'], website: 'https://ongcindia.com' },
+  { slug: 'gail', abbr: 'GAIL', name: 'GAIL (India) Limited', category: 'PSU', sectors: ['psu'], website: 'https://gailonline.com' },
+  { slug: 'iocl', abbr: 'IOCL', name: 'Indian Oil Corporation Limited', category: 'PSU', sectors: ['psu'], website: 'https://iocl.com' },
+  { slug: 'hal', abbr: 'HAL', name: 'Hindustan Aeronautics Limited', category: 'PSU', sectors: ['psu', 'defence'], website: 'https://hal-india.co.in' },
+  { slug: 'sail', abbr: 'SAIL', name: 'Steel Authority of India Limited', category: 'PSU', sectors: ['psu'], website: 'https://sailcareers.com' },
+  { slug: 'pgcil', abbr: 'PGCIL', name: 'Power Grid Corporation of India', category: 'PSU', sectors: ['psu'], website: 'https://www.powergrid.in' },
+  { slug: 'avnl', abbr: 'AVNL', name: 'Armoured Vehicles Nigam Limited', category: 'PSU', sectors: ['psu', 'defence'], website: 'https://avnl.co.in' },
+  { slug: 'ecil', abbr: 'ECIL', name: 'Electronics Corporation of India Limited', category: 'PSU', sectors: ['psu', 'defence'], website: 'https://www.ecil.co.in' },
+  { slug: 'icar', abbr: 'ICAR', name: 'Indian Council of Agricultural Research', category: 'Research', sectors: ['research', 'central'], website: 'https://icar.org.in' },
+  { slug: 'csir', abbr: 'CSIR', name: 'Council of Scientific and Industrial Research', category: 'Research', sectors: ['research', 'central'], website: 'https://www.csir.res.in' },
+  { slug: 'sbi', abbr: 'SBI', name: 'State Bank of India', category: 'Banking', sectors: ['banking'], website: 'https://sbi.co.in/web/careers' },
+  { slug: 'ibps', abbr: 'IBPS', name: 'Institute of Banking Personnel Selection', category: 'Banking', sectors: ['banking'], website: 'https://www.ibps.in' },
+  { slug: 'rbi', abbr: 'RBI', name: 'Reserve Bank of India', category: 'Banking', sectors: ['banking'], website: 'https://opportunities.rbi.org.in' },
+  { slug: 'nabard', abbr: 'NABARD', name: 'National Bank for Agriculture and Rural Development', category: 'Banking', sectors: ['banking'], website: 'https://www.nabard.org' },
+  { slug: 'exim-bank', abbr: 'EXIM Bank', name: 'Export-Import Bank of India', category: 'Banking', sectors: ['banking'], website: 'https://www.eximbankindia.in' },
+  { slug: 'aiims', abbr: 'AIIMS', name: 'All India Institute of Medical Sciences', category: 'Central', sectors: ['central'], website: 'https://www.aiimsexams.ac.in' },
+  { slug: 'esic', abbr: 'ESIC', name: 'Employees State Insurance Corporation', category: 'Central', sectors: ['central'], website: 'https://www.esic.gov.in' },
+  { slug: 'epfo', abbr: 'EPFO', name: 'Employees Provident Fund Organisation', category: 'Central', sectors: ['central'], website: 'https://www.epfindia.gov.in' },
+  { slug: 'fci', abbr: 'FCI', name: 'Food Corporation of India', category: 'PSU', sectors: ['psu', 'central'], website: 'https://fci.gov.in' },
+].map((o) => ({ ...o, logo: getOrgLogoPath(o.slug, o.abbr, o.name) }));
 
-export function getOrganisationLogoPath(orgSlugOrAbbr) {
+export function getOrganisationLogoPath(orgSlugOrAbbr, abbr = '', name = '') {
+  const fromCatalog = getOrgLogoPath(orgSlugOrAbbr, abbr || orgSlugOrAbbr, name);
+  if (fromCatalog) return fromCatalog;
   const s = slugify(orgSlugOrAbbr || '', 72);
   if (!s) return null;
   const match = PRIORITY_ORGANISATIONS.find((o) => o.slug === s || slugify(o.abbr, 30) === s);

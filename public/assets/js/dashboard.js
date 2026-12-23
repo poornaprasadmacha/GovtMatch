@@ -1,5 +1,5 @@
 import { requestPushPermission, registerDevice } from './push-notifications.js?v=20261231a';
-import { jobDisplayTitle, deadlineHint } from './job-display.js?v=20261231e';
+import { jobDisplayTitle, deadlineHint } from './job-display.js?v=20261231i';
 import { hasPremium } from './account.js?v=20261231a';
 /**
  * GovtMatch - User Dashboard & Eligible Jobs Controller (Mobile-First Compact)
@@ -7,7 +7,7 @@ import { hasPremium } from './account.js?v=20261231a';
 
 import { apiRequest } from './api.js?v=20261231a';
 import { requireUserSession, logoutUser, setCachedUserHint } from './auth.js?v=20261231c';
-import { mountUserShell, renderJobsTable, renderEmptyState, setBookmarkButtonState } from './components.js?v=20261231e';
+import { mountUserShell, renderJobsTable, renderEmptyState, setBookmarkButtonState } from './components.js?v=20261231i';
 import { esc, formatDate, showToast } from './utils.js?v=20261231a';
 
 export function getTimeGreeting(date = new Date()) {

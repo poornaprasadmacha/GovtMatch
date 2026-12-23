@@ -189,27 +189,351 @@ export function jobsTableQualification(job = {}) {
   return '—';
 }
 
-const ORG_LOGO_MAP = {
-  bel: '/assets/images/organisations/bel.webp',
-  hal: '/assets/images/organisations/hal.webp',
-  csir: '/assets/images/organisations/csir.webp',
-  ibps: '/assets/images/organisations/ibps.webp',
-  'exim-bank': '/assets/images/organisations/exim-bank.webp',
-  eximbank: '/assets/images/organisations/exim-bank.webp',
-  aiims: '/assets/images/organisations/aiims.webp',
-  bhel: '/assets/images/organisations/bhel.svg',
-  ecil: '/assets/images/organisations/ecil.svg',
-  gail: '/assets/images/organisations/gail.svg',
-  icar: '/assets/images/organisations/icar.svg',
-  iocl: '/assets/images/organisations/iocl.svg',
-  isro: '/assets/images/organisations/isro.svg',
-  ntpc: '/assets/images/organisations/ntpc.svg',
-  ongc: '/assets/images/organisations/ongc.svg',
-  rbi: '/assets/images/organisations/rbi.svg',
-  rrb: '/assets/images/organisations/rrb.svg',
-  sail: '/assets/images/organisations/sail.svg',
-  sbi: '/assets/images/organisations/sbi.svg',
+const ORG_LOGO_DIR = '/assets/images/organisations/';
+
+const ORG_LOGO_FILES = {
+  // Central Commissions, Exam Boards & Civil Services
+  upsc: 'upsc.png',
+  'union-public-service-commission': 'upsc.png',
+  ssc: 'ssc.webp',
+  'staff-selection-commission': 'ssc.webp',
+  rrb: 'rrb.svg',
+  'rrb-unified': 'rrb.svg',
+  rrc: 'rrb.svg',
+  'railway-recruitment-boards': 'rrb.svg',
+  'railway-recruitment-board': 'rrb.svg',
+  'indian-railways': 'rrb.svg',
+  'rpf-railways': 'rrb.svg',
+  'railway-protection-force': 'rrb.svg',
+  dsssb: 'dsssb.png',
+  'delhi-subordinate-services-selection-board': 'dsssb.png',
+  esic: 'esic.png',
+  'employees-state-insurance-corporation': 'esic.png',
+  epfo: 'epfo.png',
+  'employees-provident-fund-organisation': 'epfo.png',
+  fci: 'fci.svg',
+  'food-corporation-of-india': 'fci.svg',
+  npc: 'npc.jpg',
+  'national-productivity-council': 'npc.jpg',
+
+  // Defence, Paramilitary & Research
+  drdo: 'drdo.png',
+  'defence-research-and-development-organisation': 'drdo.png',
+  'rac-drdo': 'drdo.png',
+  rac: 'drdo.png',
+  arde: 'drdo.png',
+  debel: 'drdo.png',
+  isro: 'isro.svg',
+  'indian-space-research-organisation': 'isro.svg',
+  barc: 'barc.svg',
+  'bhabha-atomic-research-centre': 'barc.svg',
+  npcil: 'npcil.gif',
+  'nuclear-power-corporation-of-india': 'npcil.gif',
+  csir: 'csir.webp',
+  'council-of-scientific-and-industrial-research': 'csir.webp',
+  icar: 'icar.svg',
+  'indian-council-of-agricultural-research': 'icar.svg',
+  'indian-council-of-agricultural-research-asrb': 'icar.svg',
+  icmr: 'icmr.svg',
+  'indian-council-of-medical-research': 'icmr.svg',
+  aiims: 'aiims.webp',
+  'all-india-institute-of-medical-sciences': 'aiims.webp',
+  'indian-army': 'indian-army.png',
+  'indian-army-join': 'indian-army.png',
+  'join-indian-army': 'indian-army.png',
+  army: 'indian-army.png',
+  'indian-navy': 'indian-navy.png',
+  'indian-navy-join': 'indian-navy.png',
+  'join-indian-navy': 'indian-navy.png',
+  navy: 'indian-navy.png',
+  iaf: 'iaf.png',
+  'indian-air-force': 'iaf.png',
+  afcat: 'iaf.png',
+  'indian-coast-guard': 'indian-coast-guard.png',
+  icg: 'indian-coast-guard.png',
+  bsf: 'bsf.png',
+  'border-security-force': 'bsf.png',
+  crpf: 'crpf.png',
+  'central-reserve-police-force': 'crpf.png',
+
+  // PSUs & Transport / Port / Infrastructure
+  avnl: 'avnl.png',
+  'armoured-vehicles-nigam': 'avnl.png',
+  bel: 'bel.webp',
+  'bharat-electronics': 'bel.webp',
+  bhel: 'bhel.svg',
+  'bharat-heavy-electricals': 'bhel.svg',
+  bpcl: 'bpcl.svg',
+  'bharat-petroleum-corporation': 'bpcl.svg',
+  'bharat-petroleum': 'bpcl.svg',
+  'coal-india': 'coal-india.png',
+  cil: 'coal-india.png',
+  ecl: 'coal-india.png',
+  bccl: 'coal-india.png',
+  ccl: 'coal-india.png',
+  ncl: 'coal-india.png',
+  secl: 'coal-india.png',
+  wcl: 'coal-india.png',
+  mcl: 'coal-india.png',
+  cmpdi: 'coal-india.png',
+  csl: 'csl.png',
+  'cochin-shipyard': 'csl.png',
+  ecil: 'ecil.svg',
+  'electronics-corporation-of-india': 'ecil.svg',
+  gail: 'gail.svg',
+  'gail-india': 'gail.svg',
+  hal: 'hal.webp',
+  'hindustan-aeronautics': 'hal.webp',
+  hpcl: 'hpcl.png',
+  'hindustan-petroleum-corporation': 'hpcl.png',
+  'hindustan-petroleum': 'hpcl.png',
+  iocl: 'iocl.svg',
+  'indian-oil-corporation': 'iocl.svg',
+  'indian-oil': 'iocl.svg',
+  'mazagon-dock': 'mazagon-dock.svg',
+  'mazagon-dock-shipbuilders': 'mazagon-dock.svg',
+  mdl: 'mazagon-dock.svg',
+  nhpc: 'nhpc.png',
+  ntpc: 'ntpc.svg',
+  ongc: 'ongc.svg',
+  'oil-and-natural-gas-corporation': 'ongc.svg',
+  pgcil: 'pgcil.svg',
+  powergrid: 'pgcil.svg',
+  'power-grid': 'pgcil.svg',
+  'power-grid-corporation-of-india': 'pgcil.svg',
+  railtel: 'railtel.png',
+  'railtel-corporation-of-india': 'railtel.png',
+  sail: 'sail.svg',
+  'steel-authority-of-india': 'sail.svg',
+  vpa: 'vpa.png',
+  'visakhapatnam-port': 'vpa.png',
+  'visakhapatnam-port-authority': 'vpa.png',
+  apsrtc: 'apsrtc.gif',
+  asbb: 'asbb.png',
+  'assam-state-biodiversity-board': 'asbb.png',
+
+  // Banking, Finance & Insurance
+  rbi: 'rbi.svg',
+  'reserve-bank-of-india': 'rbi.svg',
+  sbi: 'sbi.svg',
+  'state-bank-of-india': 'sbi.svg',
+  ibps: 'ibps.webp',
+  'institute-of-banking-personnel-selection': 'ibps.webp',
+  bob: 'bob.png',
+  'bank-of-baroda': 'bob.png',
+  canara: 'canara-bank.svg',
+  'canara-bank': 'canara-bank.svg',
+  'exim-bank': 'exim-bank.webp',
+  eximbank: 'exim-bank.webp',
+  'export-import-bank-of-india': 'exim-bank.webp',
+  ippb: 'ippb.png',
+  'india-post-payments-bank': 'ippb.png',
+  lic: 'lic.png',
+  'life-insurance-corporation': 'lic.png',
+  'life-insurance-corporation-of-india': 'lic.png',
+  sebi: 'sebi.png',
+  'securities-and-exchange-board-of-india': 'sebi.png',
+  sidbi: 'sidbi.png',
+  'small-industries-development-bank-of-india': 'sidbi.png',
+
+  // State PSCs & Union Territory Administrations
+  appsc: 'appsc.png',
+  'andhra-pradesh-psc': 'appsc.png',
+  'andhra-pradesh-public-service-commission': 'appsc.png',
+  apsc: 'apsc.png',
+  'assam-psc': 'apsc.png',
+  'assam-public-service-commission': 'apsc.png',
+  bpsc: 'bpsc.png',
+  'bihar-psc': 'bpsc.png',
+  'bihar-public-service-commission': 'bpsc.png',
+  cgpsc: 'cgpsc.png',
+  'cg-psc': 'cgpsc.png',
+  'chhattisgarh-psc': 'cgpsc.png',
+  'chhattisgarh-public-service-commission': 'cgpsc.png',
+  'gpsc-gj': 'gpsc-gj.png',
+  'gujarat-psc': 'gpsc-gj.png',
+  'gujarat-public-service-commission': 'gpsc-gj.png',
+  gssc: 'gssc.png',
+  hpsc: 'hpsc.png',
+  'haryana-psc': 'hpsc.png',
+  'haryana-public-service-commission': 'hpsc.png',
+  jkpsc: 'jkpsc.png',
+  'jk-psc': 'jkpsc.png',
+  'jammu-and-kashmir-psc': 'jkpsc.png',
+  'jammu-and-kashmir-public-service-commission': 'jkpsc.png',
+  kpsc: 'kpsc.png',
+  'karnataka-psc': 'kpsc.png',
+  'karnataka-public-service-commission': 'kpsc.png',
+  'kerala-govt': 'kerala-govt.png',
+  'kerala-psc': 'kerala-govt.png',
+  'kerala-public-service-commission': 'kerala-govt.png',
+  'government-of-kerala': 'kerala-govt.png',
+  kpesrb: 'kerala-govt.png',
+  mppsc: 'mppsc.png',
+  'mp-psc': 'mppsc.png',
+  'madhya-pradesh-psc': 'mppsc.png',
+  'madhya-pradesh-public-service-commission': 'mppsc.png',
+  mpsc: 'mpsc.png',
+  'maharashtra-psc': 'mpsc.png',
+  'maharashtra-public-service-commission': 'mpsc.png',
+  'manipur-psc': 'manipur-psc.svg',
+  'manipur-public-service-commission': 'manipur-psc.svg',
+  'mpsc-mn': 'manipur-psc.svg',
+  'meghalaya-psc': 'meghalaya-psc.png',
+  'meghalaya-public-service-commission': 'meghalaya-psc.png',
+  'mpsc-ml': 'meghalaya-psc.png',
+  'mizoram-psc': 'mizoram-psc.png',
+  'mizoram-public-service-commission': 'mizoram-psc.png',
+  'mpsc-mz': 'mizoram-psc.png',
+  opsc: 'opsc.png',
+  'odisha-psc': 'opsc.png',
+  'odisha-public-service-commission': 'opsc.png',
+  ppsc: 'ppsc.png',
+  'punjab-psc': 'ppsc.png',
+  'punjab-public-service-commission': 'ppsc.png',
+  rpsc: 'rpsc.png',
+  'rajasthan-psc': 'rpsc.png',
+  'rajasthan-public-service-commission': 'rpsc.png',
+  spsc: 'spsc.png',
+  'sikkim-psc': 'spsc.png',
+  'sikkim-public-service-commission': 'spsc.png',
+  tgpsc: 'tgpsc.png',
+  tspsc: 'tgpsc.png',
+  'telangana-psc': 'tgpsc.png',
+  'telangana-public-service-commission': 'tgpsc.png',
+  'telangana-state-public-service-commission': 'tgpsc.png',
+  tnpsc: 'tnpsc.png',
+  'tn-psc': 'tnpsc.png',
+  'tamil-nadu-psc': 'tnpsc.png',
+  'tamil-nadu-public-service-commission': 'tnpsc.png',
+  tpsc: 'tpsc.png',
+  'tripura-psc': 'tpsc.png',
+  'tripura-public-service-commission': 'tpsc.png',
+  ukpsc: 'ukpsc.png',
+  'uk-psc': 'ukpsc.png',
+  'uttarakhand-psc': 'ukpsc.png',
+  'uttarakhand-public-service-commission': 'ukpsc.png',
+  uppsc: 'uppsc.svg',
+  'up-psc': 'uppsc.svg',
+  'uttar-pradesh-psc': 'uppsc.svg',
+  'uttar-pradesh-public-service-commission': 'uppsc.svg',
+  wbpsc: 'wbpsc.png',
+  'wb-psc': 'wbpsc.png',
+  'west-bengal-psc': 'wbpsc.png',
+  'west-bengal-public-service-commission': 'wbpsc.png',
+  andaman: 'andaman.png',
+  'andaman-nicobar': 'andaman.png',
+  'andaman-and-nicobar': 'andaman.png',
+  'a-n-administration': 'andaman.png',
+  an: 'andaman.png',
+  aniims: 'andaman.png',
+  chandigarh: 'chandigarh.svg',
+  'chandigarh-administration': 'chandigarh.svg',
+  chd: 'chandigarh.svg',
+  ladakh: 'ladakh.png',
+  'ladakh-administration': 'ladakh.png',
+  puducherry: 'puducherry.png',
+  'py-government': 'puducherry.png',
+  'py-govt': 'puducherry.png',
+  'puducherry-government': 'puducherry.png',
+
+  // Higher Education, IITs, NITs, IIITs, IIMs, IISc, IISER, NIPER & Central Universities
+  iisc: 'iisc.png',
+  'indian-institute-of-science': 'iisc.png',
+  'iit-dharwad': 'iit-dharwad.png',
+  iitdh: 'iit-dharwad.png',
+  'iit-goa': 'iit-goa.png',
+  iitgoa: 'iit-goa.png',
+  'iit-ism-dhanbad': 'iit-ism-dhanbad.png',
+  'iit-dhanbad': 'iit-ism-dhanbad.png',
+  'ism-dhanbad': 'iit-ism-dhanbad.png',
+  iitism: 'iit-ism-dhanbad.png',
+  'iit-jammu': 'iit-jammu.png',
+  iitjmu: 'iit-jammu.png',
+  'iit-tirupati': 'iit-tirupati.png',
+  iittp: 'iit-tirupati.png',
+  'nit-andhra-pradesh': 'nit-andhra-pradesh.png',
+  'nit-ap': 'nit-andhra-pradesh.png',
+  nitandhra: 'nit-andhra-pradesh.png',
+  'nit-goa': 'nit-goa.png',
+  nitgoa: 'nit-goa.png',
+  'nit-kurukshetra': 'nit-kurukshetra.png',
+  nitkkr: 'nit-kurukshetra.png',
+  'iiit-guwahati': 'iiit-guwahati.webp',
+  iiitg: 'iiit-guwahati.webp',
+  'iiit-sonepat': 'iiit-sonepat.png',
+  iiitsonepat: 'iiit-sonepat.png',
+  'iiit-sri-city': 'iiit-sri-city.png',
+  'iiit-sricity': 'iiit-sri-city.png',
+  iiits: 'iiit-sri-city.png',
+  'iiit-surat': 'iiit-surat.png',
+  iiitsurat: 'iiit-surat.png',
+  'iim-ahmedabad': 'iim-ahmedabad.svg',
+  iima: 'iim-ahmedabad.svg',
+  'iim-ranchi': 'iim-ranchi.png',
+  iimr: 'iim-ranchi.png',
+  'iiser-bhopal': 'iiser-bhopal.png',
+  iiserb: 'iiser-bhopal.png',
+  'niper-guwahati': 'niper-guwahati.png',
+  niperg: 'niper-guwahati.png',
+  'niper-hajipur': 'niper-hajipur.png',
+  niperh: 'niper-hajipur.png',
+  'niper-hyderabad': 'niper-hyderabad.png',
+  niperhyd: 'niper-hyderabad.png',
+  niftem: 'niftem.png',
+  'niftem-t': 'niftem.png',
+  'niftem-thanjavur': 'niftem.png',
+  'niftem-kundli': 'niftem.png',
+  rlbcau: 'rlbcau.png',
+  'rani-lakshmi-bai-central-agricultural-university': 'rlbcau.png',
+  'allahabad-university': 'allahabad-university.png',
+  'university-of-allahabad': 'allahabad-university.png',
+  cnlu: 'cnlu.webp',
+  'cnlu-patna': 'cnlu.webp',
+  'chanakya-national-law-university': 'cnlu.webp',
+  dbrau: 'dbrau.webp',
+  'dr-bhimrao-ambedkar-university': 'dbrau.webp',
 };
+
+export const ORG_LOGO_MAP = Object.freeze(
+  Object.fromEntries(Object.entries(ORG_LOGO_FILES).map(([k, file]) => [k, `${ORG_LOGO_DIR}${file}`])),
+);
+
+const normalizeLogoKey = (v) => String(v || '')
+  .toLowerCase()
+  .replace(/&/g, ' and ')
+  .replace(/[^a-z0-9-]+/g, '-')
+  .replace(/-+/g, '-')
+  .replace(/^-|-$/g, '');
+
+const stripCollectorHash = (k) => k.replace(/-[0-9a-f]{6,12}$/, '');
+const stripLegalSuffix = (k) => k.replace(/-(?:india-)?(?:limited|ltd)$/, '');
+
+function matchOrgFamilyLogo(k) {
+  if (!k) return null;
+  if (k.startsWith('aiims-')) return ORG_LOGO_DIR + 'aiims.webp';
+  if (k.startsWith('csir-') || k.includes('national-chemical-laboratory')) return ORG_LOGO_DIR + 'csir.webp';
+  if (k.startsWith('icar-')) return ORG_LOGO_DIR + 'icar.svg';
+  if (k.startsWith('icmr-')) return ORG_LOGO_DIR + 'icmr.svg';
+  if (k.startsWith('ssc-')) return ORG_LOGO_DIR + 'ssc.webp';
+  if (/^(?:rrb|rrc)-/.test(k)) return ORG_LOGO_DIR + 'rrb.svg';
+  if (/(?:^|-)drdo(?:$|-)/.test(k) || k === 'arde' || k === 'debel') return ORG_LOGO_DIR + 'drdo.png';
+  if (/^(?:coal-india|cil|ecl|bccl|ccl|ncl|secl|wcl|mcl|cmpdi)$/.test(k)) return ORG_LOGO_DIR + 'coal-india.png';
+  if (/(?:^|-)isro(?:$|-)/.test(k) || /^(?:vssc|sdsc|sac|lpsc|ursc|iprc|nrsc|iirs|prl)$/.test(k)) return ORG_LOGO_DIR + 'isro.svg';
+  if (k.startsWith('indian-army')) return ORG_LOGO_DIR + 'indian-army.png';
+  if (k.startsWith('indian-navy')) return ORG_LOGO_DIR + 'indian-navy.png';
+  if (k.startsWith('indian-coast-guard')) return ORG_LOGO_DIR + 'indian-coast-guard.png';
+  if (k.startsWith('indian-air-force')) return ORG_LOGO_DIR + 'iaf.png';
+  if (k.startsWith('allahabad-university') || k.startsWith('university-of-allahabad')) return ORG_LOGO_DIR + 'allahabad-university.png';
+  if (k.startsWith('cnlu') || k.startsWith('chanakya-national-law-university')) return ORG_LOGO_DIR + 'cnlu.webp';
+  if (k.startsWith('niftem')) return ORG_LOGO_DIR + 'niftem.png';
+  if (k.startsWith('mazagon-dock')) return ORG_LOGO_DIR + 'mazagon-dock.svg';
+  if (k.startsWith('andaman') || k.startsWith('a-n-administration')) return ORG_LOGO_DIR + 'andaman.png';
+  if (k.startsWith('chandigarh')) return ORG_LOGO_DIR + 'chandigarh.svg';
+  if (k.startsWith('ladakh')) return ORG_LOGO_DIR + 'ladakh.png';
+  if (k.startsWith('puducherry')) return ORG_LOGO_DIR + 'puducherry.png';
+  return null;
+}
 
 export function getOrgMonogram(name, abbr) {
   const src = String(abbr || name || 'GM').replace(/sample[- ]?/i, '').trim();
@@ -219,12 +543,39 @@ export function getOrgMonogram(name, abbr) {
   return src.slice(0, 3).toUpperCase();
 }
 
-export function getOrgLogoPath(slug, abbr) {
-  const keys = [slug, abbr]
+export function getOrgLogoPath(slug, abbr = '', name = '') {
+  const primary = [slug, name]
+    .map(normalizeLogoKey)
     .filter(Boolean)
-    .map((v) => String(v).toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, ''));
-  for (const k of keys) {
+    .flatMap((k) => {
+      const stripped = stripCollectorHash(k);
+      return [k, stripped, stripLegalSuffix(stripped)];
+    })
+    .filter(Boolean);
+
+  for (const k of primary) {
     if (ORG_LOGO_MAP[k]) return ORG_LOGO_MAP[k];
+    const fam = matchOrgFamilyLogo(k);
+    if (fam) return fam;
+  }
+
+  const primaryHint = primary.join(' ');
+  const abbrKeys = [abbr]
+    .map(normalizeLogoKey)
+    .filter(Boolean)
+    .flatMap((k) => {
+      const stripped = stripCollectorHash(k);
+      return [k, stripped, stripLegalSuffix(stripped)];
+    })
+    .filter(Boolean);
+
+  for (const k of abbrKeys) {
+    if (k === 'appsc' && primaryHint.includes('arunachal')) continue;
+    if (k === 'mpsc' && /manipur|meghalaya|mizoram/.test(primaryHint)) continue;
+    if (k === 'ncl' && /chemical|laboratory/.test(primaryHint)) return ORG_LOGO_DIR + 'csir.webp';
+    if (ORG_LOGO_MAP[k]) return ORG_LOGO_MAP[k];
+    const fam = matchOrgFamilyLogo(k);
+    if (fam) return fam;
   }
   return null;
 }
@@ -301,7 +652,7 @@ export function renderJobsTableMarkup(jobs = [], options = {}) {
     const reasonsHtml = renderReasonsFn ? renderReasonsFn(job) : '';
     const saved = isSavedFn(job);
     const saveBtnHtml = showSave && bookmarkHtmlFn ? bookmarkHtmlFn(job, saved) : '';
-    const logoPath = getOrgLogoPath(job.organisation_slug, job.organisation_abbr);
+    const logoPath = getOrgLogoPath(job.organisation_slug, job.organisation_abbr, job.organisation_name);
     const logoHtml = logoPath
       ? `<div class="job-item__logo"><img src="${esc(logoPath)}" alt="" width="28" height="28" loading="lazy" decoding="async"></div>`
       : `<div class="job-item__logo job-item__logo--mono" aria-hidden="true">${esc(getOrgMonogram(orgFull, orgShort))}</div>`;

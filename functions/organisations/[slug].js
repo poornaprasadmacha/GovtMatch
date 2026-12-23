@@ -48,7 +48,7 @@ export async function onRequestGet({ request, env, params, waitUntil }) {
     const seedOrg = PRIORITY_ORGANISATIONS.find((o) => o.slug === slug);
     if (!dbOrg && !seedOrg) return notFoundResponse(env, 'Recruiting Organisation Not Found');
 
-    const resolvedLogo = seedOrg?.logo || getOrganisationLogoPath(slug) || getOrganisationLogoPath(dbOrg?.abbreviation);
+    const resolvedLogo = seedOrg?.logo || getOrganisationLogoPath(slug, dbOrg?.abbreviation, dbOrg?.organisation_name);
     const org = dbOrg
       ? {
           ...seedOrg,

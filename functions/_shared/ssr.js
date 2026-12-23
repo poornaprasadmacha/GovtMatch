@@ -60,7 +60,7 @@ export function getOrgMonogram(name, abbr) {
 }
 
 export function renderOrgLogoHtml(name, abbr, slug, size = 'md', explicitLogo = null) {
-  const logoPath = explicitLogo || getOrganisationLogoPath(slug || abbr);
+  const logoPath = explicitLogo || getOrganisationLogoPath(slug || abbr, abbr, name);
   const label = abbr || name || 'Organisation';
   if (logoPath) {
     const sizeCls = size === 'sm' ? ' org-logo-box--sm' : size === 'lg' ? ' org-logo-box--lg' : '';
@@ -793,7 +793,7 @@ export function renderJobDetailSsrPage({ job, noticeJobs = [], relatedJobs = [],
   const title = jobDisplayTitle(job);
   const visibleH1 = String(job.h1_title || job.display_title || title).trim();
   const orgName = job.organisation_name || job.organisation_abbr || '';
-  const orgLogo = getOrganisationLogoPath(job.organisation_slug || job.organisation_abbr);
+  const orgLogo = getOrganisationLogoPath(job.organisation_slug || job.organisation_abbr, job.organisation_abbr, job.organisation_name);
   const status = updateLabel(job) ? 'UPDATE' : job.computed_application_status;
   const isUpdate = status === 'UPDATE';
   const inactive = isUpdate || ['CLOSED', 'CANCELLED', 'ARCHIVED'].includes(status);

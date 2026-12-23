@@ -4,7 +4,7 @@
 
 import { getConfig, fetchSwrJson } from './api.js?v=20261231a';
 import { getSessionState, getCachedUserHint } from './auth.js?v=20261231a';
-import { mountPublicShell, renderJobsTable, renderEmptyState } from './components.js?v=20261231e';
+import { mountPublicShell, renderJobsTable, renderEmptyState } from './components.js?v=20261231i';
 import { esc } from './utils.js?v=20261231a';
 
 export async function initHomepage(sessionState = getSessionState()) {

@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { boardColumns, deadlineHint, jobDisplayTitle, jobAge, jobPay } from '../public/assets/js/job-display.js';
+import { boardColumns, deadlineHint, jobDisplayTitle, jobAge, jobPay, getOrgLogoPath, ORG_LOGO_MAP } from '../public/assets/js/job-display.js';
 import { renderJobCard, setBookmarkButtonState } from '../public/assets/js/components.js';
 import { mountChecklist, readLocalAnalysis, clearAllLocalAnalyses } from '../public/assets/js/checklist.js';
 import { renderJobCardHtml, renderJobDetailSsrPage } from '../functions/_shared/ssr.js';
+import { PRIORITY_ORGANISATIONS } from '../functions/_shared/seoCatalog.js';
 import { enrichJobForSeo, matchesSearchTerms } from '../functions/_shared/jobMatcher.js';
 import { filterJobListings } from '../functions/_shared/jobFilters.js';
 
@@ -267,7 +268,12 @@ test('inline eligibility verdicts and local Analysis card follow strict clarity 
     assert.match(ssrWithAgeLink, /data-age-calc-link>Calculate age<\/a>/);
     assert.doesNotMatch(ssrWithSimilar, /<table class="jobs-table"/);
     assert.match(ssrWithSimilar, /<aside class="notice-related"><h2>Similar jobs<\/h2><div class="job-feed job-feed--compact" role="list" aria-label="Similar jobs">[\s\S]*?<article class="job-item"/);
-    assert.match(ssrWithSimilar, /job-item__logo--mono/);
+    assert.match(ssrWithSimilar, /src="\/assets\/images\/organisations\/coal-india\.png"/);
+    const ssrWithMonoFallback = renderJobDetailSsrPage({
+      job: enrich(rail),
+      relatedJobs: [enrich({ ...coal, job_id: 'nab1', slug: 'nabard-2026', organisation_abbr: 'NABARD', organisation_name: 'NABARD' })],
+    });
+    assert.match(ssrWithMonoFallback, /job-item__logo--mono/);
     assert.match(ssrWithSimilar, /B\.Tech/);
     assert.match(ssrWithSimilar, /01-09-2099/);
     const sbiJob = { ...rail, job_id: 'sbi1', slug: 'sbi-dgm-2026', organisation_slug: 'sbi', organisation_abbr: 'SBI', organisation_name: 'State Bank of India', application_end_date: '2099-12-31', computed_application_status: 'OPEN' };
@@ -293,4 +299,39 @@ test('inline eligibility verdicts and local Analysis card follow strict clarity 
     if (prevLs === undefined) delete globalThis.localStorage;
     else globalThis.localStorage = prevLs;
   }
+});
+
+test('organisation logo catalog maps every local asset cleanly and handles collector slugs', () => {
+  const logoDir = 'public/assets/images/organisations';
+  const diskFiles = new Set(fs.readdirSync(logoDir).filter((f) => !f.endsWith('.md')));
+  assert.ok(diskFiles.size >= 106, `expected >= 106 logo files, found ${diskFiles.size}`);
+
+  const mappedFiles = new Set();
+  for (const [key, logoPath] of Object.entries(ORG_LOGO_MAP)) {
+    assert.ok(logoPath.startsWith('/assets/images/organisations/'), key);
+    const filePath = `public${logoPath}`;
+    assert.ok(fs.existsSync(filePath), `missing logo asset for ${key}: ${filePath}`);
+    assert.ok(fs.statSync(filePath).size > 500, `suspiciously empty logo for ${key}`);
+    mappedFiles.add(logoPath.slice('/assets/images/organisations/'.length));
+  }
+  for (const f of diskFiles) {
+    assert.ok(mappedFiles.has(f), `unmapped logo file in organisations directory: ${f}`);
+  }
+
+  for (const slug of ['ssc', 'upsc', 'drdo', 'barc', 'coal-india', 'pgcil', 'avnl', 'esic', 'epfo', 'fci']) {
+    const entry = PRIORITY_ORGANISATIONS.find((o) => o.slug === slug);
+    assert.ok(entry?.logo && fs.existsSync(`public${entry.logo}`), `expected logo for priority org ${slug}`);
+  }
+
+  assert.equal(getOrgLogoPath('iit-jammu-ca939c8c', 'IIT Jammu'), '/assets/images/organisations/iit-jammu.png');
+  assert.equal(getOrgLogoPath('nhpc-d4df2179', 'NHPC'), '/assets/images/organisations/nhpc.png');
+  assert.equal(getOrgLogoPath('sbi-b6b77c7c', 'SBI'), '/assets/images/organisations/sbi.svg');
+  assert.equal(getOrgLogoPath('aiims-jammu-431c7780', 'AIIMS Jammu'), '/assets/images/organisations/aiims.webp');
+  assert.equal(getOrgLogoPath('csir-ampri-be4fee74', 'CSIR-AMPRI'), '/assets/images/organisations/csir.webp');
+  assert.equal(getOrgLogoPath('icar-iari-ffde24f9', 'ICAR-IARI'), '/assets/images/organisations/icar.svg');
+  assert.equal(getOrgLogoPath('rrc-er-acd26994', 'RRC ER'), '/assets/images/organisations/rrb.svg');
+  assert.equal(getOrgLogoPath('arde-ea4b947f', 'ARDE'), '/assets/images/organisations/drdo.png');
+  assert.equal(getOrgLogoPath('goa-psc', 'GPSC', 'Goa Public Service Commission'), null);
+  assert.equal(getOrgLogoPath('arunachal-psc', 'APPSC', 'Arunachal Pradesh PSC'), null);
+  assert.equal(getOrgLogoPath('manipur-psc', 'MPSC', 'Manipur Public Service Commission'), '/assets/images/organisations/manipur-psc.svg');
 });

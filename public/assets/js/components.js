@@ -1,4 +1,4 @@
-import { renderJobsTableMarkup, getOrgLogoPath, getOrgMonogram } from './job-display.js?v=20261231e';
+import { renderJobsTableMarkup, getOrgLogoPath, getOrgMonogram } from './job-display.js?v=20261231i';
 export { getOrgLogoPath, getOrgMonogram };
 import { hasPremium, renderAvatar, renderMembershipBadge, renderViewSwitcher } from './account.js?v=20261231a';
 /**

@@ -41,7 +41,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
         category: cat,
         sectors,
         website: o.official_website || existing?.website || '',
-        logo: existing?.logo || getOrganisationLogoPath(s) || getOrganisationLogoPath(o.abbreviation),
+        logo: existing?.logo || getOrganisationLogoPath(s, o.abbreviation, o.organisation_name),
         activeCount: existing?.activeCount || 0,
       });
     }

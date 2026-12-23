@@ -1,7 +1,7 @@
 import { mountChecklist } from './checklist.js?v=20261231g';
 import { renderStreams, vacancyTables } from './streams.js?v=20261231c';
 import { syncChoices } from './search-choices.js?v=1';
-import { jobDisplayTitle, noticeFact, jobPay, jobAge } from './job-display.js?v=20261231e';
+import { jobDisplayTitle, noticeFact, jobPay, jobAge, getOrgLogoPath } from './job-display.js?v=20261231i';
 /**
  * GovtMatch - Mobile-First Jobs Listing (Bottom Filter Sheet) & Job Details Controller
  */
@@ -16,7 +16,7 @@ import {
   iconSvg,
   bookmarkIconSvg,
   setBookmarkButtonState,
-} from './components.js?v=20261231e';
+} from './components.js?v=20261231i';
 import { esc, safeJson, formatDate, debounce, showToast } from './utils.js?v=20261231a';
 
 export async function initJobsListing() {
@@ -485,6 +485,7 @@ export async function initJobDetails() {
     const external=(url,label,style)=>/^https?:\/\//i.test(url)?
       `<a class="btn btn--${style}" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`:'';
 
+    const orgLogo = getOrgLogoPath(job.organisation_slug, job.organisation_abbr, job.organisation_name);
     const csrMetadata = [...new Set([job.recruitment_category || job.recruitment_scope, job.employment_type, ...(job.locations_list || [])].map(noticeFact).filter(Boolean))];
     container.innerHTML = `
       <header class="notice-heading">
@@ -496,7 +497,7 @@ export async function initJobDetails() {
           </div>
         </div>
         <div class="notice-byline">
-          <span class="notice-byline-org">${esc(job.organisation_name)} ${job.advertisement_number ? '&middot; ' + esc(job.advertisement_number) : ''}</span>
+          <span class="notice-byline-org">${orgLogo ? `<img src="${esc(orgLogo)}" alt="" width="24" height="24" class="notice-byline-logo" loading="eager" decoding="async">` : ''}${esc(job.organisation_name)} ${job.advertisement_number ? '&middot; ' + esc(job.advertisement_number) : ''}</span>
           ${renderAppStatusBadge(job.computed_application_status, job.application_end_date)}
         </div>
         <h1>${esc(jobDisplayTitle(job))}</h1>

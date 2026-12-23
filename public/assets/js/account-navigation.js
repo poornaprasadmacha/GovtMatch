@@ -1,9 +1,9 @@
 import { apiRequest, getConfig } from './api.js?v=20261231a';
 import { getCachedUserHint, getSessionState, logoutUser, showSessionProblem } from './auth.js?v=20261231a';
-import { mountUserShell } from './components.js?v=20261231a';
+import { mountUserShell } from './components.js?v=20261231i';
 
-const dashboard = () => import('./dashboard.js?v=20261231f');
-const profile = () => import('./profile.js?v=20261231f');
+const dashboard = () => import('./dashboard.js?v=20261231i');
+const profile = () => import('./profile.js?v=20261231i');
 const membership = () => import('./payments.js?v=20261231a');
 const pages = new Map([
   ['/dashboard', { key: 'dashboard', load: dashboard, init: 'initDashboard', data: ['/api/dashboard'] }],
@@ -11,7 +11,7 @@ const pages = new Map([
   ['/profile', { key: 'profile', load: profile, init: 'initProfilePage', data: ['/api/user/profile'] }],
   ['/saved-jobs', { key: 'saved', load: profile, init: 'initSavedJobsPage', data: ['/api/saved'] }],
   ['/applications', { key: 'applications', load: profile, init: 'initApplicationsPage', data: ['/api/applications'], config: true }],
-  ['/calendar', { key: 'calendar', load: () => import('./calendar.js?v=20261231a'), init: 'initCalendarPage', data: ['/api/dashboard'] }],
+  ['/calendar', { key: 'calendar', load: () => import('./calendar.js?v=20261231i'), init: 'initCalendarPage', data: ['/api/dashboard'] }],
   ['/membership', { key: 'membership', load: membership, init: 'initMembershipPage', data: ['/api/subscription', '/api/payments/history'] }],
   ['/onboarding', { key: 'profile', load: () => import('./onboarding.js?v=20261231c'), init: 'initOnboarding', data: ['/api/user/profile'], config: true }],
   ['/preferences', { key: 'preferences', load: profile, init: 'initPreferencesPage', data: ['/api/user/notification-preferences'], config: true }],

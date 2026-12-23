@@ -1,4 +1,4 @@
-import { jobDisplayTitle, getOrgLogoPath, getOrgMonogram, jobsTableDeadline } from './job-display.js?v=20261231e';
+import { jobDisplayTitle, getOrgLogoPath, getOrgMonogram, jobsTableDeadline } from './job-display.js?v=20261231i';
 import { hasPremium, renderAvatar, renderMembershipBadge } from './account.js?v=20261231a';
 /**
  * GovtMatch - Settings-Style Profile, Saved Jobs, Applications & Preferences
@@ -6,7 +6,7 @@ import { hasPremium, renderAvatar, renderMembershipBadge } from './account.js?v=
 
 import { apiRequest, getConfig } from './api.js?v=20261231a';
 import { requireUserSession, logoutUser, setCachedUserHint } from './auth.js?v=20261231c';
-import { mountUserShell, renderJobsTable, renderEmptyState, iconSvg } from './components.js?v=20261231e';
+import { mountUserShell, renderJobsTable, renderEmptyState, iconSvg } from './components.js?v=20261231i';
 import { canOfferInstall, isStandaloneMode, triggerPwaInstall } from './pwa.js?v=20261231a';
 import { esc, safeJson, formatDate, showToast, confirmAction } from './utils.js?v=20261231a';
 
@@ -444,7 +444,7 @@ export function renderApplicationsWorkspace(items = [], { statuses = [], activeF
             const jobHref = job?.slug ? `/jobs/${encodeURIComponent(job.slug)}` : `/job?id=${encodeURIComponent(a.job_id)}`;
             const orgFull = job?.organisation_name || job?.organisation_abbr || 'Recruitment';
             const orgShort = job?.organisation_abbr || job?.organisation_name || 'Govt';
-            const logoPath = job ? getOrgLogoPath(job.organisation_slug, job.organisation_abbr) : null;
+            const logoPath = job ? getOrgLogoPath(job.organisation_slug, job.organisation_abbr, job.organisation_name) : null;
             const logoHtml = logoPath
               ? `<div class="job-item__logo"><img src="${esc(logoPath)}" alt="" width="28" height="28" loading="lazy" decoding="async"></div>`
               : `<div class="job-item__logo job-item__logo--mono" aria-hidden="true">${esc(getOrgMonogram(orgFull, orgShort))}</div>`;

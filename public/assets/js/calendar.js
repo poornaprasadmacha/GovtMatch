@@ -1,4 +1,4 @@
-import { jobDisplayTitle } from './job-display.js?v=20261231a';
+import { jobDisplayTitle } from './job-display.js?v=20261231i';
 /**
  * GovtMatch - Personal Recruitment Calendar
  * Interactive Month Grid + Urgency-Grouped Agenda (no timezone clutter).
@@ -6,7 +6,7 @@ import { jobDisplayTitle } from './job-display.js?v=20261231a';
 
 import { apiRequest } from './api.js?v=20261231a';
 import { requireUserSession, logoutUser } from './auth.js?v=20261231a';
-import { mountUserShell, renderEmptyState, iconSvg } from './components.js?v=20261231a';
+import { mountUserShell, renderEmptyState, iconSvg } from './components.js?v=20261231i';
 import { esc, formatDate, showToast, downloadIcsEvent, downloadIcsEvents } from './utils.js?v=20261231a';
 
 const MONTHS_SHORT = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
