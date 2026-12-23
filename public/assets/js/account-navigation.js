@@ -2,8 +2,8 @@ import { apiRequest, getConfig } from './api.js?v=20261231a';
 import { getCachedUserHint, getSessionState, logoutUser, showSessionProblem } from './auth.js?v=20261231a';
 import { mountUserShell } from './components.js?v=20261231a';
 
-const dashboard = () => import('./dashboard.js?v=20261231d');
-const profile = () => import('./profile.js?v=20261231d');
+const dashboard = () => import('./dashboard.js?v=20261231e');
+const profile = () => import('./profile.js?v=20261231e');
 const membership = () => import('./payments.js?v=20261231a');
 const pages = new Map([
   ['/dashboard', { key: 'dashboard', load: dashboard, init: 'initDashboard', data: ['/api/dashboard'] }],

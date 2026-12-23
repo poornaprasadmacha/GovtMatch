@@ -4,7 +4,7 @@
 
 import { getConfig, fetchSwrJson } from './api.js?v=20261231a';
 import { getSessionState, getCachedUserHint } from './auth.js?v=20261231a';
-import { mountPublicShell, renderJobsTable, renderEmptyState } from './components.js?v=20261231d';
+import { mountPublicShell, renderJobsTable, renderEmptyState } from './components.js?v=20261231e';
 import { esc } from './utils.js?v=20261231a';
 
 export async function initHomepage(sessionState = getSessionState()) {
@@ -84,7 +84,7 @@ export async function initHomepage(sessionState = getSessionState()) {
       });
       if (closingSection) closingSection.hidden = true;
       if (closingEl) closingEl.innerHTML = '';
-    } else if (!latestEl.querySelector('.jobs-table__row, .job-card')) {
+    } else if (!latestEl.querySelector('.job-item, .job-card')) {
       latestEl.innerHTML = `<div class="alert alert--warning">${esc(err?.message || 'Unable to load jobs.')}</div>`;
     }
   }

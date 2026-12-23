@@ -1,7 +1,7 @@
 import { mountChecklist } from './checklist.js?v=20261231c';
 import { renderStreams, vacancyTables } from './streams.js?v=20261231c';
 import { syncChoices } from './search-choices.js?v=1';
-import { jobDisplayTitle, noticeFact, jobPay, jobAge } from './job-display.js?v=20261231d';
+import { jobDisplayTitle, noticeFact, jobPay, jobAge } from './job-display.js?v=20261231e';
 /**
  * GovtMatch - Mobile-First Jobs Listing (Bottom Filter Sheet) & Job Details Controller
  */
@@ -16,7 +16,7 @@ import {
   iconSvg,
   bookmarkIconSvg,
   setBookmarkButtonState,
-} from './components.js?v=20261231d';
+} from './components.js?v=20261231e';
 import { esc, safeJson, formatDate, debounce, showToast } from './utils.js?v=20261231a';
 
 export async function initJobsListing() {
@@ -338,7 +338,7 @@ export async function initJobsListing() {
       });
       bindSaveButtons(listEl, session, savedSet);
 
-      listEl.querySelectorAll('.jobs-table__row, .job-card').forEach((card) => {
+      listEl.querySelectorAll('.job-item, .job-card').forEach((card) => {
         card.addEventListener('click', (e) => {
           if (e.target.closest('a, button, details, summary')) return;
           window.location.assign(card.dataset.href);

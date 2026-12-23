@@ -1,5 +1,5 @@
 import { requestPushPermission, registerDevice } from './push-notifications.js?v=20261231a';
-import { jobDisplayTitle, deadlineHint } from './job-display.js?v=20261231d';
+import { jobDisplayTitle, deadlineHint } from './job-display.js?v=20261231e';
 import { hasPremium } from './account.js?v=20261231a';
 /**
  * GovtMatch - User Dashboard & Eligible Jobs Controller (Mobile-First Compact)
@@ -7,7 +7,7 @@ import { hasPremium } from './account.js?v=20261231a';
 
 import { apiRequest } from './api.js?v=20261231a';
 import { requireUserSession, logoutUser, setCachedUserHint } from './auth.js?v=20261231c';
-import { mountUserShell, renderJobsTable, renderEmptyState, setBookmarkButtonState } from './components.js?v=20261231d';
+import { mountUserShell, renderJobsTable, renderEmptyState, setBookmarkButtonState } from './components.js?v=20261231e';
 import { esc, formatDate, showToast } from './utils.js?v=20261231a';
 
 export function getTimeGreeting(date = new Date()) {
@@ -188,7 +188,7 @@ export function renderDashboardWorkspace(d, { sessionUser = {}, now = Date.now()
 }
 
 function bindDashboardBookmarks(container, savedSet) {
-  container.querySelectorAll('.jobs-table__row[data-href], .job-card[data-href]').forEach((row) => {
+  container.querySelectorAll('.job-item[data-href], .job-card[data-href]').forEach((row) => {
     row.addEventListener('click', (e) => {
       if (e.target.closest('a, button, details, summary')) return;
       window.location.href = row.dataset.href;

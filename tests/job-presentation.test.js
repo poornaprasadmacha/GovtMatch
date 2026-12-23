@@ -246,15 +246,22 @@ test('inline eligibility verdicts and local Analysis card follow strict clarity 
     assert.doesNotMatch(listEl.innerHTML, /Other conditions|Check the official notice/);
     assert.match(fs.readFileSync('public/assets/css/jobs.css', 'utf8'), /\.analysis-card__list\s*\{[^}]*gap:\s*4px/);
     const jobsCssContent = fs.readFileSync('public/assets/css/jobs.css', 'utf8');
-    assert.match(jobsCssContent, /\.jobs-table__head\s*\{[^}]*linear-gradient/);
-    assert.match(jobsCssContent, /@container \(max-width:\s*679px\)[\s\S]*?\.jobs-table__mobile-qual/);
+    assert.match(jobsCssContent, /\.job-feed\s*\{[^}]*linear-gradient/);
+    assert.match(jobsCssContent, /\.job-item:hover\s*\{[^}]*linear-gradient/);
+    assert.match(jobsCssContent, /@container \(max-width:\s*579px\)[\s\S]*?\.job-item__side/);
     const ssrWithSimilar = renderJobDetailSsrPage({
       job: enrich(rail),
       relatedJobs: [enrich(coal)],
     });
-    assert.match(ssrWithSimilar, /<aside class="notice-related"><h2>Similar jobs<\/h2><div class="jobs-table-wrap jobs-table-wrap--compact">[\s\S]*?<table class="jobs-table"/);
+    assert.doesNotMatch(ssrWithSimilar, /<table class="jobs-table"/);
+    assert.match(ssrWithSimilar, /<aside class="notice-related"><h2>Similar jobs<\/h2><div class="job-feed job-feed--compact" role="list" aria-label="Similar jobs">[\s\S]*?<article class="job-item"/);
+    assert.match(ssrWithSimilar, /job-item__logo--mono/);
     assert.match(ssrWithSimilar, /B\.Tech/);
-    assert.match(ssrWithSimilar, /01-09-99/);
+    assert.match(ssrWithSimilar, /01-09-2099/);
+    const sbiJob = { ...rail, job_id: 'sbi1', slug: 'sbi-dgm-2026', organisation_slug: 'sbi', organisation_abbr: 'SBI', organisation_name: 'State Bank of India', application_end_date: '2099-12-31', computed_application_status: 'OPEN' };
+    const sbiHtml = renderJobCard(sbiJob, { isSaved: true });
+    assert.match(sbiHtml, /src="\/assets\/images\/organisations\/sbi\.svg"/);
+    assert.match(sbiHtml, /31-12-2099/);
 
     // When status is uncertain, show nothing near Contractual or post headers
     mountChecklist(box, {

@@ -4,7 +4,7 @@ import './search-choices.js?v=1';
  * Replaces all inline <script type="module"> blocks so strict script-src 'self' is preserved.
  */
 
-import { mountPublicShell, setBookmarkButtonState } from './components.js?v=20261231d';
+import { mountPublicShell, setBookmarkButtonState } from './components.js?v=20261231e';
 import { apiRequest, getConfig } from './api.js?v=20261231a';
 import {
   getSessionState,
@@ -15,7 +15,7 @@ import {
   showSessionProblem,
   logoutUser,
 } from './auth.js?v=20261231c';
-import { initPwa } from './pwa.js?v=20261231d';
+import { initPwa } from './pwa.js?v=20261231e';
 import { showToast } from './utils.js?v=20261231a';
 
 // Web fonts are decorative. Start rendering with the site's local fallback stack.
@@ -38,16 +38,16 @@ async function boot() {
     if (hinted && main) main.style.visibility = 'hidden';
     const [session, { initHomepage }] = await Promise.all([
       getSessionState(),
-      import('./app.js?v=20261231d'),
+      import('./app.js?v=20261231e'),
     ]);
     if (session.authenticated) return location.replace('/dashboard');
     if (main) main.style.visibility = '';
     await initHomepage(session);
   } else if (page === 'jobs') {
-    const { initJobsListing } = await import('./jobs.js?v=20261231d');
+    const { initJobsListing } = await import('./jobs.js?v=20261231e');
     await initJobsListing();
   } else if (page === 'job') {
-    const { initJobDetails } = await import('./jobs.js?v=20261231d');
+    const { initJobDetails } = await import('./jobs.js?v=20261231e');
     await initJobDetails();
   } else if (page === 'login' || page === 'signup') {
     const accessPath = page === 'signup' ? '/signup' : '/login';
@@ -90,7 +90,7 @@ async function boot() {
       });
     }
   } else if (document.getElementById('app-topbar') && page !== 'updates') {
-    const { initAccountNavigation } = await import('./account-navigation.js?v=20261231d');
+    const { initAccountNavigation } = await import('./account-navigation.js?v=20261231e');
     await initAccountNavigation();
   } else if (page === 'score-analyzer') {
     await import('./answer-key-calculator.js?v=20261231a');
@@ -153,7 +153,7 @@ async function boot() {
       }
     }
     mountPublicShell({ activePath, user: getCachedUserHint() });
-    document.querySelectorAll('.jobs-table__row[data-href], .job-card[data-href]').forEach((card) => {
+    document.querySelectorAll('.job-item[data-href], .job-card[data-href]').forEach((card) => {
       card.addEventListener('click', (e) => {
         if (e.target.closest('a, button')) return;
         window.location.href = card.dataset.href;

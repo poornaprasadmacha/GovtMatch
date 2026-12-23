@@ -77,9 +77,11 @@ test('dashboard workspace renders personalized greeting, 4 KPI metrics and canon
   assert.match(html, /Profile 85% complete/);
   assert.match(html, /Next: Job category preferences/);
   assert.match(html, /href="\/jobs\/upsc-cms-2026"/);
-  assert.match(html, /<table class="jobs-table"[^>]*aria-label="Recommended jobs">/);
-  assert.match(html, /<th>|scope="col"[^>]*>Organisation<\/th>/);
-  assert.match(html, /31-12-26/);
+  assert.match(html, /<div class="job-feed" role="list" aria-label="Recommended jobs">/);
+  assert.doesNotMatch(html, /<table class="jobs-table"/);
+  assert.match(html, /<article class="job-item"[^>]*data-job-id=/);
+  assert.match(html, /31-12-2026/);
+  assert.match(html, /Detail<\/span>/);
   assert.match(html, /9 days left/);
   assert.match(html, /2 days left/);
   assert.match(html, /href="\/updates\/rrb-je-admit-card"/);

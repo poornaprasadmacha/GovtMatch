@@ -1,4 +1,5 @@
-import { renderJobsTableMarkup } from './job-display.js?v=20261231d';
+import { renderJobsTableMarkup, getOrgLogoPath, getOrgMonogram } from './job-display.js?v=20261231e';
+export { getOrgLogoPath, getOrgMonogram };
 import { hasPremium, renderAvatar, renderMembershipBadge, renderViewSwitcher } from './account.js?v=20261231a';
 /**
  * GovtMatch - Reusable UI Shell, SVG Logo, Compact Job Cards & Mobile Navigation
@@ -380,46 +381,6 @@ export function renderAppStatusBadge(status, endDate) {
     return `<span class="badge badge--warning">${days === 0 ? 'Closes today' : `${days}d left`}</span>`;
   }
   return `<span class="badge badge--teal">Open</span>`;
-}
-
-export function getOrgMonogram(name, abbr) {
-  const src = String(abbr || name || 'GM').replace(/sample[- ]?/i, '').trim();
-  if (abbr && src.length <= 4) return src.toUpperCase();
-  const words = src.split(/\s+/).filter(Boolean);
-  if (words.length >= 2) return (words[0][0] + words[1][0] + (words[2]?.[0] || '')).toUpperCase();
-  return src.slice(0, 3).toUpperCase();
-}
-
-const ORG_LOGO_MAP = {
-  bel: '/assets/images/organisations/bel.webp',
-  hal: '/assets/images/organisations/hal.webp',
-  csir: '/assets/images/organisations/csir.webp',
-  ibps: '/assets/images/organisations/ibps.webp',
-  'exim-bank': '/assets/images/organisations/exim-bank.webp',
-  eximbank: '/assets/images/organisations/exim-bank.webp',
-  aiims: '/assets/images/organisations/aiims.webp',
-  bhel: '/assets/images/organisations/bhel.svg',
-  ecil: '/assets/images/organisations/ecil.svg',
-  gail: '/assets/images/organisations/gail.svg',
-  icar: '/assets/images/organisations/icar.svg',
-  iocl: '/assets/images/organisations/iocl.svg',
-  isro: '/assets/images/organisations/isro.svg',
-  ntpc: '/assets/images/organisations/ntpc.svg',
-  ongc: '/assets/images/organisations/ongc.svg',
-  rbi: '/assets/images/organisations/rbi.svg',
-  rrb: '/assets/images/organisations/rrb.svg',
-  sail: '/assets/images/organisations/sail.svg',
-  sbi: '/assets/images/organisations/sbi.svg',
-};
-
-export function getOrgLogoPath(slug, abbr) {
-  const keys = [slug, abbr]
-    .filter(Boolean)
-    .map((v) => String(v).toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, ''));
-  for (const k of keys) {
-    if (ORG_LOGO_MAP[k]) return ORG_LOGO_MAP[k];
-  }
-  return null;
 }
 
 function bookmarkCellHtml(job, saved) {
