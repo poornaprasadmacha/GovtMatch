@@ -20,6 +20,7 @@ import {
   CATEGORY_LANDINGS,
   QUALIFICATION_LANDINGS,
   BRANCH_LANDINGS,
+  EXPERIENCE_LANDINGS,
   STATE_LANDINGS,
   buildJobSlug,
   buildOrgSlug,
@@ -210,6 +211,43 @@ export function matchesSearchTerms(job, rawQuery) {
   });
 }
 
+function structuredExperienceProfile(job) {
+  const rules = Array.isArray(job?.eligibility_rules) ? job.eligibility_rules : [];
+  let explicitMandatory = null;
+  let minMonths = null;
+  const domains = new Set();
+  for (const r of rules) {
+    const rg = safeJson(r.rule_group_json, {}) || {};
+    const exp = rg.experience;
+    if (!exp || typeof exp !== 'object') continue;
+    if (exp.mandatory === true) explicitMandatory = true;
+    else if (exp.freshers_eligible === true && explicitMandatory === null) explicitMandatory = false;
+    if (Number(exp.min_experience_months) > 0) {
+      minMonths = minMonths === null ? Number(exp.min_experience_months) : Math.min(minMonths, Number(exp.min_experience_months));
+      explicitMandatory = true;
+    }
+    for (const d of [...(exp.allowed_domains || []), ...(exp.required_skills || []), ...(exp.required_job_roles || [])]) {
+      if (d) domains.add(String(d).toLowerCase());
+    }
+    for (const c of (Array.isArray(exp.components) ? exp.components : [])) {
+      for (const d of (c?.domains || [])) if (d) domains.add(String(d).toLowerCase());
+    }
+  }
+  const expText = String(job?.experience_summary || '').toLowerCase();
+  if (minMonths === null) {
+    const m = expText.match(/\b(\d{1,3})\s*(years?|yrs?|months?)\b/i);
+    if (m && !/\bno (?:prior )?experience|fresher\b/i.test(expText)) {
+      minMonths = /^month/i.test(m[2]) ? Number(m[1]) : Number(m[1]) * 12;
+      explicitMandatory = true;
+    }
+  }
+  const fresherAllowed = explicitMandatory !== true &&
+    !(minMonths && minMonths > 0) &&
+    (/\b(?:freshers?|no (?:prior )?experience|0 years?)\b/i.test(expText) && !/freshers? (?:are )?not|experience\s+(?:is\s+)?mandatory/i.test(expText));
+  const mandatoryExperienced = explicitMandatory === true || (minMonths !== null && minMonths > 0);
+  return { fresherAllowed, mandatoryExperienced, minMonths: minMonths || 0, domains: Array.from(domains) };
+}
+
 export function filterJobsByCategory(jobs, categorySlug, todayStr = todayIstDateStr()) {
   const cat = CATEGORY_LANDINGS[categorySlug];
   if (!cat) return [];
@@ -225,12 +263,63 @@ export function filterJobsByCategory(jobs, categorySlug, todayStr = todayIstDate
         if (f.category === 'Banking' && !catHay.includes('bank') && !catHay.includes('rbi') && !catHay.includes('nabard')) return false;
         if (f.category === 'Railways' && !catHay.includes('rail') && !catHay.includes('rrb') && !catHay.includes('rrc')) return false;
       }
-      if (f.fresher && !ej.is_fresher_eligible) return false;
+      if (f.fresher) {
+        const prof = structuredExperienceProfile(ej);
+        if (!prof.fresherAllowed || prof.mandatoryExperienced) return false;
+      }
+      if (f.experienced) {
+        const prof = structuredExperienceProfile(ej);
+        if (!prof.mandatoryExperienced) return false;
+      }
+      if (f.apprenticeships) {
+        const appHay = `${ej.employment_type || ''} ${ej.job_title || ''}`.toLowerCase();
+        if (!appHay.includes('apprentice')) return false;
+      }
+      if (f.engineering) {
+        if (!['b.tech', 'btech', 'b.e.', 'be', 'diploma', 'm.tech', 'mtech'].some((t) => contains(educationText(ej, false), t) || matchEducation(ej, t, false))) return false;
+      }
+      if (f.it_jobs) {
+        const itHay = `${ej.job_title || ''} ${ej.department || ''} ${educationText(ej, true)}`.toLowerCase();
+        if (!/\b(?:it|information technology|computer science|cse|software|cybersecurity|network|system)\b/.test(itHay)) return false;
+      }
+      if (f.graduates) {
+        if (!matchEducation(ej, "Bachelor's Degree", false) && !matchEducation(ej, 'btech', false)) return false;
+      }
       if (f.no_interview && !ej.is_without_interview) return false;
       if (f.no_gate && (ej.is_gate_required || ej.gate_required !== false)) return false;
       if (f.cbt_only && !ej.is_cbt_only) return false;
       if (f.closing_soon && ej.computed_application_status !== 'CLOSING_SOON') return false;
       return true;
+    });
+}
+
+export function filterJobsByExperience(jobs, expSlug, todayStr = todayIstDateStr()) {
+  if (!EXPERIENCE_LANDINGS[expSlug]) return [];
+  return jobs
+    .filter((j) => j.publication_status === 'PUBLISHED' && j.indexable !== false)
+    .map((j) => enrichJobForSeo(j, {}, todayStr))
+    .filter((ej) => {
+      if (!['OPEN', 'CLOSING_SOON'].includes(ej.computed_application_status)) return false;
+      const prof = structuredExperienceProfile(ej);
+      const itHay = `${ej.job_title || ''} ${ej.department || ''} ${educationText(ej, true)} ${prof.domains.join(' ')}`.toLowerCase();
+      if (expSlug === 'freshers') return prof.fresherAllowed && !prof.mandatoryExperienced;
+      if (expSlug === 'experienced') return prof.mandatoryExperienced;
+      if (expSlug === 'it-experienced') {
+        return prof.mandatoryExperienced && /\b(?:it|information technology|computer science|cse|software|cyber|network|system)\b/.test(itHay);
+      }
+      if (expSlug === '2-years') {
+        return prof.mandatoryExperienced && prof.minMonths >= 18 && prof.minMonths <= 36;
+      }
+      if (expSlug === 'cybersecurity') {
+        return /\b(?:cyber\s?security|information security|infosec|incident response|soc analyst|cert-in|vulnerability)\b/.test(itHay);
+      }
+      if (expSlug === 'software-engineer') {
+        return /\b(?:software engineer|software developer|full stack|backend|frontend|application developer|programmer|systems engineer)\b/.test(itHay);
+      }
+      if (expSlug === 'diploma-freshers') {
+        return prof.fresherAllowed && !prof.mandatoryExperienced && matchEducation(ej, 'diploma', false);
+      }
+      return false;
     });
 }
 

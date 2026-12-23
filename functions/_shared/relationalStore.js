@@ -49,11 +49,13 @@ function profileFromCandidateRow(candidate) {
     central_category: candidate.central_category || '',
     state_category: candidate.state_category || '',
     obc_ncl_status: candidate.obc_ncl_status || '',
+    ews_status: candidate.ews_status || '',
     pwbd_status: candidate.pwbd_status || 'NO',
     disability_category: candidate.disability_category || '',
     ex_serviceman: candidate.ex_serviceman || 'NO',
     government_employee: candidate.government_employee || 'NO',
     departmental_candidate: candidate.departmental_candidate || 'NO',
+    languages_json: parseJsonValue(candidate.languages_json, []),
     other_conditions: parseJsonValue(candidate.other_conditions_json, {}),
   };
 }
@@ -1008,9 +1010,9 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
         env,
         `INSERT INTO user_profiles (
            profile_id, user_id, date_of_birth, gender, nationality, domicile_state,
-           central_category, state_category, obc_ncl_status, pwbd_status, disability_category,
-           ex_serviceman, government_employee, departmental_candidate, other_conditions_json, profile_version, updated_at
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,1,$16)
+           central_category, state_category, obc_ncl_status, ews_status, pwbd_status, disability_category,
+           ex_serviceman, government_employee, departmental_candidate, languages_json, other_conditions_json, profile_version, updated_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17,1,$18)
          ON CONFLICT (user_id) DO UPDATE SET
            date_of_birth = EXCLUDED.date_of_birth,
            gender = EXCLUDED.gender,
@@ -1019,11 +1021,13 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
            central_category = EXCLUDED.central_category,
            state_category = EXCLUDED.state_category,
            obc_ncl_status = EXCLUDED.obc_ncl_status,
+           ews_status = EXCLUDED.ews_status,
            pwbd_status = EXCLUDED.pwbd_status,
            disability_category = EXCLUDED.disability_category,
            ex_serviceman = EXCLUDED.ex_serviceman,
            government_employee = EXCLUDED.government_employee,
            departmental_candidate = EXCLUDED.departmental_candidate,
+           languages_json = EXCLUDED.languages_json,
            other_conditions_json = EXCLUDED.other_conditions_json,
            profile_version = user_profiles.profile_version + 1,
            updated_at = EXCLUDED.updated_at
@@ -1038,11 +1042,13 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
           String(payload.central_category || ''),
           String(payload.state_category || ''),
           String(payload.obc_ncl_status || ''),
+          String(payload.ews_status || ''),
           String(payload.pwbd_status || 'NO'),
           String(payload.disability_category || ''),
           String(payload.ex_serviceman || 'NO'),
           String(payload.government_employee || 'NO'),
           String(payload.departmental_candidate || 'NO'),
+          JSON.stringify(Array.isArray(payload.languages) ? payload.languages : parseJsonValue(payload.languages_json, [])),
           JSON.stringify(payload.other_conditions || {}),
           now,
         ]
@@ -1054,14 +1060,16 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
       const userId = actor.user_id;
       const now = nowIso();
       const id = payload.qualification_id ? String(payload.qualification_id) : genId('QUL');
+      const subjectsJson = JSON.stringify(Array.isArray(payload.subjects) ? payload.subjects : parseJsonValue(payload.subjects_json, []));
       if (payload.qualification_id) {
         const res = await sqlOne(
           env,
           `UPDATE user_qualifications SET
              qualification_type=$1, degree_name=$2, specialisation=$3, institution=$4,
              completion_status=$5, passing_year=$6, completion_date=$7, percentage=$8,
-             cgpa=$9, cgpa_scale=$10, study_mode=$11, recognition_status=$12, updated_at=$13
-           WHERE qualification_id=$14 AND user_id=$15 RETURNING *`,
+             cgpa=$9, cgpa_scale=$10, study_mode=$11, recognition_status=$12,
+             subjects_json=$13::jsonb, accreditation=$14, final_year_expected_date=$15, updated_at=$16
+           WHERE qualification_id=$17 AND user_id=$18 RETURNING *`,
           [
             String(payload.qualification_type || ''), String(payload.degree_name || ''),
             String(payload.specialisation || ''), String(payload.institution || ''),
@@ -1069,6 +1077,7 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
             String(payload.completion_date || ''), String(payload.percentage ?? ''),
             String(payload.cgpa ?? ''), String(payload.cgpa_scale ?? ''),
             String(payload.study_mode || 'Full-time'), String(payload.recognition_status || 'Recognised'),
+            subjectsJson, String(payload.accreditation || ''), String(payload.final_year_expected_date || ''),
             now, id, userId,
           ]
         );
@@ -1080,15 +1089,16 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
         `INSERT INTO user_qualifications (
            qualification_id, user_id, qualification_type, degree_name, specialisation, institution,
            completion_status, passing_year, completion_date, percentage, cgpa, cgpa_scale,
-           study_mode, recognition_status, created_at, updated_at
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$15) RETURNING *`,
+           study_mode, recognition_status, subjects_json, accreditation, final_year_expected_date, created_at, updated_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::jsonb,$16,$17,$18,$18) RETURNING *`,
         [
           id, userId, String(payload.qualification_type || ''), String(payload.degree_name || ''),
           String(payload.specialisation || ''), String(payload.institution || ''),
           String(payload.completion_status || 'Completed'), String(payload.passing_year || ''),
           String(payload.completion_date || ''), String(payload.percentage ?? ''),
           String(payload.cgpa ?? ''), String(payload.cgpa_scale ?? ''),
-          String(payload.study_mode || 'Full-time'), String(payload.recognition_status || 'Recognised'), now,
+          String(payload.study_mode || 'Full-time'), String(payload.recognition_status || 'Recognised'),
+          subjectsJson, String(payload.accreditation || ''), String(payload.final_year_expected_date || ''), now,
         ]
       );
     }
@@ -1107,19 +1117,29 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
       const userId = actor.user_id;
       const now = nowIso();
       const id = payload.experience_id ? String(payload.experience_id) : genId('EXP');
+      const empType = String(payload.employment_type || 'Regular');
+      const domainsJson = JSON.stringify(Array.isArray(payload.experience_domains) ? payload.experience_domains : parseJsonValue(payload.experience_domains_json, []));
+      const skillsJson = JSON.stringify(Array.isArray(payload.skills) ? payload.skills : parseJsonValue(payload.skills_json, []));
       if (payload.experience_id) {
         const res = await sqlOne(
           env,
           `UPDATE user_experience SET
              organisation=$1, designation=$2, employment_sector=$3, employment_type=$4,
-             experience_domain=$5, start_date=$6, end_date=$7, currently_working=$8, description=$9, updated_at=$10
-           WHERE experience_id=$11 AND user_id=$12 RETURNING *`,
+             experience_domain=$5, industry=$6, experience_domains_json=$7::jsonb, skills_json=$8::jsonb,
+             pay_scale=$9, grade=$10, supervisory_experience=$11, managerial_experience=$12,
+             teaching_experience=$13, research_experience=$14, full_time=$15, experience_certificate_available=$16,
+             start_date=$17, end_date=$18, currently_working=$19, description=$20, updated_at=$21
+           WHERE experience_id=$22 AND user_id=$23 RETURNING *`,
           [
             String(payload.organisation || ''), String(payload.designation || ''),
-            String(payload.employment_sector || ''), String(payload.employment_type || 'Regular'),
-            String(payload.experience_domain || ''), String(payload.start_date || ''),
-            String(payload.end_date || ''), Boolean(payload.currently_working),
-            String(payload.description || ''), now, id, userId,
+            String(payload.employment_sector || ''), empType,
+            String(payload.experience_domain || ''), String(payload.industry || ''),
+            domainsJson, skillsJson, String(payload.pay_scale || ''), String(payload.grade || ''),
+            Boolean(payload.supervisory_experience), Boolean(payload.managerial_experience),
+            Boolean(payload.teaching_experience), Boolean(payload.research_experience),
+            payload.full_time !== false, Boolean(payload.experience_certificate_available),
+            String(payload.start_date || ''), String(payload.end_date || ''),
+            Boolean(payload.currently_working), String(payload.description || ''), now, id, userId,
           ]
         );
         if (!res) throw new Error('Experience record not found.');
@@ -1129,14 +1149,21 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
         env,
         `INSERT INTO user_experience (
            experience_id, user_id, organisation, designation, employment_sector, employment_type,
-           experience_domain, start_date, end_date, currently_working, description, created_at, updated_at
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12) RETURNING *`,
+           experience_domain, industry, experience_domains_json, skills_json, pay_scale, grade,
+           supervisory_experience, managerial_experience, teaching_experience, research_experience,
+           full_time, experience_certificate_available, start_date, end_date, currently_working,
+           description, created_at, updated_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10::jsonb,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$23) RETURNING *`,
         [
           id, userId, String(payload.organisation || ''), String(payload.designation || ''),
-          String(payload.employment_sector || ''), String(payload.employment_type || 'Regular'),
-          String(payload.experience_domain || ''), String(payload.start_date || ''),
-          String(payload.end_date || ''), Boolean(payload.currently_working),
-          String(payload.description || ''), now,
+          String(payload.employment_sector || ''), empType,
+          String(payload.experience_domain || ''), String(payload.industry || ''),
+          domainsJson, skillsJson, String(payload.pay_scale || ''), String(payload.grade || ''),
+          Boolean(payload.supervisory_experience), Boolean(payload.managerial_experience),
+          Boolean(payload.teaching_experience), Boolean(payload.research_experience),
+          payload.full_time !== false, Boolean(payload.experience_certificate_available),
+          String(payload.start_date || ''), String(payload.end_date || ''),
+          Boolean(payload.currently_working), String(payload.description || ''), now,
         ]
       );
     }
@@ -2409,10 +2436,14 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
     case 'getAdminSeoOverview': {
       await requireAdminActor(env, actor, false);
       const todayStr = todayIstStr();
-      const [jobsRes, landingsRes, indexingRes, brokenLinksRes, sourcesRes, analyticsRes] = await Promise.all([
+      const [jobsRes, landingsRes, indexingRes, brokenLinksRes, sourcesRes, analyticsRes, quotaRes, auditRes, auditQueueRes] = await Promise.all([
         sqlQuery(
           env,
           `SELECT j.job_id, j.job_title, j.slug, j.seo_title, j.meta_description, j.indexable,
+                  j.display_title, j.h1_title, j.content_summary, j.content_sections, j.generated_faqs,
+                  j.content_word_count, j.content_hash, j.seo_generation_status, j.seo_model,
+                  j.content_updated_at, j.seo_generated_at, j.seo_manual_override, j.indexability_status,
+                  j.seo_title_candidates_json, j.seo_warnings_json, j.seo_audit_json,
                   j.publication_status, j.application_end_date, j.source_verified_at, j.official_source_url,
                   COALESCE(o.organisation_name, '') AS organisation_name,
                   COALESCE(n.application_url, '') AS application_url
@@ -2428,7 +2459,7 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
           `SELECT COUNT(*)::int AS broken_count FROM job_posts j
            LEFT JOIN notifications n ON j.notification_id = n.notification_id
            WHERE j.publication_status = 'PUBLISHED'
-             AND COALESCE(NULLIF(j.official_source_url, ''), n.official_source_url, '') = ''`
+             AND COALESCE(NULLIF(j.official_source_url, ''), n.official_source_url, n.notification_pdf_url, '') = ''`
         ),
         sqlQuery(env, `SELECT COUNT(*)::int AS cnt FROM official_sources`),
         sqlQuery(
@@ -2437,45 +2468,102 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
            FROM analytics_events
            GROUP BY event_type`
         ),
+        sqlQuery(
+          env,
+          `SELECT setting_key, setting_value, updated_at
+           FROM settings
+           WHERE setting_key IN ('GOOGLE_INDEXING_USAGE', 'GOOGLE_INDEXING_DAILY_QUOTA')`
+        ),
+        sqlOne(env, 'SELECT * FROM seo_audit_runs ORDER BY created_at DESC LIMIT 1').catch(() => null),
+        sqlOne(
+          env,
+          `SELECT COUNT(*) FILTER (WHERE seo_generation_status = 'PENDING')::int AS pending_seo,
+                  COUNT(*) FILTER (WHERE seo_generation_status = 'FAILED')::int AS failed_seo
+           FROM job_posts WHERE publication_status = 'PUBLISHED'`
+        ).catch(() => null),
       ]);
 
       const jobs = jobsRes.rows || [];
       const slugCounts = new Map();
       const titleCounts = new Map();
+      const descCounts = new Map();
+      const hashCounts = new Map();
       for (const j of jobs) {
         if (j.slug) slugCounts.set(j.slug, (slugCounts.get(j.slug) || 0) + 1);
-        if (j.seo_title) titleCounts.set(j.seo_title, (titleCounts.get(j.seo_title) || 0) + 1);
+        if (j.seo_title) {
+          const tk = String(j.seo_title).trim().toLowerCase();
+          titleCounts.set(tk, (titleCounts.get(tk) || 0) + 1);
+        }
+        if (j.meta_description) {
+          const dk = String(j.meta_description).trim().toLowerCase();
+          descCounts.set(dk, (descCounts.get(dk) || 0) + 1);
+        }
+        if (j.content_hash) {
+          hashCounts.set(j.content_hash, (hashCounts.get(j.content_hash) || 0) + 1);
+        }
       }
 
       const publishedJobs = jobs.filter((j) => j.publication_status === 'PUBLISHED');
       const indexableJobs = publishedJobs.filter((j) => j.indexable !== false && j.slug);
+      const nonIndexableJobs = publishedJobs.filter((j) => j.indexable === false || !j.slug);
+      const missingTitles = publishedJobs.filter((j) => !j.seo_title);
+      const missingDescs = publishedJobs.filter((j) => !j.meta_description);
       const missingMeta = publishedJobs.filter((j) => !j.seo_title || !j.meta_description);
       const duplicateSlugs = jobs.filter((j) => j.slug && slugCounts.get(j.slug) > 1);
-      const duplicateMeta = jobs.filter((j) => j.seo_title && titleCounts.get(j.seo_title) > 1);
-      const expiredStillActive = publishedJobs.filter((j) => j.application_end_date && j.application_end_date < todayStr);
+      const duplicateTitles = jobs.filter((j) => j.seo_title && titleCounts.get(String(j.seo_title).trim().toLowerCase()) > 1);
+      const duplicateDescs = jobs.filter((j) => j.meta_description && descCounts.get(String(j.meta_description).trim().toLowerCase()) > 1);
+      const duplicateMeta = jobs.filter((j) => j.seo_title && titleCounts.get(String(j.seo_title).trim().toLowerCase()) > 1);
+      const thinContent = publishedJobs.filter((j) => Number(j.content_word_count || 0) > 0 && Number(j.content_word_count || 0) < 60);
+      const duplicateContent = publishedJobs.filter((j) => j.content_hash && hashCounts.get(j.content_hash) > 1);
+      const expiredStillActive = publishedJobs.filter((j) => j.application_end_date && j.application_end_date < todayStr && j.indexability_status === 'INDEX');
       const idxEvents = indexingRes.rows || [];
+
+      const pacificToday = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Los_Angeles' }).format(new Date());
+      const quotaRows = new Map((quotaRes.rows || []).map((r) => [r.setting_key, r]));
+      const usageRow = quotaRows.get('GOOGLE_INDEXING_USAGE');
+      const googleDailyUsage = usageRow && String(usageRow.updated_at || '').slice(0, 10) === pacificToday
+        ? Number(usageRow.setting_value || 0)
+        : 0;
+      const googleDailyQuota = Number(quotaRows.get('GOOGLE_INDEXING_DAILY_QUOTA')?.setting_value || 200);
+      const latestAudit = auditRes || null;
 
       return {
         metrics: {
           published_jobs: publishedJobs.length,
           indexable_job_pages: indexableJobs.length,
+          non_indexable_pages: nonIndexableJobs.length,
           published_landing_pages: (landingsRes.rows || []).filter((l) => l.indexable !== false).length,
           missing_metadata: missingMeta.length,
+          missing_titles: missingTitles.length,
+          duplicate_titles: duplicateTitles.length,
+          missing_descriptions: missingDescs.length,
+          duplicate_descriptions: duplicateDescs.length,
           duplicate_metadata: duplicateMeta.length,
           duplicate_slugs: duplicateSlugs.length,
+          broken_canonicals: Number(latestAudit?.broken_canonicals ?? duplicateSlugs.length),
+          schema_errors: Number(latestAudit?.schema_errors ?? 0),
+          thin_content_warnings: Number(latestAudit?.thin_content_warnings ?? thinContent.length),
+          duplicate_content_warnings: Number(latestAudit?.duplicate_content_warnings ?? duplicateContent.length),
           broken_official_links: Number(brokenLinksRes.rows?.[0]?.broken_count || 0),
           expired_active_status: expiredStillActive.length,
+          seo_generation_queue: Number(auditQueueRes?.pending_seo || 0),
+          seo_generation_failures: Number(auditQueueRes?.failed_seo || 0),
           pending_indexing: idxEvents.filter((e) => e.status === 'PENDING').length,
           failed_indexing: idxEvents.filter((e) => e.status === 'FAILED').length,
           submitted_indexing: idxEvents.filter((e) => e.status === 'SUBMITTED').length,
           official_sources_logged: Number(sourcesRes.rows?.[0]?.cnt || 0),
+          last_seo_audit_at: latestAudit?.created_at || null,
+          sitemap_health: Number(latestAudit?.broken_canonicals || 0) === 0 ? 'HEALTHY' : 'WARNINGS',
         },
+        latest_audit: latestAudit,
         jobs,
         landing_pages: landingsRes.rows || [],
         indexing_events: idxEvents,
         indexnow_configured: isIndexNowConfigured(env),
         google_configured: isGoogleIndexingConfigured(env),
         google_auto: env.GOOGLE_INDEXING_AUTO==='true',
+        google_daily_usage: googleDailyUsage,
+        google_daily_quota: googleDailyQuota,
         analytics_summary: analyticsRes.rows || [],
       };
     }
@@ -2488,22 +2576,34 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
       if (!existing) throw new Error('Job post not found.');
       const now = nowIso();
       const nextSlug = payload.slug ? await availableJobSlug(env,jobId,payload.slug) : existing.slug;
+      const canonicalUrl = `${getCanonicalBase(env)}/jobs/${nextSlug}`;
+      const isIndexable = payload.indexable !== false;
       const updated = await sqlOne(
         env,
         `UPDATE job_posts
          SET slug = $1, seo_title = $2, meta_description = $3, og_title = $4, og_description = $5,
-             indexable = $6, updated_at = $7
+             display_title = COALESCE(NULLIF($9, ''), display_title),
+             h1_title = COALESCE(NULLIF($10, ''), h1_title),
+             canonical_slug = $1, canonical_url = $11,
+             indexable = $6,
+             indexability_status = CASE WHEN $6 THEN 'INDEX' ELSE 'NOINDEX_MANUAL' END,
+             seo_manual_override = TRUE,
+             seo_generation_status = 'MANUAL_OVERRIDE',
+             updated_at = $7
          WHERE job_id = $8
          RETURNING *`,
         [
           nextSlug,
           String(payload.seo_title || ''),
           String(payload.meta_description || ''),
-          String(payload.og_title || ''),
-          String(payload.og_description || ''),
-          payload.indexable !== false,
+          String(payload.og_title || payload.seo_title || ''),
+          String(payload.og_description || payload.meta_description || ''),
+          isIndexable,
           now,
           jobId,
+          String(payload.display_title || ''),
+          String(payload.h1_title || ''),
+          canonicalUrl,
         ]
       );
       if (existing.slug && nextSlug && existing.slug !== nextSlug) {
@@ -2517,13 +2617,13 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
       }
       if (updated.publication_status === 'PUBLISHED' && updated.indexable && nextSlug) {
         await enqueueIndexingEvent(env, {
-          url: `${getCanonicalBase(env)}/jobs/${nextSlug}`,
+          url: canonicalUrl,
           entityType: 'JOB',
           entityId: jobId,
           actionType: 'URL_UPDATED',
         }).catch(() => {});
       }
-      await logAudit(env, admin.email, admin.admin_role, 'UPDATE_JOB_SEO', 'JOB', jobId, { slug: nextSlug, indexable: updated.indexable });
+      await logAudit(env, admin.email, admin.admin_role, 'UPDATE_JOB_SEO', 'JOB', jobId, { slug: nextSlug, indexable: updated.indexable, manual_override: true });
       return updated;
     }
 

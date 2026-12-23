@@ -1,4 +1,5 @@
 import { refreshPublished } from '../../_shared/generatePages.js';
+import { triggerAutoIndexing } from '../../_shared/indexingApi.js';
 import { jsonResponse } from '../../_shared/security.js';
 import { requireAuth } from '../../_shared/authMiddleware.js';
 import { executeDbAction } from '../../_shared/database.js';
@@ -28,5 +29,6 @@ export async function onRequestPost({ request, env, waitUntil }) {
   }
   await invalidatePublicJobsEdgeCache(request.url);
   await refreshPublished(env,waitUntil,row=>row.job_id===jobId);
+  triggerAutoIndexing(env, request.url, waitUntil);
   return jsonResponse({ data: jobRes.data, message: 'Job post and eligibility rules saved.' }, 201);
 }

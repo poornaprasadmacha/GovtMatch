@@ -259,6 +259,7 @@ export function mountAdminShell({ activePage = 'overview', user = null, pageTitl
   showDemoBannerIfNeeded(demoMode);
   const adminNav = [
     { key: 'overview', href: '/admin', label: 'Overview', icon: 'icon-home' },
+    { key: 'automation', href: '/admin/automation', label: 'Automation', icon: 'icon-sliders' },
     { key: 'exam-analytics', href: '/admin/exam-analytics', label: 'Exam Analytics', icon: 'icon-file' },
     { key: 'notifications', href: '/admin/notifications', label: 'Notifications', icon: 'icon-file' },
     { key: 'add-notification', href: '/admin/add-notification', label: 'Publish Job', icon: 'icon-briefcase' },

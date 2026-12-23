@@ -9,12 +9,14 @@ export async function ensureAdditiveDatabaseSchema(env) {
   if (!key) return false;
   if (!bootstrappedUrls.has(key)) {
     const promise = (async () => {
-      const [{ DATABASE_DDL_STATEMENTS }, { NOTIFICATION_DDL }] = await Promise.all([
+      const [{ DATABASE_DDL_STATEMENTS }, { NOTIFICATION_DDL }, { AUTOMATION_DDL }, { SEO_CONTENT_DDL }] = await Promise.all([
         import('./databaseSchema.js'),
         import('./notificationSchema.js'),
+        import('./automation/schema.js'),
+        import('./seoContentSchema.js'),
       ]);
       const sql = neon(key, { fullResults: true });
-      for (const stmt of [...DATABASE_DDL_STATEMENTS, ...NOTIFICATION_DDL]) {
+      for (const stmt of [...DATABASE_DDL_STATEMENTS, ...NOTIFICATION_DDL, ...AUTOMATION_DDL, ...SEO_CONTENT_DDL]) {
         await sql.query(stmt, []);
       }
       await sql.query(

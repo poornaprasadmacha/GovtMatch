@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PGlite } from '@electric-sql/pglite';
 import { initializeEmptyDatabase } from '../functions/_shared/neonSchemaInit.js';
-import { runGoogleIndexing, googleAction } from '../functions/_shared/indexingApi.js';
+import { runGoogleIndexing, googleAction, triggerAutoIndexing } from '../functions/_shared/indexingApi.js';
 import { scheduleGoogle } from '../workers/notification-scheduler/src/index.js';
 import { onRequestPost } from '../functions/api/cron/google-indexing.js';
 
@@ -59,4 +59,9 @@ test('Google discovers eligible jobs, handles edits, quota, retries and removals
   assert.equal((await tick()).submitted,1);
   assert.deepEqual(calls.at(-1),[base+'/jobs/nurse','URL_DELETED']);
   assert.equal((await tick()).processed,0);
+});
+
+test('triggerAutoIndexing ignores preview origins and disabled configs safely', async () => {
+  assert.equal(triggerAutoIndexing({ APP_URL: base, INDEXNOW_KEY: 'testkey123456' }, 'https://preview.pages.dev/api/admin/jobs'), null);
+  assert.equal(triggerAutoIndexing({ APP_URL: base }, base + '/api/admin/jobs'), null);
 });

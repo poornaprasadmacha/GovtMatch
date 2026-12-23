@@ -7,6 +7,7 @@ import { ANSWER_KEY_EXAMS, calculatorPath } from '../../public/assets/js/answer-
 import {
   BRANCH_LANDINGS,
   CATEGORY_LANDINGS,
+  EXPERIENCE_LANDINGS,
   GUIDES_CATALOG,
   PRIORITY_ORGANISATIONS,
   QUALIFICATION_LANDINGS,
@@ -19,6 +20,7 @@ import {
   enrichJobForSeo,
   filterJobsByBranch,
   filterJobsByCategory,
+  filterJobsByExperience,
   filterJobsByQualification,
   filterJobsByState,
   todayIstDateStr,
@@ -89,6 +91,7 @@ export async function generateSitemapIndex(env) {
     ...(dbReady ? [
       { file: 'sitemap-jobs.xml' },
       { file: 'sitemap-qualifications.xml' },
+      { file: 'sitemap-experience.xml' },
       { file: 'sitemap-states.xml' },
       { file: 'sitemap-updates.xml' },
     ] : []),
@@ -106,7 +109,7 @@ export async function generateSubSitemap(name, env) {
   const dbReady = isDatabaseConfigured(env);
 
   let jobs = [];
-  if (dbReady && ['jobs', 'qualifications', 'states', 'pages'].includes(name)) {
+  if (dbReady && ['jobs', 'qualifications', 'experience', 'states', 'pages'].includes(name)) {
     try {
       const res = await executeDbAction(env, 'listPublicJobs', {});
       jobs = (res.data || []).map((j) => enrichJobForSeo(j, env, today));
@@ -155,11 +158,18 @@ export async function generateSubSitemap(name, env) {
       .filter((j) => !['UPDATE', 'CLOSED', 'CANCELLED', 'ARCHIVED'].includes(j.computed_application_status))
       .map((j) => ({
         loc: `${base}/jobs/${j.slug}`,
-        lastmod: isoDateOnly(j.updated_at || j.published_at || j.created_at),
+        lastmod: isoDateOnly(j.content_updated_at || j.updated_at || j.published_at || j.created_at),
         changefreq: 'daily',
         priority: '0.9',
       }));
     return xmlResponse(renderUrlset(indexableJobs), 900);
+  }
+
+  if (name === 'experience') {
+    const entries = Object.values(EXPERIENCE_LANDINGS)
+      .filter((e) => filterJobsByExperience(jobs, e.slug, today).length > 0)
+      .map((e) => ({ loc: `${base}/jobs/experience/${e.slug}`, changefreq: 'daily', priority: '0.8' }));
+    return xmlResponse(renderUrlset(entries));
   }
 
   if (name === 'qualifications') {

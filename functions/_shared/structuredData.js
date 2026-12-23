@@ -157,7 +157,88 @@ export function buildJobPostingSchema(job, env = {}) {
     };
   }
 
+  const qualSummary = String(job.qualification_summary || '').trim();
+  if (qualSummary) {
+    schema.qualifications = qualSummary;
+    schema.educationRequirements = {
+      '@type': 'EducationalOccupationalCredential',
+      credentialCategory: qualSummary.slice(0, 220),
+    };
+  }
+
+  const branches = Array.isArray(job.accepted_branches_list) ? job.accepted_branches_list.filter(Boolean) : [];
+  if (branches.length) {
+    schema.skills = branches.join(', ');
+  }
+
+  const expSummary = String(job.experience_summary || '').trim();
+  const minExpMatch = expSummary.match(/\b(\d{1,3})\s*(years?|yrs?|months?)\b/i);
+  if (minExpMatch && !/\bno (?:prior )?experience|fresher\b/i.test(expSummary)) {
+    const n = Number(minExpMatch[1]);
+    const months = /^month/i.test(minExpMatch[2]) ? n : n * 12;
+    if (months > 0 && months <= 600) {
+      schema.experienceRequirements = {
+        '@type': 'OccupationalExperienceRequirements',
+        monthsOfExperience: months,
+      };
+    }
+  } else if (/\bfresher\b|\bno (?:prior )?experience\b/i.test(expSummary)) {
+    schema.experienceInPlaceOfEducation = false;
+  }
+
   return schema;
+}
+
+export function buildFaqSchema(faqs = []) {
+  const valid = Array.isArray(faqs)
+    ? faqs.filter((f) => String(f?.question || '').trim() && String(f?.answer || '').trim())
+    : [];
+  if (valid.length < 2) return null;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: valid.slice(0, 8).map((f) => ({
+      '@type': 'Question',
+      name: String(f.question).trim(),
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: String(f.answer).trim(),
+      },
+    })),
+  };
+}
+
+export function buildUpdateArticleSchema(update, relatedJob = null, env = {}) {
+  const base = getCanonicalBase(env);
+  const canonicalUrl = `${base}/updates/${update.slug || update.update_id}`;
+  const headline = String(update.h1_title || update.update_title || '').trim();
+  const description = String(update.meta_description || update.description || headline).replace(/\s+/g, ' ').trim().slice(0, 160);
+  const descText = String(update.content_summary || update.description || '').trim();
+  const isSubstantial = descText.length >= 80;
+  const official = /^https?:\/\/[^\s]+$/i.test(update.official_url || '');
+  return {
+    '@context': 'https://schema.org',
+    '@type': isSubstantial ? 'BlogPosting' : 'WebPage',
+    name: headline,
+    ...(isSubstantial ? { headline } : {}),
+    description,
+    url: canonicalUrl,
+    mainEntityOfPage: canonicalUrl,
+    ...(update.published_at ? { datePublished: update.published_at } : {}),
+    ...(update.content_updated_at || update.updated_at ? { dateModified: update.content_updated_at || update.updated_at } : {}),
+    ...(isSubstantial ? {
+      author: { '@type': 'Organization', name: SITE_NAME, url: base },
+      publisher: { '@type': 'Organization', name: SITE_NAME, logo: { '@type': 'ImageObject', url: `${base}/assets/icons/icon-512.png` } },
+    } : {}),
+    ...(official ? { citation: update.official_url } : {}),
+    ...(relatedJob?.slug ? {
+      about: {
+        '@type': 'Thing',
+        name: String(relatedJob.display_title || relatedJob.job_title || ''),
+        url: `${base}/jobs/${relatedJob.slug}`,
+      },
+    } : {}),
+  };
 }
 
 export function buildArticleSchema(guide, env = {}) {

@@ -52,9 +52,17 @@ test('IndexNow submits public changes once, tracks removals and honours retries'
   assert.equal(sent.host,'example.in');
   assert.ok(sent.urlList.includes(base+'/jobs/nurse'));
   assert.ok(sent.urlList.includes(base+'/updates/admit-card'));
+  assert.ok(sent.urlList.includes(base+'/'));
+  assert.ok(sent.urlList.includes(base+'/jobs'));
+  assert.ok(sent.urlList.some(url=>url.includes('/guides/')));
+  assert.ok(sent.urlList.some(url=>url.includes('/tools/')));
+  assert.ok(sent.urlList.some(url=>url.includes('/organisations/')));
   assert.ok(sent.urlList.some(url=>url.includes('/answer-key-calculator/')));
   assert.doesNotMatch(sent.urlList.join(','),/draft|hidden|profile|unpublished/);
   assert.equal((await tick()).processed,0);
+  await db.exec("INSERT INTO seo_guides (guide_id,slug,title,indexable,created_at,updated_at) VALUES ('g1','government-jobs-after-btech','Guide',false,'1','2')");
+  assert.equal((await tick()).submitted,1);
+  assert.equal(batches.at(-1).urlList[0],base+'/guides/government-jobs-after-btech');
   await db.exec("UPDATE job_updates SET description='Changed' WHERE update_id='u'");
   assert.equal((await tick(429)).failed,1);
   assert.equal((await tick()).processed,0);
@@ -62,7 +70,7 @@ test('IndexNow submits public changes once, tracks removals and honours retries'
   assert.equal((await tick()).submitted,1);
   await db.exec("UPDATE job_posts SET application_end_date='2000-01-01' WHERE job_id='a'; DELETE FROM job_updates");
   assert.equal((await tick()).submitted,2);
-  assert.equal((await db.query("SELECT * FROM indexing_events WHERE action_type='URL_DELETED'")).rows.length,2);
+  assert.equal((await db.query("SELECT * FROM indexing_events WHERE action_type='URL_DELETED'")).rows.length,3);
   assert.equal((await tick()).processed,0);
   await db.exec("UPDATE job_posts SET application_end_date='2099-01-01' WHERE job_id='a'");
   const runs=await Promise.all([tick(),tick()]);

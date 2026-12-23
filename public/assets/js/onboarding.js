@@ -37,11 +37,13 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
       gender: bundle.profile?.gender || '',
       nationality: bundle.profile?.nationality || 'Indian',
       domicile_state: bundle.profile?.domicile_state || '',
+      languages: Array.isArray(bundle.profile?.languages_json) ? bundle.profile.languages_json.join(', ') : '',
     },
     category: {
       central_category: bundle.profile?.central_category || 'UR',
       state_category: bundle.profile?.state_category || '',
       obc_ncl_status: bundle.profile?.obc_ncl_status || '',
+      ews_status: bundle.profile?.ews_status || '',
       pwbd_status: bundle.profile?.pwbd_status || 'NO',
       disability_category: bundle.profile?.disability_category || '',
       ex_serviceman: bundle.profile?.ex_serviceman || 'NO',
@@ -105,9 +107,11 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
       state.personal.domicile_state = val('ob-domicile');
       state.personal.gender = val('ob-gender');
       state.personal.nationality = val('ob-nationality') || 'Indian';
+      state.personal.languages = val('ob-languages');
       state.category.central_category = val('ob-central-cat') || 'UR';
       state.category.state_category = val('ob-state-cat');
       state.category.obc_ncl_status = val('ob-obc-ncl');
+      state.category.ews_status = val('ob-ews');
       state.category.pwbd_status = val('ob-pwbd') || 'NO';
       state.category.disability_category = val('ob-disability');
       state.category.ex_serviceman = val('ob-esm') || 'NO';
@@ -167,9 +171,10 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
       }
       try {
         if (isFinal) {
+          const langList = String(state.personal.languages || '').split(',').map((s) => s.trim()).filter(Boolean);
           await apiRequest('/api/user/profile', {
             method: 'PUT',
-            body: JSON.stringify({ ...state.personal, ...state.category, onboarding_completed: true }),
+            body: JSON.stringify({ ...state.personal, languages: langList, ...state.category, onboarding_completed: true }),
           });
           await apiRequest('/api/user/preferences', {
             method: 'PUT',
@@ -181,9 +186,10 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
           window.location.href = '/dashboard';
         } else {
           if (currentStep === 0) {
+            const langList = String(state.personal.languages || '').split(',').map((s) => s.trim()).filter(Boolean);
             await apiRequest('/api/user/profile', {
               method: 'PUT',
-              body: JSON.stringify({ ...state.personal, ...state.category }),
+              body: JSON.stringify({ ...state.personal, languages: langList, ...state.category }),
             });
             const gKey = String(state.personal.gender || '').toLowerCase();
             setCachedUserHint({ ...session.user, avatar: ['male', 'female'].includes(gKey) ? gKey : 'tiger' });
@@ -237,6 +243,9 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
                 <option value="Other" ${state.personal.nationality === 'Other' ? 'selected' : ''}>Other Eligible Subject</option>
               </select>
             </div>
+            <div class="form-group"><label class="form-label" for="ob-languages">Languages Known (comma-separated)</label>
+              <input id="ob-languages" class="form-control" value="${esc(state.personal.languages)}" placeholder="Hindi, English">
+            </div>
           </div>
           <div class="form-row">
             <div class="form-group"><label class="form-label" for="ob-state-cat">State Category</label>
@@ -247,6 +256,13 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
                 <option value="">Not Applicable</option>
                 <option value="YES" ${state.category.obc_ncl_status === 'YES' ? 'selected' : ''}>OBC-NCL Certificate</option>
                 <option value="NO" ${state.category.obc_ncl_status === 'NO' ? 'selected' : ''}>Creamy Layer</option>
+              </select>
+            </div>
+            <div class="form-group"><label class="form-label" for="ob-ews">EWS Certificate</label>
+              <select id="ob-ews" class="form-control">
+                <option value="">Not Applicable</option>
+                <option value="YES" ${state.category.ews_status === 'YES' ? 'selected' : ''}>Valid EWS Certificate</option>
+                <option value="NO" ${state.category.ews_status === 'NO' ? 'selected' : ''}>No</option>
               </select>
             </div>
           </div>
@@ -310,14 +326,16 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
           <div class="form-group"><label class="form-label">Marks (%)</label><input id="q-pct" type="number" step="0.01" min="0" max="100" class="form-control"></div>
         </div>
         <details class="accordion" style="margin-bottom:8px;">
-          <summary>Optional Dates &amp; CGPA</summary>
+          <summary>Optional Dates, CGPA &amp; Subjects</summary>
           <div class="accordion__body">
             <div class="form-row">
               <div class="form-group"><label class="form-label">Passing Year</label><input id="q-year" type="number" class="form-control" min="1970" max="2035"></div>
               <div class="form-group"><label class="form-label">Result Date</label><input id="q-date" type="date" class="form-control"></div>
               <div class="form-group"><label class="form-label">CGPA</label><input id="q-cgpa" type="number" step="0.01" min="0" max="10" class="form-control"></div>
+              <div class="form-group"><label class="form-label">CGPA Scale</label><input id="q-cgpa-scale" type="number" step="0.1" class="form-control" placeholder="10"></div>
               <div class="form-group"><label class="form-label">Study Mode</label><select id="q-mode" class="form-control"><option>Full-Time Regular</option><option>Part-Time</option><option>Distance</option></select></div>
             </div>
+            <div class="form-group"><label class="form-label" for="q-subjects">Key Subjects (for 10th/12th/Degree rules, comma-separated)</label><input id="q-subjects" class="form-control" placeholder="Mathematics, Physics, English"></div>
           </div>
         </details>
         <button type="submit" class="btn btn--secondary btn--sm">Add Qualification</button>
@@ -357,6 +375,8 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
             completion_date: val('q-date'),
             percentage: val('q-pct'),
             cgpa: val('q-cgpa'),
+            cgpa_scale: val('q-cgpa-scale'),
+            subjects: String(val('q-subjects') || '').split(',').map((s) => s.trim()).filter(Boolean),
             study_mode: val('q-mode') || 'Full-Time Regular',
             recognition_status: 'Recognised',
           }),
@@ -403,14 +423,32 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
           <div class="form-group"><label class="form-label">Job Title</label><input id="ex-des" class="form-control" required></div>
         </div>
         <div class="form-row">
-          <div class="form-group"><label class="form-label">Sector</label><select id="ex-sec" class="form-control"><option>Private</option><option>Central Government</option><option>State Government</option><option>PSU</option></select></div>
-          <div class="form-group"><label class="form-label">Type</label><select id="ex-type" class="form-control"><option>Regular</option><option>Contractual</option><option>Apprenticeship</option><option>Internship</option></select></div>
+          <div class="form-group"><label class="form-label">Sector</label><select id="ex-sec" class="form-control"><option>Private</option><option>Central Government</option><option>State Government</option><option>PSU</option><option>Banking</option></select></div>
+          <div class="form-group"><label class="form-label">Type</label><select id="ex-type" class="form-control"><option>Regular</option><option>Contractual</option><option>Apprenticeship</option><option>Internship</option><option>Freelance</option></select></div>
+          <div class="form-group"><label class="form-label" for="ex-domain">Primary Domain</label><input id="ex-domain" class="form-control" placeholder="e.g. Cybersecurity, Software, Finance"></div>
         </div>
         <div class="form-row">
           <div class="form-group"><label class="form-label">Start Date</label><input id="ex-start" type="date" class="form-control" required></div>
           <div class="form-group"><label class="form-label">End Date</label><input id="ex-end" type="date" class="form-control"></div>
         </div>
         <div class="form-group"><label class="checkbox-label"><input type="checkbox" id="ex-curr"> Currently working here</label></div>
+        <details class="accordion" style="margin-bottom:10px;">
+          <summary>Optional Role, Skills, Supervisory &amp; Pay Scale Details</summary>
+          <div class="accordion__body">
+            <div class="form-row">
+              <div class="form-group"><label class="form-label" for="ex-industry">Industry</label><input id="ex-industry" class="form-control" placeholder="IT Services, Power, Defence"></div>
+              <div class="form-group"><label class="form-label" for="ex-skills">Technical Skills (comma-separated)</label><input id="ex-skills" class="form-control" placeholder="SIEM, Network Security, Java"></div>
+              <div class="form-group"><label class="form-label" for="ex-pay">Pay Scale / Grade</label><input id="ex-pay" class="form-control" placeholder="Level 10 / E3"></div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:12px;">
+              <label class="checkbox-label"><input type="checkbox" id="ex-sup"> Supervisory Experience</label>
+              <label class="checkbox-label"><input type="checkbox" id="ex-mgr"> Managerial Experience</label>
+              <label class="checkbox-label"><input type="checkbox" id="ex-teach"> Teaching</label>
+              <label class="checkbox-label"><input type="checkbox" id="ex-res"> Research</label>
+              <label class="checkbox-label"><input type="checkbox" id="ex-fulltime" checked> Full-Time</label>
+            </div>
+          </div>
+        </details>
         <button type="submit" class="btn btn--secondary btn--sm">Add Experience</button>
       </form>
       ${renderNavButtons()}
@@ -425,6 +463,15 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
             designation: val('ex-des'),
             employment_sector: val('ex-sec'),
             employment_type: val('ex-type'),
+            experience_domain: val('ex-domain'),
+            industry: val('ex-industry'),
+            skills: String(val('ex-skills') || '').split(',').map((s) => s.trim()).filter(Boolean),
+            pay_scale: val('ex-pay'),
+            supervisory_experience: document.getElementById('ex-sup')?.checked || false,
+            managerial_experience: document.getElementById('ex-mgr')?.checked || false,
+            teaching_experience: document.getElementById('ex-teach')?.checked || false,
+            research_experience: document.getElementById('ex-res')?.checked || false,
+            full_time: document.getElementById('ex-fulltime')?.checked !== false,
             start_date: val('ex-start'),
             end_date: val('ex-end'),
             currently_working: document.getElementById('ex-curr').checked,

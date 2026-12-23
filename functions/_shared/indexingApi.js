@@ -266,9 +266,25 @@ export async function runGoogleIndexing(env,limit=5,query=sqlQuery,
 }
 
 export async function processIndexingQueue(env,limit=25) {
-  const indexNow=await runIndexNow(env,limit);
-  const google=await runGoogleIndexing(env,limit);
+  const indexNow=await runIndexNow(env,Math.max(200,Number(limit)||25));
+  const google=await runGoogleIndexing(env,Math.min(5,Number(limit)||5));
   return {...google,processed:google.processed+indexNow.processed,submitted:google.submitted+indexNow.submitted,
     failed:google.failed+indexNow.failed,google_configured:isGoogleIndexingConfigured(env),
     indexnow_configured:isIndexNowConfigured(env)};
+}
+
+export function triggerAutoIndexing(env, requestUrl, waitUntil) {
+  try {
+    if (!requestUrl) return null;
+    if (new URL(requestUrl).origin !== getCanonicalBase(env)) return null;
+  } catch {
+    return null;
+  }
+  const tasks = [];
+  if (isIndexNowConfigured(env)) tasks.push(runIndexNow(env, 200));
+  if (env?.GOOGLE_INDEXING_AUTO === 'true' && isGoogleIndexingConfigured(env)) tasks.push(runGoogleIndexing(env, 5));
+  if (!tasks.length) return null;
+  const run = Promise.allSettled(tasks).catch(() => {});
+  if (waitUntil) waitUntil(run);
+  return run;
 }

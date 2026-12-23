@@ -38,6 +38,7 @@ export async function runScheduled(env, fetcher=fetch) {
 // Search discovery must run even if candidate alerts are paused.
 export const scheduleIndexNow=(env,fetcher=fetch)=>scheduleSearch(env,'indexnow',fetcher);
 export const scheduleGoogle=(env,fetcher=fetch)=>scheduleSearch(env,'google-indexing',fetcher);
+export const scheduleAutomation=(env,fetcher=fetch)=>scheduleSearch(env,'automation',fetcher);
 async function scheduleSearch(env,provider,fetcher) {
   const base=new URL(env.GOVTMATCH_URL);
   if(base.protocol!=='https:' || base.username || base.password || base.pathname!=='/' || base.search ||
@@ -45,13 +46,24 @@ async function scheduleSearch(env,provider,fetcher) {
   const response=await fetcher(base.origin+'/api/cron/'+provider,{
     method:'POST',headers:{Authorization:'Bearer '+env.CRON_SECRET},redirect:'manual',signal:AbortSignal.timeout(30000)
   });
-  if(!response.ok || (await response.json()).data?.failed) throw new Error(provider+' submission failed');
+  const payload=await response.json().catch(()=>({}));
+  if(!response.ok || payload.data?.failed) throw new Error(provider+' submission failed');
 }
 export default {
   async scheduled(_event,env,ctx) {
+    ctx.waitUntil(scheduleAutomation(env).catch(()=>{ console.error('GovtMatch automation pipeline tick failed.'); }));
     ctx.waitUntil(scheduleGoogle(env).catch(()=>{ console.error('GovtMatch Google indexing tick failed.'); }));
     ctx.waitUntil(scheduleIndexNow(env).catch(()=>{ console.error('GovtMatch IndexNow tick failed.'); }));
     ctx.waitUntil(runScheduled(env).catch(()=>{ console.error('GovtMatch notification scheduler failed.'); }));
+  },
+  async queue(batch, env) {
+    // Optional Cloudflare Queue batch consumer forwards extraction work to the protected endpoint.
+    const base=new URL(env.GOVTMATCH_URL);
+    if(String(env.CRON_SECRET||'').length<32) return;
+    await fetch(base.origin+'/api/cron/automation?phase=extract',{
+      method:'POST',headers:{Authorization:'Bearer '+env.CRON_SECRET,'Content-Type':'application/json'},
+      body:JSON.stringify({items:(batch?.messages||[]).length}),redirect:'manual',signal:AbortSignal.timeout(30000)
+    }).catch(()=>{});
   },
   async fetch() { return new Response('Not found',{status:404}); }
 };

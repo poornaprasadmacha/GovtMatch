@@ -25,6 +25,10 @@ export async function initAdminPage(pageKey, pageTitle) {
 
   try {
     if (pageKey === 'overview') await renderOverview(root);
+    else if (pageKey === 'automation') {
+      const { renderRecruitmentAutomation } = await import('./automation-admin.js?v=20261230c');
+      await renderRecruitmentAutomation(root);
+    }
     else if (pageKey === 'exam-analytics') {
       const { renderExamAnalytics } = await import('./exam-admin.js?v=20261230c');
       await renderExamAnalytics(root);
@@ -1112,22 +1116,32 @@ async function renderAdminTable(root, endpoint, title, cols) {
 
 async function renderSeoManagement(root) {
   const res = await apiRequest('/api/admin/seo');
-  const d = res.data || { metrics: {}, jobs: [], indexing_events: [], landing_pages: [] };
+  const d = res.data || { metrics: {}, jobs: [], indexing_events: [], landing_pages: [], latest_audit: null };
   const m = d.metrics || {};
   const kpis = [
-    ['Published Jobs', m.published_jobs || 0],
-    ['Indexable Job Pages', m.indexable_job_pages || 0],
-    ['Landing Pages', m.published_landing_pages || 0],
-    ['Missing Metadata', m.missing_metadata || 0],
-    ['Duplicate Metadata', m.duplicate_metadata || 0],
-    ['Duplicate Slugs', m.duplicate_slugs || 0],
-    ['Broken Official Links', m.broken_official_links || 0],
-    ['Expired Still Active', m.expired_active_status || 0],
-    ['Pending Indexing', m.pending_indexing || 0],
-    ['Submitted Indexing', m.submitted_indexing || 0],
-    ['Failed Indexing', m.failed_indexing || 0],
-    ['Verified Sources', m.official_sources_logged || 0],
+    ['Published Pages', m.published_jobs || 0],
+    ['Indexable', m.indexable_job_pages || 0],
+    ['Non-Indexable', m.non_indexable_pages || 0],
+    ['Missing Titles', m.missing_titles ?? m.missing_metadata ?? 0],
+    ['Duplicate Titles', m.duplicate_titles ?? m.duplicate_metadata ?? 0],
+    ['Missing Descriptions', m.missing_descriptions || 0],
+    ['Duplicate Descriptions', m.duplicate_descriptions || 0],
+    ['Broken Canonicals', m.broken_canonicals ?? m.duplicate_slugs ?? 0],
+    ['Schema Errors', m.schema_errors || 0],
+    ['Thin Content', m.thin_content_warnings || 0],
+    ['Duplicate Content', m.duplicate_content_warnings || 0],
+    ['Sitemap Health', m.sitemap_health || 'HEALTHY'],
+    ['Broken Links', m.broken_official_links || 0],
+    ['SEO Queue', m.seo_generation_queue || 0],
+    ['SEO Failures', m.seo_generation_failures || 0],
+    ['Expired Active', m.expired_active_status || 0],
+    ['Last SEO Audit', m.last_seo_audit_at ? String(m.last_seo_audit_at).slice(0, 16).replace('T', ' ') : 'Pending'],
   ];
+
+  const auditIssues = Array.isArray(d.latest_audit?.issues_json)
+    ? d.latest_audit.issues_json
+    : [];
+  const defaultPreviewJob = (d.jobs || [])[0] || null;
 
   root.innerHTML = `
     <div class="admin-kpi-grid" style="margin-bottom:16px;">
@@ -1136,15 +1150,28 @@ async function renderSeoManagement(root) {
 
     <div class="card" style="padding:14px;margin-bottom:16px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
-        <h2 class="card__title">Search submissions</h2>
+        <h2 class="card__title">Search submissions &amp; automated SEO audit</h2>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <span class="badge">${!d.google_configured?'Google off':d.google_auto?'Google automatic':'Google manual'}</span>
-          <span class="badge">${d.indexnow_configured ? 'IndexNow configured' : 'IndexNow off'}</span>
+          <span class="badge ${d.google_auto && d.google_configured ? 'badge--success' : ''}">${!d.google_configured?'Google off':d.google_auto?'Google automatic':'Google manual'}</span>
+          ${d.google_configured ? `<span class="badge">Google quota ${esc(d.google_daily_usage ?? 0)}/${esc(d.google_daily_quota ?? 200)}</span>` : ''}
+          <span class="badge ${d.indexnow_configured ? 'badge--success' : ''}">${d.indexnow_configured ? 'IndexNow automatic' : 'IndexNow off'}</span>
           <a href="/sitemap.xml" target="_blank" class="btn btn--secondary btn--sm">View Sitemap Index</a>
           <a href="/robots.txt" target="_blank" class="btn btn--secondary btn--sm">Robots.txt</a>
+          <button type="button" id="seo-run-audit-btn" class="btn btn--secondary btn--sm">Run SEO Audit Now</button>
           <button type="button" id="seo-process-idx-btn" class="btn btn--primary btn--sm">Process Indexing Queue</button>
         </div>
       </div>
+      <p style="font-size:0.75rem;color:var(--text-secondary);margin-bottom:10px;">
+        ${d.google_configured && !d.google_auto
+          ? 'Google Indexing API is configured for manual queue runs. Set <strong>GOOGLE_INDEXING_AUTO=true</strong> on Cloudflare Pages (plus shared CRON_SECRET and the scheduler Worker) to run automatic Google JobPosting submissions. Non-job pages are indexed via Sitemap Index and IndexNow.'
+          : 'Google Indexing API submits eligible open JobPosting URLs. IndexNow submits all indexable public routes, jobs, updates, guides, organisations, tools, experience hubs and active collections.'}
+      </p>
+      ${auditIssues.length ? `<div style="margin-bottom:12px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--bg-subtle);">
+        <strong style="font-size:0.8125rem;color:var(--navy);">Latest Audit Warnings (${auditIssues.length})</strong>
+        <ul style="margin:6px 0 0 18px;font-size:0.75rem;color:var(--text-secondary);">
+          ${auditIssues.slice(0, 8).map((iss) => `<li><strong>${esc(iss.title || iss.slug || iss.entity_id)}</strong>: ${esc((iss.issues || []).join(', '))}</li>`).join('')}
+        </ul>
+      </div>` : ''}
       <div class="table-wrap"><table class="data-table data-table--mobile-cards">
         <thead><tr><th>Provider</th><th>Action</th><th>URL</th><th>Status</th><th>HTTP / Error</th><th>Action</th></tr></thead>
         <tbody>
@@ -1162,25 +1189,86 @@ async function renderSeoManagement(root) {
       </table></div>
     </div>
 
+    <div id="seo-preview-drawer" class="card" style="padding:14px;margin-bottom:16px;" ${defaultPreviewJob ? '' : 'hidden'}>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <h2 class="card__title">Search, Social &amp; Content Preview</h2>
+        <span id="seo-preview-mode-badge" class="badge">Preview</span>
+      </div>
+      <div id="seo-preview-body" style="display:grid;gap:10px;font-size:0.8125rem;"></div>
+    </div>
+
     <div class="card" style="padding:14px;">
-      <h2 class="card__title" style="margin-bottom:10px;">Job SEO Metadata, Slugs &amp; Search Snippet Preview</h2>
+      <h2 class="card__title" style="margin-bottom:10px;">Programmatic SEO Metadata, Content Quality &amp; Regeneration</h2>
       <div class="table-wrap"><table class="data-table data-table--mobile-cards">
-        <thead><tr><th>Job Title</th><th>Slug</th><th>SEO Title</th><th>Meta Description</th><th>Indexable</th><th>Save</th></tr></thead>
+        <thead><tr><th>Job &amp; Mode</th><th>Slug</th><th>SEO Title</th><th>Meta Description</th><th>Indexable</th><th>Actions</th></tr></thead>
         <tbody>
           ${(d.jobs || []).length === 0 ? '<tr><td colspan="6" style="text-align:center;color:var(--text-secondary);">No jobs found.</td></tr>'
-            : d.jobs.slice(0, 50).map((j) => `
+            : d.jobs.slice(0, 60).map((j) => {
+              const titleLen = String(j.seo_title || '').length;
+              const descLen = String(j.meta_description || '').length;
+              return `
               <tr data-seo-job="${esc(j.job_id)}">
-                <td><strong>${esc(j.job_title)}</strong><div style="font-size:0.75rem;color:var(--text-secondary);">${esc(j.organisation_name)}</div></td>
+                <td>
+                  <strong>${esc(j.display_title || j.job_title)}</strong>
+                  <div style="font-size:0.75rem;color:var(--text-secondary);">${esc(j.organisation_name)} &middot; ${esc(j.content_word_count || 0)} words</div>
+                  <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;">
+                    <span class="badge">${j.seo_manual_override ? 'Manual Override' : esc(j.seo_generation_status || 'PENDING')}</span>
+                  </div>
+                </td>
                 <td><input class="form-control seo-slug" value="${esc(j.slug || '')}"></td>
-                <td><input class="form-control seo-title" value="${esc(j.seo_title || '')}" placeholder="Custom SEO title"></td>
-                <td><input class="form-control seo-desc" value="${esc(j.meta_description || '')}" placeholder="Custom meta description"></td>
+                <td>
+                  <input class="form-control seo-title" value="${esc(j.seo_title || '')}" placeholder="Custom SEO title (50-70 chars)">
+                  <div style="font-size:0.7rem;color:var(--text-secondary);margin-top:2px;">${titleLen} chars</div>
+                </td>
+                <td>
+                  <input class="form-control seo-desc" value="${esc(j.meta_description || '')}" placeholder="Custom meta description (140-160 chars)">
+                  <div style="font-size:0.7rem;color:var(--text-secondary);margin-top:2px;">${descLen} chars</div>
+                </td>
                 <td><input type="checkbox" class="seo-idx" ${j.indexable !== false ? 'checked' : ''}></td>
-                <td><button type="button" class="btn btn--primary btn--sm save-seo-btn" data-id="${esc(j.job_id)}">Save</button></td>
-              </tr>`).join('')}
+                <td style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn--secondary btn--sm preview-seo-btn" data-id="${esc(j.job_id)}">Inspect</button>
+                  <button type="button" class="btn btn--secondary btn--sm regen-seo-btn" data-id="${esc(j.job_id)}">Regen</button>
+                  <button type="button" class="btn btn--primary btn--sm save-seo-btn" data-id="${esc(j.job_id)}">Save</button>
+                </td>
+              </tr>`;
+            }).join('')}
         </tbody>
       </table></div>
     </div>
   `;
+
+  function showSeoPreview(job) {
+    const drawer = document.getElementById('seo-preview-drawer');
+    const body = document.getElementById('seo-preview-body');
+    const badge = document.getElementById('seo-preview-mode-badge');
+    if (!drawer || !body || !job) return;
+    drawer.hidden = false;
+    badge.textContent = job.seo_manual_override ? 'Manual Override Protected' : (job.seo_generation_status || 'PENDING');
+    const url = `https://govtmatch.ceeras.in/jobs/${job.slug || ''}`;
+    const warns = Array.isArray(job.seo_warnings_json) ? job.seo_warnings_json : [];
+    const sections = Array.isArray(job.content_sections) ? job.content_sections : [];
+    body.innerHTML = `
+      <div style="padding:12px;border:1px solid var(--border);border-radius:10px;background:#fff;">
+        <div style="font-size:0.72rem;color:#016567;margin-bottom:2px;">Google SERP Preview &middot; ${esc(url)}</div>
+        <div style="font-size:1.05rem;font-weight:700;color:#1a0dab;margin-bottom:4px;">${esc(job.seo_title || job.display_title || job.job_title)}</div>
+        <div style="font-size:0.8125rem;color:#4d5156;">${esc(job.meta_description || 'No meta description set yet.')}</div>
+      </div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+        <a href="/jobs/${esc(job.slug || '')}" target="_blank" class="btn btn--secondary btn--sm">Open Live Page</a>
+        ${job.slug ? `<a href="/api/og/job?slug=${encodeURIComponent(job.slug)}" target="_blank" class="btn btn--secondary btn--sm">View Social Card SVG</a>` : ''}
+        <span style="color:var(--text-secondary);">H1: <strong>${esc(job.h1_title || job.display_title || job.job_title)}</strong> &middot; Sections: ${sections.length} &middot; Words: ${esc(job.content_word_count || 0)}</span>
+      </div>
+      ${warns.length ? `<div style="color:var(--warning);font-size:0.75rem;">Warnings: ${esc(warns.join(' | '))}</div>` : ''}
+    `;
+  }
+
+  if (defaultPreviewJob) showSeoPreview(defaultPreviewJob);
+
+  document.getElementById('seo-run-audit-btn')?.addEventListener('click', async () => {
+    const out = await apiRequest('/api/admin/seo', { method: 'POST', body: JSON.stringify({ action: 'runAudit' }) });
+    showToast(out.message || 'SEO audit completed.', 'success');
+    renderSeoManagement(root);
+  });
 
   document.getElementById('seo-process-idx-btn')?.addEventListener('click', async () => {
     const out = await apiRequest('/api/admin/seo/indexing', { method: 'POST', body: JSON.stringify({ limit: 25 }) });
@@ -1192,6 +1280,24 @@ async function renderSeoManagement(root) {
     b.onclick = async () => {
       await apiRequest('/api/admin/seo/indexing', { method: 'POST', body: JSON.stringify({ event_id: b.dataset.id }) });
       showToast('Retry processed.', 'success');
+      renderSeoManagement(root);
+    };
+  });
+
+  root.querySelectorAll('.preview-seo-btn').forEach((b) => {
+    b.onclick = () => {
+      const job = (d.jobs || []).find((x) => x.job_id === b.dataset.id);
+      if (job) showSeoPreview(job);
+    };
+  });
+
+  root.querySelectorAll('.regen-seo-btn').forEach((b) => {
+    b.onclick = async () => {
+      const out = await apiRequest('/api/admin/seo', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'regenerateJobSeo', job_id: b.dataset.id, force_override: true }),
+      });
+      showToast(out.message || 'SEO regenerated.', 'success');
       renderSeoManagement(root);
     };
   });
@@ -1209,7 +1315,7 @@ async function renderSeoManagement(root) {
           indexable: row.querySelector('.seo-idx').checked,
         }),
       });
-      showToast('SEO metadata saved & cache refreshed.', 'success');
+      showToast('Manual SEO override saved & cache refreshed.', 'success');
       renderSeoManagement(root);
     };
   });
