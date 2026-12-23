@@ -892,7 +892,6 @@ export function renderJobDetailSsrPage({ job, noticeJobs = [], relatedJobs = [],
   const seoSectionsHtml = renderSeoSectionsHtml(seoSections, seoFaqs, description);
 
   const bodyHtml = `<main id="main-content" class="container notice-page">
-    ${renderBreadcrumbs(breadcrumbs)}
     <div class="notice-grid${similar.length ? '' : ' notice-grid--single'}">
       <article class="notice-panel">
         <header class="notice-heading">
@@ -911,7 +910,7 @@ export function renderJobDetailSsrPage({ job, noticeJobs = [], relatedJobs = [],
             ${badge}
           </div>
           <h1>${escapeHtml(visibleH1)}</h1>
-          ${metadata.length ? `<p>${escapeHtml(metadata.join(' · '))}</p>` : ''}
+          <p class="notice-meta"${metadata.length ? '' : ' hidden'}>${escapeHtml(metadata.join(' · '))}<span class="hero-verdict" data-hero-verdict hidden></span></p>
         </header>
         <div class="notice-content">
           ${highlights.length ? `<dl class="notice-key">${highlights.map(([icon, label, value]) => `<div>
@@ -959,7 +958,7 @@ export function renderJobDetailSsrPage({ job, noticeJobs = [], relatedJobs = [],
     title: pageTitle,
     description: pageDesc,
     canonicalPath,
-    assetVersion:ASSET_VERSION+'-notice6',
+    assetVersion:ASSET_VERSION+'-notice7',
     ogTitle: job.og_title || pageTitle,
     ogDescription: job.og_description || pageDesc,
     ogImage: job.og_image_url || `${base}/assets/icons/icon-512.png`,

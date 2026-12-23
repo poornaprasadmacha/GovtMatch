@@ -236,8 +236,7 @@ export function renderStreams(job,esc,matches=[]) {
       </tr>`;
     }).join('');
     return `<article id="post-${index}" data-post="${index}" data-subjects="${esc(p.routes.flatMap(r=>r.branches.map(branch)).join(' '))}">
-      <div class="stream-heading"><h3>${esc(p.name)}</h3>${p.seats==null?'':'<b>'+esc(p.seats)+(p.seats===1?' seat':' seats')+'</b>'}</div>
-      <div data-verdict></div>
+      <div class="stream-heading"><div class="stream-heading__main"><h3>${esc(p.name)}</h3><span data-verdict></span></div>${p.seats==null?'':'<b>'+esc(p.seats)+(p.seats===1?' seat':' seats')+'</b>'}</div>
       ${p.minimum_age!=null || p.maximum_age!=null?'<small>Age '+esc(p.minimum_age??job.minimum_age??'—')+' to '+esc(p.maximum_age??job.maximum_age??'—')+(p.age_cutoff_date?' on '+esc(dateLabel(p.age_cutoff_date)):'')+'</small>':''}
       ${p.min_experience_months!=null || experienceHint(p.note)?'<p data-work>Experience · '+esc(work(p))+(p.post_qualification_only?' after qualification':'')+(p.experience_domains?.length?' · '+esc(p.experience_domains.join(', ')):'')+(p.experience_cutoff?' up to '+esc(dateLabel(p.experience_cutoff)):'')+'</p>':''}
       ${p.routes.length>1 && p.seats?'<small>Seats shared across the options below</small>':''}
@@ -249,7 +248,7 @@ export function renderStreams(job,esc,matches=[]) {
         <tbody>${rows}</tbody></table>`:''}
       ${p.note?'<p>'+esc(p.note)+'</p>':''}
       ${commonSource?'':'<small>'+esc(p.source)+'</small>'}
-      <button type="button" class="btn btn--ghost btn--sm" data-check-post hidden>View my checklist</button>
+      <button type="button" class="btn btn--ghost btn--sm" data-check-post hidden>View analysis</button>
     </article>`;
   }
   return `<section class="stream-list"><h2>${!hasSeats?'Qualifications':pools.some(p=>p.routes.length>1)?'Vacancies by stream':'Post details'}</h2>

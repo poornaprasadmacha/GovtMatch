@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { boardColumns, deadlineHint, jobDisplayTitle, jobAge, jobPay } from '../public/assets/js/job-display.js';
 import { renderJobCard, setBookmarkButtonState } from '../public/assets/js/components.js';
+import { mountChecklist, readLocalAnalysis, clearAllLocalAnalyses } from '../public/assets/js/checklist.js';
 import { renderJobCardHtml, renderJobDetailSsrPage } from '../functions/_shared/ssr.js';
 import { enrichJobForSeo, matchesSearchTerms } from '../functions/_shared/jobMatcher.js';
 import { filterJobListings } from '../functions/_shared/jobFilters.js';
@@ -48,6 +49,9 @@ test('missing facts and duplicate links stay out of the page, even when the noti
   const html = renderJobDetailSsrPage({job:enrich(rail),relatedJobs:[enrich(sports)]});
   assert.match(html, /<h1>Eastern Railway Apprentice Recruitment 2026<\/h1>/);
   assert.match(html, /<header class="notice-heading">[\s\S]*?<div class="notice-bar">[\s\S]*?<a class="notice-back" href="\/jobs">[\s\S]*?>All jobs<\/a>[\s\S]*?<div class="notice-bar-actions">[\s\S]*?data-bookmark-job="rail"[\s\S]*?data-share-job aria-label="Share job"[\s\S]*?#icon-share[\s\S]*?<\/header>/);
+  assert.doesNotMatch(html, /<nav class="seo-breadcrumbs"/);
+  assert.match(html, /"@type":"BreadcrumbList"/);
+  assert.match(html, /data-hero-verdict/);
   assert.equal(html.match(/Eastern Railway Apprentice Recruitment 2026/g)?.length > 0, true);
   assert.equal(html.match(/href="https:\/\/example.gov.in\/rail.pdf"/g)?.length,1);
   assert.equal(html.match(/<h1/g)?.length, 1);
@@ -131,4 +135,97 @@ test('saved bookmark fills only the bookmark icon without a filled button backgr
   const jobsCss = fs.readFileSync('public/assets/css/jobs.css', 'utf8');
   assert.doesNotMatch(jobsCss, /\.stream-options:has\(\.accepted-branches\) tr\s*\{\s*display:\s*grid/);
   assert.match(jobsCss, /@container \(max-width:540px\)[\s\S]*?\.stream-list \.stream-options/);
+  assert.match(jobsCss, /\.notice-action-btn\s*\{[^}]*border:\s*none;[^}]*background:\s*transparent/);
+  assert.match(jobsCss, /\.analysis-card\s*\{[^}]*var\(--gradient-primary\)/);
+});
+
+test('inline eligibility verdicts and local Analysis card follow strict clarity rules', () => {
+  const makeNode = (text = '') => ({
+    innerHTML: '',
+    hidden: false,
+    textContent: text,
+    previousSibling: text ? { textContent: text } : null,
+    parentElement: { hidden: false },
+    classList: { toggle() {}, add() {} },
+    querySelectorAll() { return []; },
+    querySelector() { return null; },
+    addEventListener() {},
+    setAttribute() {},
+  });
+  const memStore = new Map();
+  const prevLs = globalThis.localStorage;
+  globalThis.localStorage = {
+    get length() { return memStore.size; },
+    key(i) { return [...memStore.keys()][i] ?? null; },
+    getItem(k) { return memStore.get(k) ?? null; },
+    setItem(k, v) { memStore.set(k, String(v)); },
+    removeItem(k) { memStore.delete(k); },
+  };
+  try {
+    const heroVerdict = makeNode('Banking · Contractual');
+    const postVerdict0 = makeNode();
+    const postVerdict1 = makeNode();
+    const listEl = makeNode();
+    const toggleBtn = makeNode();
+    const bodyEl = makeNode();
+    const box = {
+      dataset: { jobId: 'JOB_1' },
+      innerHTML: '',
+      classList: { add() {} },
+      querySelector(sel) {
+        if (sel === '.analysis-card__header') return toggleBtn;
+        if (sel === '.analysis-card__body') return bodyEl;
+        if (sel === '.analysis-card__list') return listEl;
+        return null;
+      },
+      querySelectorAll() { return []; },
+    };
+    const root = {
+      querySelector(sel) { return sel === '[data-hero-verdict]' ? heroVerdict : null; },
+      querySelectorAll(sel) {
+        if (sel === '[data-post]') {
+          return [
+            { dataset: { post: '0' }, querySelector: () => postVerdict0, querySelectorAll: () => [], classList: { toggle() {} } },
+            { dataset: { post: '1' }, querySelector: () => postVerdict1, querySelectorAll: () => [], classList: { toggle() {} } },
+          ];
+        }
+        return [];
+      },
+    };
+    mountChecklist(box, {
+      overall_status: 'ELIGIBLE',
+      applicable_qualification_pathway: 'B.Tech CSE',
+      selected_post: 0,
+      posts: [
+        { name: 'Engineer CSE', status: 'ELIGIBLE', rows: [], categories: [], checks: [{ criterion: 'Education', status: 'PASSED', reason: 'B.Tech CSE matches.' }] },
+        { name: 'Engineer ECE', status: 'NOT_ELIGIBLE', rows: [], categories: [], checks: [{ criterion: 'Education', status: 'FAILED', reason: 'ECE required.' }] },
+      ],
+    }, root, { userId: 'U_1', jobId: 'JOB_1' });
+
+    assert.match(heroVerdict.innerHTML, /verdict-inline--eligible">Eligible<\/span>/);
+    assert.match(postVerdict0.innerHTML, /post-result pass">Eligible<\/span>/);
+    assert.match(postVerdict1.innerHTML, /post-result fail">Not eligible<\/span>/);
+    assert.match(box.innerHTML, /Eligibility Analysis/);
+    assert.doesNotMatch(box.innerHTML, /Your checklist|AI generated|AI Powered/i);
+    assert.match(listEl.innerHTML, /B\.Tech CSE/);
+    assert.ok(readLocalAnalysis('U_1', 'JOB_1'));
+
+    // When status is uncertain, show nothing near Contractual or post headers
+    mountChecklist(box, {
+      overall_status: 'NEEDS_VERIFICATION',
+      selected_post: 0,
+      posts: [
+        { name: 'Engineer CSE', status: 'NEEDS_VERIFICATION', rows: [], categories: [], checks: [{ criterion: 'Experience', status: 'MISSING_INFO', reason: 'Add work dates.' }] },
+      ],
+    }, root, { userId: 'U_1', jobId: 'JOB_1' });
+    assert.equal(heroVerdict.innerHTML, '');
+    assert.equal(heroVerdict.hidden, true);
+    assert.equal(postVerdict0.innerHTML, '');
+
+    clearAllLocalAnalyses();
+    assert.equal(readLocalAnalysis('U_1', 'JOB_1'), null);
+  } finally {
+    if (prevLs === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevLs;
+  }
 });

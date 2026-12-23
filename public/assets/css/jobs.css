@@ -69,12 +69,12 @@
 .notice-bar { justify-content: space-between; margin-bottom: 14px; }
 .notice-bar-actions { gap: 8px; flex-shrink: 0; }
 .notice-back { width: fit-content; min-height: 40px; gap: 6px; padding: 4px 8px 4px 2px; margin-left: -2px; border-radius: 8px; font-size: .875rem; font-weight: 600; color: var(--primary-dark); }
-.notice-action-btn { width: 40px; height: 40px; min-width: 40px; min-height: 40px; padding: 0; border-radius: 9999px; border: 1px solid var(--border-home-card); background-color: rgba(255, 255, 255, 0.9); color: var(--navy); flex-shrink: 0; transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease; }
+.notice-action-btn { width: 40px; height: 40px; min-width: 40px; min-height: 40px; padding: 0; border-radius: var(--radius-md); border: none; background: transparent; color: var(--navy); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background-color 160ms ease, color 160ms ease; }
 .bookmark-btn.notice-action-btn.is-saved,
-.bookmark-btn.notice-action-btn[aria-pressed="true"] { background-color: rgba(255, 255, 255, 0.95); border-color: var(--border-teal); color: var(--primary); }
+.bookmark-btn.notice-action-btn[aria-pressed="true"] { background-color: transparent; border: none; color: var(--primary); }
 .notice-page .notice-back:hover { background-color: rgba(2, 127, 129, 0.09); color: var(--primary-dark); }
 @media (hover: hover) {
-  .notice-action-btn:hover { background-color: #FFFFFF; border-color: var(--border-teal); color: var(--primary-dark); }
+  .notice-action-btn:hover { background-color: rgba(2, 127, 129, 0.08); color: var(--primary-dark); }
 }
 .notice-grid {
   display: grid;
@@ -272,8 +272,11 @@
 .stream-list .post-summary a { display:block; padding:3px 0 }
 .stream-list .stream-options li + li { margin-top:3px }
 .accepted-branches > span { display:none }
-.stream-list .stream-heading { flex-wrap:wrap; row-gap:3px }
-.stream-list .stream-heading h3 { flex:1 1 68% }
+.stream-list .stream-heading { flex-wrap:wrap; align-items:baseline; row-gap:4px }
+.stream-heading__main { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 8px; flex:1 1 68%; min-width:0 }
+.stream-heading__main h3 { flex:0 1 auto }
+.stream-heading__main [data-verdict] .post-result { margin-top:0 }
+.stream-list .stream-heading [data-verdict]:empty { display:none }
 .stream-list .stream-heading b { margin-left:auto }
 .stream-list .stream-counts th { line-height:1.3; vertical-align:middle }
 @container (max-width:540px) {
@@ -375,3 +378,89 @@
 .notice-faq-list dd { margin: 2px 0 0; font-size: .8125rem; line-height: 1.55; color: var(--text-secondary); }
 .notice-tax-links { display: grid; gap: 10px; padding-top: 6px; }
 .notice-disclaimer { margin: 0; font-size: .75rem; color: var(--text-secondary); line-height: 1.45; padding-top: 6px; border-top: 1px solid var(--border); }
+.notice-meta__sep { color: var(--text-secondary); font-weight: 400; }
+.verdict-inline { font-weight: 600; }
+.verdict-inline--eligible { color: var(--success); }
+.verdict-inline--not-eligible { color: var(--error); }
+.notice-tools .profile-checks, #ssr-job-eligibility-box.profile-checks { flex: 1 1 100%; }
+.analysis-card {
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-card);
+  background: linear-gradient(var(--bg-card), var(--bg-card)) padding-box, var(--gradient-primary) border-box;
+  overflow: hidden;
+  width: 100%;
+}
+.analysis-card__header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+  border: none;
+  background: transparent;
+  text-align: left;
+}
+.analysis-card__header:hover { background: var(--gradient-soft); }
+.analysis-card__brand { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.analysis-card__sparkle { width: 20px; height: 20px; flex-shrink: 0; }
+.analysis-card__title {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -.015em;
+  color: var(--primary-dark);
+  background: var(--gradient-primary);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.analysis-card__toggle {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--primary);
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 180ms ease, background-color 160ms ease;
+}
+.analysis-card__header[aria-expanded="false"] .analysis-card__toggle svg { transform: rotate(180deg); }
+.analysis-card__body { padding: 2px 16px 14px; display: grid; gap: 12px; }
+.analysis-card__body[hidden] { display: none; }
+.analysis-card__post-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.analysis-card__post-pick label { margin: 0; font-size: .8125rem; font-weight: 600; color: var(--text-secondary); }
+.analysis-card__post-pick select { width: auto; flex: 1 1 200px; min-height: 36px; margin: 0; font-size: .875rem; }
+.analysis-card__list { margin: 0; padding-left: 18px; display: grid; gap: 9px; font-size: .875rem; line-height: 1.55; color: var(--text-primary); }
+.analysis-card__list li::marker { color: var(--primary); }
+.analysis-card__list li.fail { color: var(--error); }
+.analysis-card__list li.missing a { font-weight: 600; color: var(--primary-dark); margin-left: 4px; }
+.analysis-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: .8125rem;
+  color: var(--text-secondary);
+}
+.analysis-card__feedback { display: inline-flex; align-items: center; gap: 4px; }
+.analysis-fb-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--primary-dark);
+  padding: 0;
+}
+.analysis-fb-btn:hover { background: var(--primary-light); color: var(--primary); }
+.analysis-fb-btn[aria-pressed="true"] { background: var(--primary-light); color: var(--primary); }
+.analysis-fb-btn--flag { color: var(--error); }
+.analysis-fb-btn--flag:hover { background: var(--error-bg); color: var(--error); }

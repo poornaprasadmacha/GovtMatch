@@ -1,5 +1,5 @@
-import { mountChecklist } from './checklist.js';
-import { renderStreams, vacancyTables } from './streams.js';
+import { mountChecklist } from './checklist.js?v=20261231b';
+import { renderStreams, vacancyTables } from './streams.js?v=20261231b';
 import { syncChoices } from './search-choices.js?v=1';
 import { jobDisplayTitle, noticeFact, jobPay, jobAge } from './job-display.js?v=20261231a';
 /**
@@ -484,20 +484,23 @@ export async function initJobDetails() {
     const external=(url,label,style)=>/^https?:\/\//i.test(url)?
       `<a class="btn btn--${style}" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`:'';
 
+    const csrMetadata = [...new Set([job.recruitment_category || job.recruitment_scope, job.employment_type, ...(job.locations_list || [])].map(noticeFact).filter(Boolean))];
     container.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-        <a href="/jobs" class="btn btn--ghost btn--sm" style="padding:4px 8px;">${iconSvg('icon-chevron-left', 'icon icon--sm')} Back</a>
-        <div style="display:flex;align-items:center;gap:4px;">
-          ${renderAppStatusBadge(job.computed_application_status, job.application_end_date)}
-          <button type="button" id="detail-save-btn" class="bookmark-btn" aria-pressed="false" aria-label="Save job">${bookmarkIconSvg('icon icon--sm')}</button>
-          <button type="button" id="detail-share-btn" class="icon-btn" aria-label="Share job">${iconSvg('icon-share', 'icon icon--sm')}</button>
+      <header class="notice-heading">
+        <div class="notice-bar">
+          <a class="notice-back" href="/jobs">${iconSvg('icon-chevron-left', 'icon icon--sm')}All jobs</a>
+          <div class="notice-bar-actions">
+            <button type="button" id="detail-save-btn" class="bookmark-btn notice-action-btn" aria-pressed="false" aria-label="Save job">${bookmarkIconSvg('icon')}</button>
+            <button type="button" id="detail-share-btn" class="icon-btn notice-share notice-action-btn" aria-label="Share job">${iconSvg('icon-share', 'icon')}</button>
+          </div>
         </div>
-      </div>
-
-      <div class="notice-heading">
-        <div class="notice-byline">${esc(job.organisation_name)} ${job.advertisement_number ? '&middot; ' + esc(job.advertisement_number) : ''}</div>
+        <div class="notice-byline">
+          <span class="notice-byline-org">${esc(job.organisation_name)} ${job.advertisement_number ? '&middot; ' + esc(job.advertisement_number) : ''}</span>
+          ${renderAppStatusBadge(job.computed_application_status, job.application_end_date)}
+        </div>
         <h1>${esc(jobDisplayTitle(job))}</h1>
-      </div>
+        <p class="notice-meta"${csrMetadata.length ? '' : ' hidden'}>${esc(csrMetadata.join(' · '))}<span class="hero-verdict" data-hero-verdict hidden></span></p>
+      </header>
       <div class="notice-content">
         <div class="notice-actions">
           ${isClosed?'':external(job.application_url,'Apply online','primary')}
@@ -540,7 +543,7 @@ export async function initJobDetails() {
       }
     });
 
-    if(eligibility) mountChecklist(document.getElementById('personal-checklist'),eligibility);
+    if (eligibility) mountChecklist(document.getElementById('personal-checklist'), eligibility, document, { userId: session.user?.user_id, jobId: job.job_id });
     document.getElementById('detail-share-btn')?.addEventListener('click', async () => {
       try {
         if (navigator.share) await navigator.share({ title: jobDisplayTitle(job), url: window.location.href });

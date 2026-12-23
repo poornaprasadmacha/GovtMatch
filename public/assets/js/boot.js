@@ -237,12 +237,18 @@ async function boot() {
       }
       const eligBox = document.getElementById('ssr-job-eligibility-box');
       if (s.authenticated && eligBox?.dataset.jobId) {
+        const userId = s.user?.user_id || '';
+        const jobId = eligBox.dataset.jobId;
+        const { mountChecklist, readLocalAnalysis } = await import('./checklist.js?v=20261231b');
+        const cached = readLocalAnalysis(userId, jobId);
+        if (cached?.evaluation?.overall_status) {
+          mountChecklist(eligBox, cached.evaluation, document, { userId, jobId });
+        }
         try {
-          const res = await apiRequest(`/api/jobs/${encodeURIComponent(eligBox.dataset.jobId)}/eligibility${document.querySelector('[data-sibling]')?'?siblings=1':''}`);
+          const res = await apiRequest(`/api/jobs/${encodeURIComponent(jobId)}/eligibility${document.querySelector('[data-sibling]') ? '?siblings=1' : ''}`);
           const ev = res.data;
           if (ev?.overall_status) {
-            const {mountChecklist}=await import('./checklist.js');
-            mountChecklist(eligBox,ev);
+            mountChecklist(eligBox, ev, document, { userId, jobId });
           }
         } catch {}
       }

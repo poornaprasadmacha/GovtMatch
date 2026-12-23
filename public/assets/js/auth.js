@@ -42,6 +42,7 @@ export async function getSessionState(signal = AbortSignal.timeout?.(15000)) {
       setCachedUserHint(res.data.user);
     } else {
       removeSwrCache(USER_HINT_KEY);
+      try { (await import('./checklist.js?v=20261231b')).clearAllLocalAnalyses(); } catch {}
     }
     return res.data;
   } catch {
@@ -57,6 +58,7 @@ export async function logoutUser(redirectTo = '/login') {
     }
   } catch {}
   removeSwrCache(USER_HINT_KEY);
+  try { (await import('./checklist.js?v=20261231b')).clearAllLocalAnalyses(); } catch {}
   try {
     await apiRequest('/api/auth/logout', { method: 'POST' });
   } catch {
