@@ -245,6 +245,16 @@ test('inline eligibility verdicts and local Analysis card follow strict clarity 
     assert.match(listEl.innerHTML, /<li class="fail">.*<strong>Experience:<\/strong>/);
     assert.doesNotMatch(listEl.innerHTML, /Other conditions|Check the official notice/);
     assert.match(fs.readFileSync('public/assets/css/jobs.css', 'utf8'), /\.analysis-card__list\s*\{[^}]*gap:\s*4px/);
+    const jobsCssContent = fs.readFileSync('public/assets/css/jobs.css', 'utf8');
+    assert.match(jobsCssContent, /\.jobs-table__head\s*\{[^}]*linear-gradient/);
+    assert.match(jobsCssContent, /@container \(max-width:\s*679px\)[\s\S]*?\.jobs-table__mobile-qual/);
+    const ssrWithSimilar = renderJobDetailSsrPage({
+      job: enrich(rail),
+      relatedJobs: [enrich(coal)],
+    });
+    assert.match(ssrWithSimilar, /<aside class="notice-related"><h2>Similar jobs<\/h2><div class="jobs-table-wrap jobs-table-wrap--compact">[\s\S]*?<table class="jobs-table"/);
+    assert.match(ssrWithSimilar, /B\.Tech/);
+    assert.match(ssrWithSimilar, /01-09-99/);
 
     // When status is uncertain, show nothing near Contractual or post headers
     mountChecklist(box, {

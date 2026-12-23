@@ -150,7 +150,7 @@ export function initPwa() {
   // Delegated click handler so tapping any compact job card opens its detail page smoothly
   document.addEventListener('click', (e) => {
     if (e.target.closest('button, a, input, select, summary')) return;
-    const card = e.target.closest('.job-card[data-href]');
+    const card = e.target.closest('.jobs-table__row[data-href], .job-card[data-href]');
     if (!card) return;
     // On desktop /jobs master-detail split, preview pane listens; only navigate when not inside preview listing desktop
     const isDesktopListing = window.innerWidth > 1180 && document.getElementById('job-preview-pane');

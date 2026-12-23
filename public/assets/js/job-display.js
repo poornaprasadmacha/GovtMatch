@@ -113,6 +113,206 @@ export function deadlineHint(job, now = Date.now()) {
   return days > 1 && days <= 7 ? days + ' days left' : '';
 }
 
+const SHORT_QUALS = new Map([
+  ['btech', 'B.Tech'], ['be', 'B.E.'], ['btechbe', 'B.Tech / B.E.'],
+  ['mtech', 'M.Tech'], ['me', 'M.E.'], ['msc', 'M.Sc'], ['bsc', 'B.Sc'],
+  ['bcom', 'B.Com'], ['ba', 'B.A.'], ['bca', 'BCA'], ['bba', 'BBA'],
+  ['mca', 'MCA'], ['mba', 'MBA'], ['phd', 'PhD'], ['iti', 'ITI'],
+  ['diploma', 'Diploma'], ['bachelorsdegree', 'Graduate'], ['mastersdegree', 'Post Graduate'],
+  ['mbbs', 'MBBS'], ['ca', 'CA'], ['cma', 'CMA'], ['llb', 'LLB'],
+]);
+
+function shortQualToken(raw) {
+  const cleanStr = clean(raw);
+  const k = cleanStr.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return SHORT_QUALS.get(k) || cleanStr;
+}
+
+export function jobsTableQualification(job = {}) {
+  let cv = job.category_vacancies_json ?? job.category_vacancies;
+  if (typeof cv === 'string') {
+    try { cv = JSON.parse(cv); } catch { cv = {}; }
+  }
+  const streams = Array.isArray(cv?.streams) ? cv.streams : [];
+  if (streams.length) {
+    const uniq = [];
+    for (const s of streams) {
+      for (const r of s?.routes || []) {
+        for (const d of r?.degrees || []) {
+          const lbl = shortQualToken(d);
+          if (lbl && !uniq.includes(lbl)) uniq.push(lbl);
+        }
+      }
+    }
+    if (uniq.length) {
+      return uniq.length > 4 ? `${uniq.slice(0, 3).join(', ')} & More` : uniq.join(', ');
+    }
+  }
+  const accepted = Array.isArray(job.accepted_qualifications_list)
+    ? job.accepted_qualifications_list
+    : (() => {
+        try {
+          const v = JSON.parse(job.accepted_qualifications_json || '[]');
+          return Array.isArray(v) ? v : [];
+        } catch { return []; }
+      })();
+  if (accepted.length) {
+    const labels = [...new Set(accepted.map(shortQualToken).filter(Boolean))];
+    if (labels.length) return labels.length > 4 ? `${labels.slice(0, 3).join(', ')} & More` : labels.join(', ');
+  }
+  if (Array.isArray(job.eligibility_rules) && job.eligibility_rules.length) {
+    const ruleDegrees = [];
+    for (const rule of job.eligibility_rules) {
+      let rg = rule?.rule_group_json;
+      if (typeof rg === 'string') {
+        try { rg = JSON.parse(rg); } catch { rg = null; }
+      }
+      const edu = rg?.education || rg;
+      const collect = (node) => {
+        if (!node || typeof node !== 'object') return;
+        for (const d of node.degrees || []) {
+          const lbl = shortQualToken(d);
+          if (lbl && !ruleDegrees.includes(lbl)) ruleDegrees.push(lbl);
+        }
+        for (const child of node.rules || []) collect(child);
+      };
+      collect(edu);
+    }
+    if (ruleDegrees.length) {
+      return ruleDegrees.length > 4 ? `${ruleDegrees.slice(0, 3).join(', ')} & More` : ruleDegrees.join(', ');
+    }
+  }
+  const rawSummary = noticeFact(job.qualification_summary)
+    .replace(/\s*(?:Check|Verify|See|Confirm|Follow)\s+[^.]+\.?$/i, '')
+    .trim();
+  if (rawSummary) return shortWords(rawSummary, 68);
+  return '—';
+}
+
+export function jobsTableDeadline(job = {}, now = Date.now()) {
+  const status = job.computed_application_status || '';
+  const upcoming = status === 'OPENING_SOON';
+  const raw = clean(upcoming ? job.application_start_date : job.application_end_date).slice(0, 10);
+  const hasIso = /^\d{4}-\d\d-\d\d$/.test(raw);
+  const dateLabel = hasIso ? `${raw.slice(8, 10)}-${raw.slice(5, 7)}-${raw.slice(2, 4)}` : '—';
+  if (status === 'CLOSED') {
+    return { dateLabel, pillText: 'Closed', tone: 'muted' };
+  }
+  if (!hasIso) {
+    return { dateLabel: '—', pillText: '', tone: '' };
+  }
+  if (upcoming) {
+    return { dateLabel, pillText: 'Opens', tone: 'info' };
+  }
+  const indiaToday = new Date(now + 19800000).toISOString().slice(0, 10);
+  const days = Math.round((Date.parse(raw) - Date.parse(indiaToday)) / 86400000);
+  if (days < 0) return { dateLabel, pillText: 'Closed', tone: 'muted' };
+  if (days === 0) return { dateLabel, pillText: 'Closes today', tone: 'warn' };
+  if (days === 1) return { dateLabel, pillText: '1 day left', tone: 'warn' };
+  if (days <= 7) return { dateLabel, pillText: `${days} days left`, tone: 'warn' };
+  if (days <= 365) return { dateLabel, pillText: `${days} days left`, tone: 'ok' };
+  return { dateLabel, pillText: '', tone: 'ok' };
+}
+
+export function jobsTablePostTitle(job = {}, orgLabel = '') {
+  const display = jobDisplayTitle(job);
+  const orgClean = clean(orgLabel);
+  if (orgClean && display.toLowerCase().startsWith(orgClean.toLowerCase() + ' ')) {
+    const rest = display.slice(orgClean.length).trim();
+    if (rest.length >= 10) return rest;
+  }
+  return display;
+}
+
+export function renderJobsTableMarkup(jobs = [], options = {}) {
+  const {
+    esc = (v) => String(v ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m]),
+    showSave = false,
+    savedSet = null,
+    isSavedFn = (job) => Boolean(savedSet?.has?.(job.job_id)),
+    bookmarkHtmlFn = null,
+    renderEligibilityFn = null,
+    renderReasonsFn = null,
+    now = Date.now(),
+    compact = false,
+    ariaLabel = 'Government recruitment notifications',
+  } = options;
+
+  if (!Array.isArray(jobs) || !jobs.length) return '';
+  const indiaToday = new Date(now + 19800000).toISOString().slice(0, 10);
+  const threeDaysAgo = new Date(Date.parse(indiaToday) - 3 * 86400000).toISOString().slice(0, 10);
+
+  const rowsHtml = jobs.map((job) => {
+    const href = job.slug ? `/jobs/${encodeURIComponent(job.slug)}` : `/job?id=${encodeURIComponent(job.job_id)}`;
+    const orgFull = clean(job.organisation_name || job.organisation_abbr || 'Government Organisation');
+    const orgShort = clean(job.organisation_abbr || job.organisation_name || 'Govt');
+    const orgLink = job.organisation_slug ? `/organisations/${encodeURIComponent(job.organisation_slug)}` : '';
+    const postTitle = jobsTablePostTitle(job, orgShort) || jobsTablePostTitle(job, orgFull);
+    const qualText = jobsTableQualification(job);
+    const seats = Number(job.total_vacancies) > 0 ? Number(job.total_vacancies).toLocaleString('en-IN') : '—';
+    const dl = jobsTableDeadline(job, now);
+    const pubDate = clean(job.published_at || job.application_start_date).slice(0, 10);
+    const isNew = Boolean(pubDate && /^\d{4}-\d\d-\d\d$/.test(pubDate) && pubDate >= threeDaysAgo && job.computed_application_status !== 'CLOSED');
+    const eligStatus = job.eligibility_status || job.eligibility?.overall_status || null;
+    const eligHtml = renderEligibilityFn ? renderEligibilityFn(eligStatus) : (
+      eligStatus === 'ELIGIBLE' ? '<span class="jobs-table__elig jobs-table__elig--pass">Eligible</span>' :
+      eligStatus === 'NOT_ELIGIBLE' ? '<span class="jobs-table__elig jobs-table__elig--fail">Not eligible</span>' : ''
+    );
+    const reasonsHtml = renderReasonsFn ? renderReasonsFn(job) : '';
+    const saved = isSavedFn(job);
+    const saveBtnHtml = showSave && bookmarkHtmlFn ? bookmarkHtmlFn(job, saved) : '';
+
+    return `<tr class="jobs-table__row${job._selected ? ' is-selected' : ''}" data-job-id="${esc(job.job_id)}" data-href="${esc(href)}">
+      <td class="jobs-table__col-opt jobs-table__cell-org">
+        ${orgLink ? `<a href="${esc(orgLink)}" class="jobs-table__org-link" title="${esc(orgFull)}">${esc(orgShort)}</a>` : `<span class="jobs-table__org-text" title="${esc(orgFull)}">${esc(orgShort)}</span>`}
+        ${isNew ? '<span class="jobs-table__new">New</span>' : ''}
+      </td>
+      <td class="jobs-table__col-opt jobs-table__cell-posts">${esc(seats)}</td>
+      <td class="jobs-table__cell-post">
+        <div class="jobs-table__mobile-meta">
+          <span class="jobs-table__mobile-org">${esc(orgShort)}</span>
+          ${seats !== '—' ? `<span class="jobs-table__mobile-sep">&middot;</span><span>${esc(seats)} ${seats === '1' ? 'post' : 'posts'}</span>` : ''}
+          ${isNew ? '<span class="jobs-table__new">New</span>' : ''}
+          ${eligHtml}
+        </div>
+        <div class="jobs-table__post-head">
+          <a href="${esc(href)}" class="jobs-table__title-link job-card-link">${esc(postTitle)}</a>
+          <span class="jobs-table__desktop-elig">${eligHtml}</span>
+        </div>
+        ${qualText !== '—' ? `<div class="jobs-table__mobile-qual">${esc(qualText)}</div>` : ''}
+        ${reasonsHtml}
+      </td>
+      <td class="jobs-table__col-opt jobs-table__cell-qual">${esc(qualText)}</td>
+      <td class="jobs-table__cell-deadline">
+        <span class="jobs-table__date jobs-table__date--${esc(dl.tone || 'none')}">${esc(dl.dateLabel)}</span>
+        ${dl.pillText ? `<span class="jobs-table__pill jobs-table__pill--${esc(dl.tone)}">${esc(dl.pillText)}</span>` : ''}
+      </td>
+      <td class="jobs-table__cell-actions">
+        <div class="jobs-table__actions-inner">
+          <a href="${esc(href)}" class="jobs-table__detail-link">Detail</a>
+          ${saveBtnHtml}
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+
+  return `<div class="jobs-table-wrap${compact ? ' jobs-table-wrap--compact' : ''}">
+    <table class="jobs-table" aria-label="${esc(ariaLabel)}">
+      <thead class="jobs-table__head">
+        <tr>
+          <th scope="col" class="jobs-table__col-opt">Organisation</th>
+          <th scope="col" class="jobs-table__col-opt jobs-table__th-posts">Posts</th>
+          <th scope="col">Post Name</th>
+          <th scope="col" class="jobs-table__col-opt">Qualification</th>
+          <th scope="col" class="jobs-table__th-deadline">Deadline</th>
+          <th scope="col" class="jobs-table__th-actions">Details</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+  </div>`;
+}
+
 export function boardColumns(job, escape) {
   const locs = job.locations_list || [];
   const place = locs.length > 2 ? locs.slice(0, 2).join(', ') + ' +' + (locs.length - 2) : locs.join(', ');

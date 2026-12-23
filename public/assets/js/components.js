@@ -1,4 +1,4 @@
-import { jobDisplayTitle, boardColumns, jobCardSummary } from './job-display.js?v=20261231a';
+import { renderJobsTableMarkup } from './job-display.js?v=20261231d';
 import { hasPremium, renderAvatar, renderMembershipBadge, renderViewSwitcher } from './account.js?v=20261231a';
 /**
  * GovtMatch - Reusable UI Shell, SVG Logo, Compact Job Cards & Mobile Navigation
@@ -422,39 +422,29 @@ export function getOrgLogoPath(slug, abbr) {
   return null;
 }
 
+function bookmarkCellHtml(job, saved) {
+  return `<button type="button" class="bookmark-btn save-job-btn ${saved ? 'is-saved' : ''}" data-job-id="${esc(job.job_id)}" aria-pressed="${saved ? 'true' : 'false'}" aria-label="${saved ? 'Remove bookmark' : 'Save job'}">${bookmarkIconSvg('icon icon--sm')}</button>`;
+}
+
+export function renderJobsTable(jobs, { showSave = true, savedSet = null, renderReasons = null, now = Date.now(), compact = false, ariaLabel = 'Government recruitment notifications' } = {}) {
+  return renderJobsTableMarkup(jobs, {
+    esc,
+    showSave,
+    savedSet,
+    bookmarkHtmlFn: bookmarkCellHtml,
+    renderReasonsFn: renderReasons,
+    now,
+    compact,
+    ariaLabel,
+  });
+}
+
 export function renderJobCard(job, { showSave = true, isSaved = false, selected = false } = {}) {
-  const eligStatus = job.eligibility_status || job.eligibility?.overall_status || null;
-  const logoPath = getOrgLogoPath(job.organisation_slug, job.organisation_abbr);
-  const jobUrl = job.slug ? `/jobs/${encodeURIComponent(job.slug)}` : `/job?id=${encodeURIComponent(job.job_id)}`;
-
-  return `
-    <article class="job-card ${selected ? 'is-selected' : ''}" data-job-id="${esc(job.job_id)}" data-href="${esc(jobUrl)}">
-      <div class="job-card__top">
-        <div class="job-card__identity">
-          ${logoPath ? `<div class="org-logo-box org-logo-box--sm"><img src="${esc(logoPath)}" alt="${esc(job.organisation_abbr || job.organisation_name || 'Organisation')} logo" loading="lazy" decoding="async"></div>` : `<span class="org-monogram" aria-hidden="true">${iconSvg('icon-building', 'icon icon--sm')}</span>`}
-          <span class="job-card__org">${esc(job.organisation_name || job.organisation_abbr || 'Government Organisation')}</span>
-        </div>
-        <div class="job-card__actions">
-          ${eligStatus ? renderEligibilityBadge(eligStatus) : renderAppStatusBadge(job.computed_application_status, job.application_end_date)}
-          ${showSave ? `
-            <button type="button" class="bookmark-btn save-job-btn ${isSaved ? 'is-saved' : ''}" data-job-id="${esc(job.job_id)}" aria-pressed="${isSaved ? 'true' : 'false'}" aria-label="${isSaved ? 'Remove bookmark' : 'Save job'}">
-              ${bookmarkIconSvg('icon icon--sm')}
-            </button>
-          ` : ''}
-        </div>
-      </div>
-
-      <div class="job-card__title-row">
-        <h3 class="job-card__title">
-          <a href="${esc(jobUrl)}" class="job-card-link">${esc(jobDisplayTitle(job))}</a>
-        </h3>
-        <span style="color:var(--text-secondary);flex-shrink:0;" aria-hidden="true">${iconSvg('icon-chevron-right', 'icon icon--sm')}</span>
-      </div>
-
-      ${jobCardSummary(job, esc)}
-      ${boardColumns(job, esc)}
-    </article>
-  `;
+  const rowJob = selected ? { ...job, _selected: true } : job;
+  return renderJobsTable([rowJob], {
+    showSave,
+    savedSet: isSaved ? new Set([job.job_id]) : null,
+  });
 }
 
 export function renderEmptyState({ title, description, actionHtml = '' }) {

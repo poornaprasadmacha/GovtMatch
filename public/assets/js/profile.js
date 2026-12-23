@@ -1,12 +1,12 @@
-import { jobDisplayTitle } from './job-display.js?v=20261231a';
+import { jobDisplayTitle } from './job-display.js?v=20261231d';
 import { hasPremium, renderAvatar, renderMembershipBadge } from './account.js?v=20261231a';
 /**
  * GovtMatch - Settings-Style Profile, Saved Jobs, Applications & Preferences
  */
 
 import { apiRequest, getConfig } from './api.js?v=20261231a';
-import { requireUserSession, logoutUser, setCachedUserHint } from './auth.js?v=20261231a';
-import { mountUserShell, renderJobCard, renderEmptyState, iconSvg } from './components.js?v=20261231a';
+import { requireUserSession, logoutUser, setCachedUserHint } from './auth.js?v=20261231c';
+import { mountUserShell, renderJobsTable, renderEmptyState, iconSvg } from './components.js?v=20261231d';
 import { canOfferInstall, isStandaloneMode, triggerPwaInstall } from './pwa.js?v=20261231a';
 import { esc, safeJson, formatDate, showToast, confirmAction } from './utils.js?v=20261231a';
 
@@ -357,7 +357,18 @@ export async function initSavedJobsPage({ session, read = apiRequest } = {}) {
         });
         return;
       }
-      root.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;">${items.map((i) => i.job ? renderJobCard(i.job, { isSaved: true }) : `<div class="card">This posting is no longer available. <button type="button" class="btn btn--ghost save-job-btn" data-job-id="${esc(i.job_id)}">Remove bookmark</button></div>`).join('')}</div>`;
+      const validJobs = items.filter((i) => i.job).map((i) => i.job);
+      const unavailableItems = items.filter((i) => !i.job);
+      root.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;">
+        ${validJobs.length ? renderJobsTable(validJobs, { showSave: true, savedSet: new Set(validJobs.map((j) => j.job_id)), ariaLabel: 'Saved jobs' }) : ''}
+        ${unavailableItems.map((i) => `<div class="card">This posting is no longer available. <button type="button" class="btn btn--ghost save-job-btn" data-job-id="${esc(i.job_id)}">Remove bookmark</button></div>`).join('')}
+      </div>`;
+      root.querySelectorAll('.jobs-table__row[data-href]').forEach((row) => {
+        row.addEventListener('click', (e) => {
+          if (e.target.closest('a, button, details, summary')) return;
+          window.location.href = row.dataset.href;
+        });
+      });
       root.querySelectorAll('.save-job-btn').forEach((btn) => {
         btn.onclick = async (e) => {
           e.stopPropagation();

@@ -4,7 +4,7 @@
 
 import { getConfig, fetchSwrJson } from './api.js?v=20261231a';
 import { getSessionState, getCachedUserHint } from './auth.js?v=20261231a';
-import { mountPublicShell, renderJobCard, renderEmptyState } from './components.js?v=20261231a';
+import { mountPublicShell, renderJobsTable, renderEmptyState } from './components.js?v=20261231d';
 import { esc } from './utils.js?v=20261231a';
 
 export async function initHomepage(sessionState = getSessionState()) {
@@ -31,13 +31,15 @@ export async function initHomepage(sessionState = getSessionState()) {
         description: 'Published government recruitment notifications will appear here once added by administrators.',
       });
     } else {
-      latestEl.innerHTML = items.slice(0, 4).map((j) => renderJobCard(j, { showSave: false })).join('');
+      latestEl.classList.remove('grid-2');
+      latestEl.innerHTML = renderJobsTable(items.slice(0, 5), { showSave: false, ariaLabel: 'Latest government jobs' });
     }
     if (closingEl) {
       const closingItems = items.filter((j) => j.computed_application_status === 'CLOSING_SOON').slice(0, 4);
       if (closingItems.length > 0) {
         if (closingSection) closingSection.hidden = false;
-        closingEl.innerHTML = closingItems.map((j) => renderJobCard(j, { showSave: false })).join('');
+        closingEl.classList.remove('grid-2');
+        closingEl.innerHTML = renderJobsTable(closingItems, { showSave: false, ariaLabel: 'Jobs closing soon' });
       } else {
         if (closingSection) closingSection.hidden = true;
         closingEl.innerHTML = '';
@@ -82,7 +84,7 @@ export async function initHomepage(sessionState = getSessionState()) {
       });
       if (closingSection) closingSection.hidden = true;
       if (closingEl) closingEl.innerHTML = '';
-    } else if (!latestEl.querySelector('.job-card')) {
+    } else if (!latestEl.querySelector('.jobs-table__row, .job-card')) {
       latestEl.innerHTML = `<div class="alert alert--warning">${esc(err?.message || 'Unable to load jobs.')}</div>`;
     }
   }

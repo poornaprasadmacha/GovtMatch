@@ -1,5 +1,5 @@
 import { renderStreams, streamsOf, vacancyTables, noticePosts } from '../../public/assets/js/streams.js';
-import { jobDisplayTitle, boardColumns, jobCardSummary, noticeFact, jobHighlights, jobPay, jobDate, updateLabel } from '../../public/assets/js/job-display.js';
+import { jobDisplayTitle, noticeFact, jobHighlights, jobPay, jobDate, updateLabel, renderJobsTableMarkup } from '../../public/assets/js/job-display.js';
 /**
  * GovtMatch — Edge Server-Side Rendering (SSR) HTML & Structured Data Templates
  * Renders complete, crawlable HTML before JS executes while preserving existing UI/UX.
@@ -116,31 +116,20 @@ export function renderStatusBadgeHtml(job) {
   return '<span class="badge badge--teal">Open</span>';
 }
 
-export function renderJobCardHtml(job) {
-  if (updateLabel(job)) return '';
-  const href = `/jobs/${encodeURIComponent(job.slug)}`;
+export function renderJobsTableHtml(jobs = [], { compact = false, ariaLabel = 'Government recruitment notifications' } = {}) {
+  const valid = (Array.isArray(jobs) ? jobs : []).filter((job) => job && !updateLabel(job));
+  if (!valid.length) return '';
+  return renderJobsTableMarkup(valid, {
+    esc: escapeHtml,
+    showSave: false,
+    compact,
+    ariaLabel,
+  });
+}
 
-  return `<article class="job-card" data-job-id="${escapeHtml(job.job_id)}" data-href="${escapeHtml(href)}">
-    <div class="job-card__top">
-      <div class="job-card__identity">
-        ${getOrganisationLogoPath(job.organisation_slug || job.organisation_abbr)
-          ? renderOrgLogoHtml(job.organisation_name, job.organisation_abbr, job.organisation_slug, 'sm')
-          : '<span class="org-monogram" aria-hidden="true"><svg class="icon icon--sm"><use href="/assets/svg/icons.svg#icon-building"></use></svg></span>'}
-        <span class="job-card__org">${escapeHtml(job.organisation_name || job.organisation_abbr || 'Government Organisation')}</span>
-      </div>
-      <div class="job-card__actions">
-        ${renderStatusBadgeHtml(job)}
-      </div>
-    </div>
-    <div class="job-card__title-row">
-      <h3 class="job-card__title">
-        <a href="${escapeHtml(href)}" class="job-card-link">${escapeHtml(jobDisplayTitle(job))}</a>
-      </h3>
-      <span style="color:var(--text-secondary);flex-shrink:0;" aria-hidden="true"><svg class="icon icon--sm"><use href="/assets/svg/icons.svg#icon-chevron-right"></use></svg></span>
-    </div>
-    ${jobCardSummary(job, escapeHtml)}
-      ${boardColumns(job, escapeHtml)}
-  </article>`;
+export function renderJobCardHtml(job) {
+  if (!job || updateLabel(job)) return '';
+  return renderJobsTableHtml([job]);
 }
 
 export function renderEmptyStateHtml(title, description, ctaHref = '/jobs', ctaLabel = 'Browse All Jobs') {
@@ -289,11 +278,11 @@ export function renderHomeSsrPage({ jobs = [], stats = null, query = '', env = {
     state_jobs: jobs.filter((j) => j.recruitment_scope === 'STATE').length,
     updates_count: 0,
   };
-  const latestJobs = jobs.slice(0, 4);
+  const latestJobs = jobs.slice(0, 5);
   const closingJobs = jobs.filter((j) => j.computed_application_status === 'CLOSING_SOON').slice(0, 4);
   const latestHtml =
     latestJobs.length > 0
-      ? latestJobs.map(renderJobCardHtml).join('')
+      ? renderJobsTableHtml(latestJobs, { ariaLabel: 'Latest government jobs' })
       : renderEmptyStateHtml(
           'No recruitment notifications published yet',
           'Published government recruitment notifications will appear here once added by administrators.',
@@ -374,7 +363,7 @@ export function renderHomeSsrPage({ jobs = [], stats = null, query = '', env = {
           <h2 class="section__title">Latest Jobs</h2>
           <a href="/jobs/latest" class="btn btn--ghost btn--sm">View All</a>
         </div>
-        <div id="home-latest-jobs" class="grid-2">${latestHtml}</div>
+        <div id="home-latest-jobs">${latestHtml}</div>
       </div>
     </section>
 
@@ -465,7 +454,7 @@ export function renderHomeSsrPage({ jobs = [], stats = null, query = '', env = {
           <h2 class="section__title">Closing Soon</h2>
           <a href="/jobs/closing-soon" class="btn btn--ghost btn--sm">View All</a>
         </div>
-        <div id="home-closing-jobs" class="grid-2">${closingJobs.map(renderJobCardHtml).join('')}</div>
+        <div id="home-closing-jobs">${renderJobsTableHtml(closingJobs, { ariaLabel: 'Jobs closing soon' })}</div>
       </div>
     </section>
 
@@ -535,7 +524,7 @@ export function renderJobsDirectorySsrPage({
   const robots = indexable && !hasSearchQuery ? 'index, follow' : 'noindex, follow';
   const cardsHtml =
     jobs.length > 0
-      ? `<div class="jobs-cards-stack">${jobs.map(renderJobCardHtml).join('')}</div>`
+      ? `<div class="jobs-cards-stack">${renderJobsTableHtml(jobs, { ariaLabel: h1 })}</div>`
       : renderEmptyStateHtml(emptyTitle, emptyDesc, '/jobs', 'View All Jobs');
 
   const bodyHtml = `<main id="main-content" class="container" style="padding-top:14px;padding-bottom:28px;">
@@ -592,7 +581,7 @@ export function renderJobsInteractiveSsrPage({
   const robots = indexable && !hasSearchQuery ? 'index, follow' : 'noindex, follow';
   const cardsHtml =
     jobs.length > 0
-      ? jobs.slice((page - 1) * 12, page * 12).map(renderJobCardHtml).join('')
+      ? renderJobsTableHtml(jobs.slice((page - 1) * 12, page * 12), { ariaLabel: h1 })
       : hasSearchQuery ? renderEmptyStateHtml('No matching jobs', 'Try a different search or remove a filter.', '/jobs', 'Reset filters')
       : renderEmptyStateHtml(
           'No recruitment notifications published yet',
@@ -710,8 +699,7 @@ export function renderJobsInteractiveSsrPage({
       </aside>
 
       <section class="jobs-board">
-        <div class="board-head" aria-hidden="true"><span>Organisation &amp; post</span><span>Qualification &amp; location</span><span>Posts</span><span>Last date</span><span></span></div>
-        <div id="jobs-list" style="display:flex;flex-direction:column;gap:10px;">${cardsHtml}</div>
+        <div id="jobs-list">${cardsHtml}</div>
         <div id="jobs-pagination" class="pagination"></div>
       </section>
 
@@ -949,7 +937,7 @@ export function renderJobDetailSsrPage({ job, noticeJobs = [], relatedJobs = [],
           </footer>
         </div>
       </article>
-      ${similar.length ? `<aside class="notice-related"><h2>${status === 'CLOSED' ? 'Current active jobs' : 'Similar jobs'}</h2>${similar.map(renderJobCardHtml).join('')}</aside>` : ''}
+      ${similar.length ? `<aside class="notice-related"><h2>${status === 'CLOSED' ? 'Current active jobs' : 'Similar jobs'}</h2>${renderJobsTableHtml(similar, { compact: true, ariaLabel: status === 'CLOSED' ? 'Current active jobs' : 'Similar jobs' })}</aside>` : ''}
     </div>
   </main>`;
 
@@ -958,7 +946,7 @@ export function renderJobDetailSsrPage({ job, noticeJobs = [], relatedJobs = [],
     title: pageTitle,
     description: pageDesc,
     canonicalPath,
-    assetVersion:ASSET_VERSION+'-notice8',
+    assetVersion:ASSET_VERSION+'-notice9',
     ogTitle: job.og_title || pageTitle,
     ogDescription: job.og_description || pageDesc,
     ogImage: job.og_image_url || `${base}/assets/icons/icon-512.png`,
@@ -1007,7 +995,7 @@ export function renderOrganisationSsrPage({ org, activeJobs = [], closedJobs = [
       <h2 style="font-size:1.05rem;font-weight:700;color:var(--navy);margin-bottom:10px;">Active Notifications${activeJobs.length > 0 ? ` (${activeJobs.length})` : ''}</h2>
       ${
         activeJobs.length > 0
-          ? `<div class="grid-2">${activeJobs.map(renderJobCardHtml).join('')}</div>`
+          ? renderJobsTableHtml(activeJobs, { ariaLabel: `${name} active notifications` })
           : renderEmptyStateHtml(
               'No open vacancies right now.',
               '',
@@ -1019,7 +1007,7 @@ export function renderOrganisationSsrPage({ org, activeJobs = [], closedJobs = [
 
     ${
       closedJobs.length > 0
-        ? `<section style="margin-bottom:18px;"><h2 style="font-size:1.05rem;font-weight:700;color:var(--navy);margin-bottom:10px;">Recent &amp; Past Notifications</h2><div class="grid-2">${closedJobs.slice(0, 6).map(renderJobCardHtml).join('')}</div></section>`
+        ? `<section style="margin-bottom:18px;"><h2 style="font-size:1.05rem;font-weight:700;color:var(--navy);margin-bottom:10px;">Recent &amp; Past Notifications</h2>${renderJobsTableHtml(closedJobs.slice(0, 6), { ariaLabel: `${name} past notifications` })}</section>`
         : ''
     }
 
@@ -1130,12 +1118,12 @@ export function renderStateSsrPage({ stateCfg, stateJobs = [], centralPostedHere
 
     <section style="margin-bottom:20px;">
       <h2 style="font-size:1.05rem;font-weight:700;color:var(--navy);margin-bottom:10px;">${escapeHtml(stateCfg.name)} State Government Recruitment (${stateJobs.length})</h2>
-      ${stateJobs.length ? `<div class="grid-2">${stateJobs.map(renderJobCardHtml).join('')}</div>` : renderEmptyStateHtml(`No active ${stateCfg.name} State Govt notifications published yet`, '', '/jobs/state-government', 'All State Jobs')}
+      ${stateJobs.length ? renderJobsTableHtml(stateJobs, { ariaLabel: `${stateCfg.name} State Government jobs` }) : renderEmptyStateHtml(`No active ${stateCfg.name} State Govt notifications published yet`, '', '/jobs/state-government', 'All State Jobs')}
     </section>
 
     <section style="margin-bottom:20px;">
       <h2 style="font-size:1.05rem;font-weight:700;color:var(--navy);margin-bottom:10px;">Central &amp; PSU Jobs with Postings in ${escapeHtml(stateCfg.name)} (${centralPostedHere.length})</h2>
-      ${centralPostedHere.length ? `<div class="grid-2">${centralPostedHere.map(renderJobCardHtml).join('')}</div>` : renderEmptyStateHtml(`No Central or PSU location-specific postings in ${stateCfg.name} right now`, '', '/jobs/central-government', 'Central Govt Jobs')}
+      ${centralPostedHere.length ? renderJobsTableHtml(centralPostedHere, { ariaLabel: `Central and PSU jobs in ${stateCfg.name}` }) : renderEmptyStateHtml(`No Central or PSU location-specific postings in ${stateCfg.name} right now`, '', '/jobs/central-government', 'Central Govt Jobs')}
     </section>
   </main>`;
 
@@ -1246,7 +1234,7 @@ export function renderToolSsrPage({ tool, upcomingJobs = [], env = {} }) {
   } else if (tool.slug === 'exam-calendar') {
     toolInteractiveHtml = `<section>
       <h2 style="font-size:1.05rem;font-weight:700;color:var(--navy);margin-bottom:10px;">Upcoming Deadlines (${upcomingJobs.length})</h2>
-      ${upcomingJobs.length ? `<div class="grid-2">${upcomingJobs.slice(0, 12).map(renderJobCardHtml).join('')}</div>` : renderEmptyStateHtml('No upcoming deadlines published yet', '', '/jobs', 'Browse Jobs')}
+      ${upcomingJobs.length ? renderJobsTableHtml(upcomingJobs.slice(0, 12), { ariaLabel: 'Upcoming deadlines' }) : renderEmptyStateHtml('No upcoming deadlines published yet', '', '/jobs', 'Browse Jobs')}
     </section>`;
   } else {
     toolInteractiveHtml = `<div class="card" style="padding:16px;" data-tool-widget="${escapeHtml(tool.slug)}">

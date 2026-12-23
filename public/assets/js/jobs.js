@@ -1,22 +1,22 @@
 import { mountChecklist } from './checklist.js?v=20261231c';
 import { renderStreams, vacancyTables } from './streams.js?v=20261231c';
 import { syncChoices } from './search-choices.js?v=1';
-import { jobDisplayTitle, noticeFact, jobPay, jobAge } from './job-display.js?v=20261231a';
+import { jobDisplayTitle, noticeFact, jobPay, jobAge } from './job-display.js?v=20261231d';
 /**
  * GovtMatch - Mobile-First Jobs Listing (Bottom Filter Sheet) & Job Details Controller
  */
 
 import { apiRequest, getConfig, fetchSwrJson } from './api.js?v=20261231a';
-import { getSessionState, getCachedUserHint } from './auth.js?v=20261231a';
+import { getSessionState, getCachedUserHint } from './auth.js?v=20261231c';
 import {
   mountPublicShell,
-  renderJobCard,
+  renderJobsTable,
   renderEmptyState,
   renderAppStatusBadge,
   iconSvg,
   bookmarkIconSvg,
   setBookmarkButtonState,
-} from './components.js?v=20261231a';
+} from './components.js?v=20261231d';
 import { esc, safeJson, formatDate, debounce, showToast } from './utils.js?v=20261231a';
 
 export async function initJobsListing() {
@@ -331,15 +331,16 @@ export async function initJobsListing() {
 
       jobsLayout?.classList.remove('jobs-layout--empty');
 
-      listEl.innerHTML = items.map((j) => renderJobCard(j, {
+      listEl.innerHTML = renderJobsTable(items, {
         showSave: true,
-        isSaved: savedSet.has(j.job_id),
-      })).join('');
+        savedSet,
+        ariaLabel: 'Government job listings',
+      });
       bindSaveButtons(listEl, session, savedSet);
 
-      listEl.querySelectorAll('.job-card').forEach((card) => {
+      listEl.querySelectorAll('.jobs-table__row, .job-card').forEach((card) => {
         card.addEventListener('click', (e) => {
-          if (e.target.closest('a, button')) return;
+          if (e.target.closest('a, button, details, summary')) return;
           window.location.assign(card.dataset.href);
         });
       });

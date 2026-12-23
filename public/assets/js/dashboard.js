@@ -1,13 +1,13 @@
 import { requestPushPermission, registerDevice } from './push-notifications.js?v=20261231a';
-import { jobDisplayTitle, deadlineHint } from './job-display.js?v=20261231a';
+import { jobDisplayTitle, deadlineHint } from './job-display.js?v=20261231d';
 import { hasPremium } from './account.js?v=20261231a';
 /**
  * GovtMatch - User Dashboard & Eligible Jobs Controller (Mobile-First Compact)
  */
 
 import { apiRequest } from './api.js?v=20261231a';
-import { requireUserSession, logoutUser, setCachedUserHint } from './auth.js?v=20261231a';
-import { mountUserShell, renderJobCard, renderEmptyState, setBookmarkButtonState } from './components.js?v=20261231a';
+import { requireUserSession, logoutUser, setCachedUserHint } from './auth.js?v=20261231c';
+import { mountUserShell, renderJobsTable, renderEmptyState, setBookmarkButtonState } from './components.js?v=20261231d';
 import { esc, formatDate, showToast } from './utils.js?v=20261231a';
 
 export function getTimeGreeting(date = new Date()) {
@@ -133,7 +133,7 @@ export function renderDashboardWorkspace(d, { sessionUser = {}, now = Date.now()
                   ? '<a href="/onboarding" class="btn btn--primary btn--sm">Complete Profile</a> <a href="/jobs" class="btn btn--secondary btn--sm">Browse Jobs</a>'
                   : '<a href="/jobs" class="btn btn--primary btn--sm">Browse Jobs</a>',
               })
-            : recJobs.map((j) => renderJobCard(j, { isSaved: savedSet.has(j.job_id) })).join('')}
+            : renderJobsTable(recJobs, { showSave: true, savedSet, now, ariaLabel: 'Recommended jobs' })}
         </div>
       </div>
 
@@ -188,6 +188,12 @@ export function renderDashboardWorkspace(d, { sessionUser = {}, now = Date.now()
 }
 
 function bindDashboardBookmarks(container, savedSet) {
+  container.querySelectorAll('.jobs-table__row[data-href], .job-card[data-href]').forEach((row) => {
+    row.addEventListener('click', (e) => {
+      if (e.target.closest('a, button, details, summary')) return;
+      window.location.href = row.dataset.href;
+    });
+  });
   container.querySelectorAll('.save-job-btn').forEach((btn) => {
     btn.addEventListener('click', async (e) => {
       e.stopPropagation();
@@ -306,16 +312,14 @@ export async function initEligibleJobsPage({ session, read = apiRequest } = {}) 
           <a href="/pricing">See all results and detailed explanations with Premium</a>
         </p>` : ''}
       <div style="display:flex;flex-direction:column;gap:8px;">
-        ${items.map((j) => `
-          <div>
-            ${renderJobCard(j, { isSaved: savedSet.has(j.job_id) })}
-            ${j.eligibility?.rule_results?.length && !j.eligibility.preview_only ? `
-              <details class="match-reasons">
-                <summary>Why this result?</summary>
-                ${j.eligibility.rule_results.map(rule => `<p><strong>${esc(rule.criterion)}</strong> ${esc(rule.reason)}</p>`).join('')}
-              </details>` : ''}
-          </div>
-        `).join('')}
+        ${renderJobsTable(items, {
+          showSave: true,
+          savedSet,
+          ariaLabel: 'Eligible jobs',
+          renderReasons: (j) => (j.eligibility?.rule_results?.length && !j.eligibility.preview_only
+            ? `<details class="match-reasons"><summary>Why this result?</summary>${j.eligibility.rule_results.map((rule) => `<p><strong>${esc(rule.criterion)}</strong> ${esc(rule.reason)}</p>`).join('')}</details>`
+            : ''),
+        })}
       </div>
     `;
     bindDashboardBookmarks(root, savedSet);
