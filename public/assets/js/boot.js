@@ -44,10 +44,10 @@ async function boot() {
     if (main) main.style.visibility = '';
     await initHomepage(session);
   } else if (page === 'jobs') {
-    const { initJobsListing } = await import('./jobs.js?v=20261231e');
+    const { initJobsListing } = await import('./jobs.js?v=20261231g');
     await initJobsListing();
   } else if (page === 'job') {
-    const { initJobDetails } = await import('./jobs.js?v=20261231e');
+    const { initJobDetails } = await import('./jobs.js?v=20261231g');
     await initJobDetails();
   } else if (page === 'login' || page === 'signup') {
     const accessPath = page === 'signup' ? '/signup' : '/login';
@@ -239,7 +239,7 @@ async function boot() {
       if (s.authenticated && eligBox?.dataset.jobId) {
         const userId = s.user?.user_id || '';
         const jobId = eligBox.dataset.jobId;
-        const { mountChecklist, readLocalAnalysis } = await import('./checklist.js?v=20261231c');
+        const { mountChecklist, readLocalAnalysis } = await import('./checklist.js?v=20261231g');
         const cached = readLocalAnalysis(userId, jobId);
         if (cached?.evaluation?.overall_status) {
           mountChecklist(eligBox, cached.evaluation, document, { userId, jobId });

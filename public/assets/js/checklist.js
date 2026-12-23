@@ -3,8 +3,9 @@ import { esc } from './utils.js?v=20261231a';
 const STORAGE_PREFIX = 'gm:analysis:v2:';
 const ANALYSIS_SPARKLE_SVG = '<svg class="analysis-card__sparkle" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gm-sparkle-grad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#027F81"/><stop offset="100%" stop-color="#102A43"/></linearGradient></defs><path fill="url(#gm-sparkle-grad)" d="M10.5 2 12.6 8.4 19 10.5 12.6 12.6 10.5 19 8.4 12.6 2 10.5 8.4 8.4 10.5 2Zm8.5 12 .9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9.9-2.6Z"/></svg>';
 const CHEVRON_UP_SVG = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>';
-const TICK_SVG = '<svg class="analysis-ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M13.2 4.3 6.5 11 3 7.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const CROSS_SVG = '<svg class="analysis-ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4.5 4.5l7 7m0-7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const TICK_SVG = '<svg class="analysis-ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><defs><linearGradient id="gm-tick-grad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#027F81"/><stop offset="100%" stop-color="#15803D"/></linearGradient></defs><path d="M13.2 4.3 6.5 11 3 7.5" fill="none" stroke="url(#gm-tick-grad)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CROSS_SVG = '<svg class="analysis-ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><defs><linearGradient id="gm-cross-grad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#B91C1C"/><stop offset="100%" stop-color="#7F1D1D"/></linearGradient></defs><path d="M4.5 4.5l7 7m0-7-7 7" fill="none" stroke="url(#gm-cross-grad)" stroke-width="2" stroke-linecap="round"/></svg>';
+const SELECT_CHEVRON_SVG = '<svg class="analysis-card__select-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 const INFO_SVG = '<svg class="analysis-ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 7v4m0-6.2v.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
 
 function storageKey(userId, jobId) {
@@ -159,6 +160,7 @@ export function mountChecklist(box, ev, root = document, options = {}) {
   if (heroVerdict) {
     const hasLeadingText = Boolean(String(heroVerdict.previousSibling?.textContent || '').trim());
     inlineVerdict(heroVerdict, ev.overall_status, 'verdict-inline', hasLeadingText ? ' · ' : '');
+    if (!heroVerdict.hidden && heroVerdict.parentElement) heroVerdict.parentElement.hidden = false;
   }
 
   for (const el of root.querySelectorAll?.('[data-sibling]') || []) {
@@ -176,6 +178,9 @@ export function mountChecklist(box, ev, root = document, options = {}) {
 
   if (!box) return;
   box.classList?.remove?.('profile-checks');
+  for (const link of root.querySelectorAll?.('[data-age-calc-link]') || []) {
+    link.hidden = true;
+  }
 
   const initialPost = Math.min(Math.max(0, Number(ev.selected_post || 0)), Math.max(0, posts.length - 1));
   box.innerHTML = `
@@ -191,7 +196,10 @@ export function mountChecklist(box, ev, root = document, options = {}) {
         ${posts.length > 1 ? `
           <div class="analysis-card__post-pick">
             <label for="post-select">Post</label>
-            <select id="post-select" class="form-control">${posts.map((p, i) => `<option value="${i}"${i === initialPost ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
+            <span class="analysis-card__select-wrap">
+              <select id="post-select" class="analysis-card__select">${posts.map((p, i) => `<option value="${i}"${i === initialPost ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
+              ${SELECT_CHEVRON_SVG}
+            </span>
           </div>
         ` : ''}
         <ul class="analysis-card__list"></ul>

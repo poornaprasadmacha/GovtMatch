@@ -1,4 +1,4 @@
-import { mountChecklist } from './checklist.js?v=20261231c';
+import { mountChecklist } from './checklist.js?v=20261231g';
 import { renderStreams, vacancyTables } from './streams.js?v=20261231c';
 import { syncChoices } from './search-choices.js?v=1';
 import { jobDisplayTitle, noticeFact, jobPay, jobAge } from './job-display.js?v=20261231e';

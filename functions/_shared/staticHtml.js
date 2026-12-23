@@ -4,7 +4,7 @@ import { sqlOne } from './databaseClient.js';
 import { publicUpdates } from './publicUpdates.js';
 import { getEdgeCachedResponse, deleteEdgeCachedResponse } from './edgeCache.js';
 
-const version='html-v9';
+const version='html-v10';
 const day=86400000;
 const safePath=/^\/(jobs|updates)\/[a-z0-9-]+$/;
 export function snapshotKey(env,path) {

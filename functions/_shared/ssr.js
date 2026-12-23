@@ -909,7 +909,7 @@ export function renderJobDetailSsrPage({ job, noticeJobs = [], relatedJobs = [],
           ${canCheck || exam ? `<div class="notice-tools">
             ${canCheck ? `<div id="ssr-job-eligibility-box" data-job-id="${escapeHtml(job.job_id)}">
               <a href="/login?redirect=${encodeURIComponent(canonicalPath)}">Check my eligibility</a></div>` : ''}
-            ${job.age_cutoff_date ? `<a href="/tools/cutoff-age-calculator?cutoff=${encodeURIComponent(job.age_cutoff_date)}">Calculate age</a>` : ''}
+            ${job.age_cutoff_date ? `<a href="/tools/cutoff-age-calculator?cutoff=${encodeURIComponent(job.age_cutoff_date)}" data-age-calc-link>Calculate age</a>` : ''}
             ${exam ? `<a href="${calculatorPath(exam)}">${escapeHtml(exam.name)} marks calculator</a>` : ''}
           </div>` : ''}
           ${missing ? `<p class="notice-hint">${actions ? 'Check the official notice for ' + [missingQualification && 'qualifications', !job.application_end_date && 'the closing date'].filter(Boolean).join(' and ') + '.' : 'Some application details are unavailable.'}</p>` : ''}
@@ -946,7 +946,7 @@ export function renderJobDetailSsrPage({ job, noticeJobs = [], relatedJobs = [],
     title: pageTitle,
     description: pageDesc,
     canonicalPath,
-    assetVersion:ASSET_VERSION+'-notice10',
+    assetVersion:ASSET_VERSION+'-notice11',
     ogTitle: job.og_title || pageTitle,
     ogDescription: job.og_description || pageDesc,
     ogImage: job.og_image_url || `${base}/assets/icons/icon-512.png`,

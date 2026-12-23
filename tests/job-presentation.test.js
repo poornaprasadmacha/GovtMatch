@@ -163,6 +163,7 @@ test('inline eligibility verdicts and local Analysis card follow strict clarity 
   };
   try {
     const heroVerdict = makeNode('Banking · Contractual');
+    const ageLink = makeNode('Calculate age');
     const postVerdict0 = makeNode();
     const postVerdict1 = makeNode();
     const listEl = makeNode();
@@ -183,6 +184,7 @@ test('inline eligibility verdicts and local Analysis card follow strict clarity 
     const root = {
       querySelector(sel) { return sel === '[data-hero-verdict]' ? heroVerdict : null; },
       querySelectorAll(sel) {
+        if (sel === '[data-age-calc-link]') return [ageLink];
         if (sel === '[data-post]') {
           return [
             { dataset: { post: '0' }, querySelector: () => postVerdict0, querySelectorAll: () => [], classList: { toggle() {} } },
@@ -205,6 +207,8 @@ test('inline eligibility verdicts and local Analysis card follow strict clarity 
     assert.match(heroVerdict.innerHTML, /verdict-inline--eligible">Eligible<\/span>/);
     assert.match(postVerdict0.innerHTML, /post-result pass">Eligible<\/span>/);
     assert.match(postVerdict1.innerHTML, /post-result fail">Not eligible<\/span>/);
+    assert.equal(ageLink.hidden, true);
+    assert.match(box.innerHTML, /class="analysis-card__select-wrap"/);
     assert.match(box.innerHTML, /<span class="analysis-card__title">Eligibility Analysis<\/span>/);
     assert.doesNotMatch(box.innerHTML, /<h[1-6]|Your checklist|AI generated|AI Powered|Did this analysis help|<\/footer>/i);
     assert.match(listEl.innerHTML, /class="pass"[\s\S]*<strong>Qualification:<\/strong>[\s\S]*B\.Tech CSE/);
@@ -246,6 +250,9 @@ test('inline eligibility verdicts and local Analysis card follow strict clarity 
     assert.doesNotMatch(listEl.innerHTML, /Other conditions|Check the official notice/);
     assert.match(fs.readFileSync('public/assets/css/jobs.css', 'utf8'), /\.analysis-card__list\s*\{[^}]*gap:\s*4px/);
     const jobsCssContent = fs.readFileSync('public/assets/css/jobs.css', 'utf8');
+    assert.match(jobsCssContent, /#ssr-job-eligibility-box[\s\S]*?flex:\s*1 1 100%;\s*width:\s*100%/);
+    assert.match(jobsCssContent, /\.analysis-card__select\s*\{[^}]*border-radius:\s*var\(--radius-pill\)/);
+    assert.match(jobsCssContent, /\.verdict-inline\s*\{[^}]*font-weight:\s*inherit/);
     assert.match(jobsCssContent, /\.job-feed\s*\{[^}]*linear-gradient/);
     assert.match(jobsCssContent, /\.job-item:hover\s*\{[^}]*linear-gradient/);
     assert.match(jobsCssContent, /@container \(max-width:\s*579px\)[\s\S]*?\.job-item__side/);
@@ -253,6 +260,11 @@ test('inline eligibility verdicts and local Analysis card follow strict clarity 
       job: enrich(rail),
       relatedJobs: [enrich(coal)],
     });
+    const ssrWithAgeLink = renderJobDetailSsrPage({
+      job: { ...enrich(coal), age_cutoff_date: '2027-03-01' },
+      relatedJobs: [],
+    });
+    assert.match(ssrWithAgeLink, /data-age-calc-link>Calculate age<\/a>/);
     assert.doesNotMatch(ssrWithSimilar, /<table class="jobs-table"/);
     assert.match(ssrWithSimilar, /<aside class="notice-related"><h2>Similar jobs<\/h2><div class="job-feed job-feed--compact" role="list" aria-label="Similar jobs">[\s\S]*?<article class="job-item"/);
     assert.match(ssrWithSimilar, /job-item__logo--mono/);

@@ -578,16 +578,18 @@
 .notice-tax-links { display: grid; gap: 10px; padding-top: 6px; }
 .notice-disclaimer { margin: 0; font-size: .75rem; color: var(--text-secondary); line-height: 1.45; padding-top: 6px; border-top: 1px solid var(--border); }
 .notice-meta__sep { color: var(--text-secondary); font-weight: 400; }
-.verdict-inline { font-weight: 600; }
+.verdict-inline { font-family: inherit; font-size: inherit; line-height: inherit; font-weight: inherit; }
 .verdict-inline--eligible { color: var(--success); }
 .verdict-inline--not-eligible { color: var(--error); }
-.notice-tools .profile-checks, #ssr-job-eligibility-box.profile-checks { flex: 1 1 100%; }
+.notice-tools [data-age-calc-link][hidden] { display: none !important; }
+.notice-tools .profile-checks, #ssr-job-eligibility-box, #personal-checklist { flex: 1 1 100%; width: 100%; min-width: 0; }
 .analysis-card {
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: linear-gradient(var(--bg-card), var(--bg-card)) padding-box, var(--gradient-primary) border-box;
-  overflow: hidden;
+  display: block;
   width: 100%;
+  border: 1px solid transparent;
+  border-radius: var(--radius-card);
+  background: linear-gradient(135deg, #E8F6F4 0%, #F7FBFA 54%, #EDF3FF 100%) padding-box, var(--gradient-primary) border-box;
+  overflow: hidden;
 }
 .analysis-card__header {
   width: 100%;
@@ -595,17 +597,18 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 12px;
+  padding: 10px 14px;
   border: none;
   background: transparent;
   text-align: left;
   cursor: pointer;
+  transition: background-color 140ms ease;
 }
-.analysis-card__header:hover { background: var(--gradient-soft); }
-.analysis-card__brand { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.analysis-card__header:hover { background: rgba(2, 127, 129, 0.05); }
+.analysis-card__brand { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
 .analysis-card__sparkle { width: 15px; height: 15px; flex-shrink: 0; }
 .analysis-card__title {
-  font-size: .8125rem;
+  font-size: .875rem;
   font-weight: 700;
   line-height: 1.25;
   letter-spacing: -.01em;
@@ -616,11 +619,12 @@
   -webkit-text-fill-color: transparent;
 }
 .analysis-card__toggle {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--primary);
-  color: var(--primary);
+  border: 1px solid var(--border-teal);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--primary-dark);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -628,16 +632,50 @@
   transition: transform 160ms ease, background-color 140ms ease;
 }
 .analysis-card__header[aria-expanded="false"] .analysis-card__toggle svg { transform: rotate(180deg); }
-.analysis-card__body { padding: 0 12px 10px; display: grid; gap: 6px; }
+.analysis-card__body { padding: 2px 14px 12px; display: grid; gap: 8px; background: transparent; }
 .analysis-card__body[hidden] { display: none; }
-.analysis-card__post-pick { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.analysis-card__post-pick label { margin: 0; font-size: .75rem; font-weight: 600; color: var(--text-secondary); }
-.analysis-card__post-pick select { width: auto; flex: 1 1 180px; min-height: 30px; padding: 3px 8px; margin: 0; font-size: .8125rem; }
-.analysis-card__list { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: .8125rem; line-height: 1.38; color: var(--text-primary); }
-.analysis-card__list li { display: flex; align-items: flex-start; gap: 6px; margin: 0; padding: 0; border: none; overflow-wrap: anywhere; }
+.analysis-card__post-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.analysis-card__post-pick label { margin: 0; font-size: .78125rem; font-weight: 600; color: var(--navy); }
+.analysis-card__select-wrap { position: relative; display: inline-flex; align-items: center; flex: 1 1 200px; min-width: 0; }
+.analysis-card__select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 34px 5px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-teal);
+  background: rgba(255, 255, 255, 0.9);
+  font-family: var(--font-sans);
+  font-size: .8125rem;
+  font-weight: 600;
+  color: var(--navy);
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.analysis-card__select:hover { border-color: var(--primary); background: #FFFFFF; }
+.analysis-card__select-chevron { position: absolute; right: 12px; pointer-events: none; color: var(--primary-dark); }
+.analysis-card__list { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-family: var(--font-sans); font-size: .8125rem; line-height: 1.44; letter-spacing: -.005em; color: var(--navy); }
+.analysis-card__list li { display: flex; align-items: flex-start; gap: 7px; margin: 0; padding: 0; border: none; overflow-wrap: anywhere; }
 .analysis-card__list .analysis-ico { flex: none; margin-top: 2px; }
-.analysis-card__list li.pass { color: var(--success); }
-.analysis-card__list li.fail { color: var(--error); }
+.analysis-card__list li strong { font-weight: 700; letter-spacing: -.01em; }
+.analysis-card__list li.pass { color: var(--navy); }
+.analysis-card__list li.pass strong {
+  color: var(--primary-dark);
+  background: linear-gradient(135deg, #027F81 0%, #15803D 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.analysis-card__list li.fail { color: #7F1D1D; }
+.analysis-card__list li.fail strong {
+  color: var(--error);
+  background: linear-gradient(135deg, #B91C1C 0%, #7F1D1D 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
 .analysis-card__list li.missing { color: var(--navy); }
+.analysis-card__list li.missing strong { color: var(--navy); }
 .analysis-card__list li.review { color: var(--text-secondary); }
 .analysis-card__list li a { font-weight: 600; color: var(--primary-dark); margin-left: 3px; }
