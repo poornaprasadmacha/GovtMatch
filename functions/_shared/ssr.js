@@ -758,8 +758,6 @@ function renderSeoSectionsHtml(sections = [], faqs = [], description = '') {
     if (s.id === 'overview' && description && s.paragraphs?.length === 1 && s.paragraphs[0] === description) return false;
     return true;
   });
-  const collapsible = cleanSections.filter((s) => s.collapsible !== false);
-  const openOverview = cleanSections.filter((s) => s.collapsible === false);
   const hasFaqs = Array.isArray(faqs) && faqs.length >= 2;
   if (!cleanSections.length && !hasFaqs) return '';
 
@@ -770,25 +768,23 @@ function renderSeoSectionsHtml(sections = [], faqs = [], description = '') {
   `;
 
   return `<section class="notice-seo-sections" aria-label="Detailed Recruitment Information">
-    ${openOverview.map((s) => `<div class="notice-overview-block"><h2>${escapeHtml(s.title)}</h2>${renderSectionInner(s)}</div>`).join('')}
-    ${(collapsible.length || hasFaqs) ? `<div class="notice-seo-head">
-      <h2>Detailed recruitment breakdown</h2>
-      <button type="button" class="btn btn--ghost btn--sm" data-expand-all-sections aria-expanded="false">Expand all sections</button>
-    </div>` : ''}
-    <div class="notice-accordions">
-      ${collapsible.map((s) => `<details class="accordion notice-breakdown" data-seo-section>
-        <summary>${escapeHtml(s.title)}<svg class="icon icon--sm" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-chevron-right"></use></svg></summary>
-        <div class="accordion__body">${renderSectionInner(s)}</div>
-      </details>`).join('')}
-      ${hasFaqs ? `<details class="accordion notice-breakdown" data-seo-section>
-        <summary>Frequently asked questions (${faqs.length})<svg class="icon icon--sm" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-chevron-right"></use></svg></summary>
-        <div class="accordion__body">
-          <dl class="notice-faq-list">
-            ${faqs.map((f) => `<dt>${escapeHtml(f.question)}</dt><dd>${escapeHtml(f.answer)}</dd>`).join('')}
-          </dl>
+    ${cleanSections.map((s, idx) => `
+      <section class="notice-info-section" aria-labelledby="sec-${escapeHtml(s.id || String(idx))}">
+        <h2 id="sec-${escapeHtml(s.id || String(idx))}">${escapeHtml(s.title)}</h2>
+        ${renderSectionInner(s)}
+      </section>
+    `).join('')}
+    ${hasFaqs ? `
+      <section class="notice-faq-section" aria-labelledby="notice-faq-heading">
+        <h2 id="notice-faq-heading">Frequently asked questions</h2>
+        <div class="notice-faq-box">
+          ${faqs.map((f) => `<details class="notice-faq-item" data-seo-section>
+            <summary>${escapeHtml(f.question)}<svg class="icon icon--sm" width="14" height="14" aria-hidden="true"><use href="/assets/svg/icons.svg#icon-chevron-right"></use></svg></summary>
+            <div class="notice-faq-item__ans"><p>${escapeHtml(f.answer)}</p></div>
+          </details>`).join('')}
         </div>
-      </details>` : ''}
-    </div>
+      </section>
+    ` : ''}
   </section>`;
 }
 
@@ -946,7 +942,7 @@ export function renderJobDetailSsrPage({ job, noticeJobs = [], relatedJobs = [],
     title: pageTitle,
     description: pageDesc,
     canonicalPath,
-    assetVersion:ASSET_VERSION+'-notice11',
+    assetVersion:ASSET_VERSION+'-notice12',
     ogTitle: job.og_title || pageTitle,
     ogDescription: job.og_description || pageDesc,
     ogImage: job.og_image_url || `${base}/assets/icons/icon-512.png`,

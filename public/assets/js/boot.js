@@ -186,16 +186,6 @@ async function boot() {
         navigator.sendBeacon?.('/api/analytics', JSON.stringify({ event_type: 'APPLY_CLICK', entity_type: 'JOB', entity_id: btn.dataset.jobId || '', path: window.location.pathname }));
       });
     });
-    const expandAllBtn = document.querySelector('[data-expand-all-sections]');
-    if (expandAllBtn) {
-      expandAllBtn.addEventListener('click', () => {
-        const sections = Array.from(document.querySelectorAll('details[data-seo-section]'));
-        const openAll = expandAllBtn.getAttribute('aria-expanded') !== 'true';
-        for (const el of sections) el.open = openAll;
-        expandAllBtn.setAttribute('aria-expanded', String(openAll));
-        expandAllBtn.textContent = openAll ? 'Collapse all sections' : 'Expand all sections';
-      });
-    }
     const sessionPromise = getSessionState();
     const bookmarkBtn = document.querySelector('[data-bookmark-job]');
     if (bookmarkBtn) {

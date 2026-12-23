@@ -298,8 +298,28 @@ test('Programmatic SEO Engine: Title Width, AI Validation, Hybrid Content, Overr
   assert.ok(belHtml.includes('"@type":"JobPosting"'));
   assert.ok(belHtml.includes('"@type":"EducationalOccupationalCredential"'));
   assert.ok(belHtml.includes('"@type":"FAQPage"'));
-  assert.ok(belHtml.includes('data-expand-all-sections'));
-  assert.ok(belHtml.includes('<details class="accordion notice-breakdown" data-seo-section>'));
+  assert.equal(belHtml.includes('data-expand-all-sections'), false);
+  assert.ok(belHtml.includes('<section class="notice-info-section"'));
+  assert.ok(belHtml.includes('Important dates and cut-offs</h2>'));
+  assert.ok(belHtml.includes('<div class="notice-faq-box">'));
+  assert.ok(belHtml.includes('<details class="notice-faq-item" data-seo-section>'));
+  // Verify deterministic GEO FAQs include last date, fee, official apply link, correction window, and selection process when provided
+  const geoPkg = await buildHybridJobSeoPackage({
+    ...enrichedBel,
+    advertisement_number: 'BEL/2026/CSE',
+    correction_start_date: '2099-12-26',
+    correction_end_date: '2099-12-28',
+    application_fee_json: { general: 1180, sc: 0 },
+    selection_process_json: ['CBT', 'Interview'],
+  }, { relatedUpdates: [] });
+  const qTexts = geoPkg.generated_faqs.map((f) => f.question).join(' | ');
+  assert.match(qTexts, /last date to apply/i);
+  assert.match(qTexts, /application fee/i);
+  assert.match(qTexts, /official apply link/i);
+  assert.match(qTexts, /selection process/i);
+  assert.match(qTexts, /correction window/i);
+  assert.match(qTexts, /qualification and experience/i);
+  assert.match(qTexts, /age limit/i);
   assert.ok(belHtml.includes('/jobs/branch/computer-science'));
   assert.ok(belHtml.includes('/jobs/experience/freshers'));
   assert.ok(belHtml.includes('GovtMatch is an independent information platform'));

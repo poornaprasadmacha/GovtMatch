@@ -490,45 +490,99 @@ function formatRuleSummaryFromJob(job) {
   return { eduLines: [...new Set(eduLines)], expItems: [...new Set(expItems)], extraItems };
 }
 
-function buildDeterministicFaqs(job, status) {
+function buildDeterministicFaqs(job, status, { relatedUpdates = [] } = {}) {
   const org = cleanPlainText(job.organisation_name || job.organisation_abbr);
   const title = cleanPlainText(job.display_title || jobDisplayTitle(job));
   if (!org || !title) return [];
   const faqs = [];
+  const canApply = ['OPEN', 'CLOSING_SOON'].includes(status);
+
   if (job.application_end_date) {
+    const vacNote = Number(job.total_vacancies) > 0 ? ` Total advertised vacancies: ${Number(job.total_vacancies).toLocaleString('en-IN')}.` : '';
     faqs.push({
       question: `What is the last date to apply for ${title}?`,
       answer: status === 'CLOSED'
-        ? `Applications for ${title} closed on ${jobDate(job.application_end_date)}. Check the official ${org} notice for archival details.`
-        : `Eligible candidates can submit applications until ${jobDate(job.application_end_date)}${job.application_end_time ? ` (${job.application_end_time} IST)` : ''}.`,
+        ? `Applications for ${title} closed on ${jobDate(job.application_end_date)}. Check the official ${org} notice for archival details.${vacNote}`
+        : `The last date to apply for ${title} (${org}) is ${jobDate(job.application_end_date)}${job.application_end_time ? ` until ${job.application_end_time} IST` : ''}.${job.application_start_date ? ` Applications open from ${jobDate(job.application_start_date)}.` : ''}${vacNote}`,
     });
   }
-  const qual = noticeFact(job.qualification_summary);
-  if (qual) {
+
+  const fees = safeJson(job.application_fee_json, {});
+  const feePairs = Object.entries(fees || {}).filter(([, amt]) => amt !== null && amt !== '' && typeof amt !== 'object' && !/conditions|charges/i.test(_feeKeyLabel(amt)));
+  const cleanFeePairs = Object.entries(fees || {}).filter(([k, amt]) => amt !== null && amt !== '' && typeof amt !== 'object' && !['processing_charges', 'exemption_conditions', 'refund_conditions'].includes(k));
+  void feePairs;
+  if (cleanFeePairs.length || fees?.exemption_conditions) {
+    const feeText = cleanFeePairs
+      .map(([cat, amt]) => `${cat.replaceAll('_', '-').toUpperCase()}: ${Number.isFinite(Number(amt)) ? `Rs. ${amt}` : amt}`)
+      .join(', ');
+    const exempt = fees?.exemption_conditions ? ` Exemption/concession: ${cleanPlainText(fees.exemption_conditions)}.` : '';
     faqs.push({
-      question: `What educational qualification is required for ${title}?`,
-      answer: `As per the official ${org} notification, the required qualification is: ${qual}. Candidates should verify exact branch and marks rules before applying.`,
+      question: `What is the application fee for ${title}?`,
+      answer: `${feeText ? `Official ${org} application fee by category — ${feeText}.` : `Refer to official ${org} fee rules.`}${exempt}`,
     });
   }
+
+  const applyUrl = job.application_url || job.official_source_url || job.notification_pdf_url;
+  if (applyUrl) {
+    let applyHost = '';
+    try { applyHost = new URL(applyUrl).hostname; } catch {}
+    const modeNote = noticeFact(job.application_mode);
+    const advtNote = noticeFact(job.advertisement_number) ? ` under Advertisement No. ${noticeFact(job.advertisement_number)}` : '';
+    faqs.push({
+      question: `Where can I find the official apply link and notification for ${title}?`,
+      answer: canApply && job.application_url
+        ? `Eligible candidates can apply through the verified official ${org} portal${applyHost ? ` (${applyHost})` : ''}${advtNote} linked at the top of this page${modeNote ? ` (${modeNote})` : ''}. The official notification PDF is also linked above.`
+        : `The verified official ${org} notification${applyHost ? ` (${applyHost})` : ''}${advtNote} and source links are provided at the top of this page.`,
+    });
+  }
+
+  const selection = safeJson(job.selection_process_json, []);
+  const payStr = jobPay(job);
+  if (Array.isArray(selection) && selection.length) {
+    faqs.push({
+      question: `What is the selection process${payStr ? ' and pay scale' : ''} for ${title}?`,
+      answer: `${org} selects candidates for ${title} through ${selection.map((s) => cleanPlainText(s)).filter(Boolean).join(' -> ')}.${payStr ? ` Verified remuneration / pay level: ${payStr}.` : ''}`,
+    });
+  }
+
+  const corrUpdate = (Array.isArray(relatedUpdates) ? relatedUpdates : []).find((u) => /correction/i.test(`${u.update_type || ''} ${u.update_title || ''}`));
+  const corrStart = job.correction_start_date ? jobDate(job.correction_start_date) : '';
+  const corrEnd = job.correction_end_date ? jobDate(job.correction_end_date) : '';
+  const addCond = String(job.additional_conditions || '');
+  const hasCorrMention = Boolean(corrStart || corrEnd || corrUpdate || /correction/i.test(addCond));
+  if (hasCorrMention) {
+    const corrRange = corrStart && corrEnd ? `${corrStart} to ${corrEnd}` : (corrEnd || corrStart);
+    faqs.push({
+      question: `Is there an application correction window for ${title}?`,
+      answer: corrRange
+        ? `${org} provides a form correction window from ${corrRange} for ${title}. Check the official portal for permitted editable fields.`
+        : corrUpdate
+          ? `${corrUpdate.update_title}${corrUpdate.effective_date ? ` (${jobDate(corrUpdate.effective_date)})` : ''}.`
+          : `Check the correction-window clause in the official ${org} notice for editable fields and dates.`,
+    });
+  }
+
+  const qual = noticeFact(job.qualification_summary);
+  const exp = noticeFact(job.experience_summary);
+  if (qual || exp) {
+    faqs.push({
+      question: `What educational qualification and experience are required for ${title}?`,
+      answer: `${qual ? `Required qualification: ${qual}.` : ''}${qual && exp ? ' ' : ''}${exp ? `Experience rule: ${exp}.` : ''}`.trim(),
+    });
+  }
+
   if (job.minimum_age != null || job.maximum_age != null) {
     faqs.push({
-      question: `What is the age limit and relaxation policy for ${title}?`,
-      answer: `The advertised base age limit is ${jobAge(job)}${job.age_cutoff_date ? ` evaluated as on ${jobDate(job.age_cutoff_date)}` : ''}. Category-wise relaxations apply strictly as specified in the notification.`,
+      question: `What is the age limit and cut-off date for ${title}?`,
+      answer: `The advertised age limit is ${jobAge(job)}${job.age_cutoff_date ? ` calculated as on ${jobDate(job.age_cutoff_date)}` : ''}, with category-wise upper age relaxation strictly as per official ${org} rules.`,
     });
   }
-  if (noticeFact(job.experience_summary)) {
-    faqs.push({
-      question: `Is prior work experience required for ${title}?`,
-      answer: `Experience condition stated in the notice: ${noticeFact(job.experience_summary)}. Use GovtMatch eligibility check to verify post-qualification and domain duration rules.`,
-    });
-  }
-  if (job.application_url || job.official_source_url) {
-    faqs.push({
-      question: `Where can I find the official notification for ${org} ${title}?`,
-      answer: `The verified official notification and application link for ${org} are provided at the top of this notice. GovtMatch is an independent platform and final eligibility is governed by the official notification.`,
-    });
-  }
-  return faqs.slice(0, 6);
+
+  return faqs.slice(0, 7);
+}
+
+function _feeKeyLabel(v) {
+  return String(v || '');
 }
 
 /**
@@ -691,10 +745,10 @@ export function buildHybridJobSectionsSync(
     ? aiSeo.faqs
       .filter((f) => cleanPlainText(f?.question) && cleanPlainText(f?.answer) && !hasBannedAiFluff(`${f.question} ${f.answer}`))
       .map((f) => ({ question: cleanPlainText(f.question), answer: stripBannedSentences(f.answer) }))
-      .slice(0, 6)
+      .slice(0, 7)
     : [];
   const faqs = !isSparseNotice
-    ? (validAiFaqs.length >= 2 ? validAiFaqs : buildDeterministicFaqs(job, status))
+    ? (validAiFaqs.length >= 2 ? validAiFaqs : buildDeterministicFaqs(job, status, { relatedUpdates }))
     : [];
 
   return { status, isSparseNotice, summary, sections, faqs, validation: val };
