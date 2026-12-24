@@ -33,11 +33,17 @@ export async function getAutomationConfig(env) {
   const envDaily = Number(env?.GEMINI_DAILY_REQUEST_LIMIT);
   const envRpm = Number(env?.GEMINI_REQUESTS_PER_MINUTE);
   const envBudget = Number(env?.GEMINI_MONTHLY_BUDGET);
+  const envAuto = env?.AUTOMATION_ENABLED === 'false' ? false : env?.AUTOMATION_ENABLED === 'true' ? true : null;
+  const envAutoPub = env?.AUTO_PUBLISH_ENABLED === 'false' ? false : env?.AUTO_PUBLISH_ENABLED === 'true' ? true : null;
+  const envGemini = env?.GEMINI_ENABLED === 'false' ? false : env?.GEMINI_ENABLED === 'true' ? true : null;
+  const rowAuto = row ? Boolean(row.automation_enabled) : false;
+  const rowAutoPub = row ? Boolean(row.auto_publish_enabled) : false;
+  const rowGemini = row ? Boolean(row.gemini_enabled) : true;
   return {
-    automation_enabled: env?.AUTOMATION_ENABLED === 'true' || Boolean(row?.automation_enabled),
-    publishing_mode: row?.publishing_mode || (env?.AUTO_PUBLISH_ENABLED === 'true' ? 'AUTO_VALIDATED' : 'MANUAL_APPROVAL'),
-    auto_publish_enabled: env?.AUTO_PUBLISH_ENABLED === 'true' || Boolean(row?.auto_publish_enabled),
-    gemini_enabled: row ? Boolean(row.gemini_enabled) : true,
+    automation_enabled: envAuto === false ? false : row ? rowAuto || envAuto === true : envAuto === true,
+    publishing_mode: row?.publishing_mode || ((envAutoPub === true) ? 'AUTO_VALIDATED' : 'MANUAL_APPROVAL'),
+    auto_publish_enabled: envAutoPub === false ? false : row ? rowAutoPub || envAutoPub === true : envAutoPub === true,
+    gemini_enabled: envGemini === false ? false : row ? rowGemini && envGemini !== false : (envGemini ?? true),
     gemini_model: String(env?.GEMINI_MODEL || row?.gemini_model || 'AUTO_FLASH_LITE').trim(),
     free_tier_only: row ? Boolean(row.free_tier_only) : true,
     requests_per_minute: Number.isFinite(envRpm) && envRpm > 0 ? envRpm : Number(row?.requests_per_minute || 15),

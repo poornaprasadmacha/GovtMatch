@@ -150,6 +150,7 @@ export async function runAutomatedSeoAudit(env, { triggerType = 'CRON', autoFixS
               COALESCE(o.organisation_name, '') AS organisation_name,
               COALESCE(o.abbreviation, '') AS organisation_abbr,
               COALESCE(o.slug, '') AS organisation_slug,
+              COALESCE(o.state, '') AS organisation_state,
               COALESCE(o.official_website, '') AS organisation_website,
               COALESCE(n.advertisement_number, '') AS advertisement_number,
               COALESCE(n.notification_title, '') AS notification_title,
@@ -240,7 +241,7 @@ export async function runAutomatedSeoAudit(env, { triggerType = 'CRON', autoFixS
       jobIssues.push('JOBPOSTING_SCHEMA_INCOMPLETE');
     }
 
-    if (!active && ej.indexability_status === 'INDEX' && ej.computed_application_status === 'CLOSED') {
+    if (!active && ej.computed_application_status === 'CLOSED' && (ej.indexability_status === 'INDEX' || ej.indexable !== false)) {
       expiredJobPostingFlags++;
       jobIssues.push('EXPIRED_STILL_MARKED_INDEX');
       if (autoFixSafe) {
@@ -284,7 +285,7 @@ export async function runAutomatedSeoAudit(env, { triggerType = 'CRON', autoFixS
   if (expiredFixIds.length) {
     await sqlQuery(
       env,
-      "UPDATE job_posts SET indexability_status = 'NOINDEX_EXPIRED', last_seo_audited_at = $2 WHERE job_id = ANY($1::text[])",
+      "UPDATE job_posts SET indexability_status = 'NOINDEX_EXPIRED', indexable = FALSE, last_seo_audited_at = $2 WHERE job_id = ANY($1::text[])",
       [expiredFixIds, nowIso]
     ).catch(() => {});
   }

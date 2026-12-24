@@ -102,7 +102,17 @@ export function computeApplicationStatus(job, todayStr = todayIstDateStr()) {
 export function enrichJobForSeo(job, env = {}, todayStr = todayIstDateStr()) {
   const baseUrl = getCanonicalBase(env);
   const slug = buildJobSlug(job);
-  const locations = safeJson(job.locations_json, []);
+  const rawLocations = safeJson(job.locations_json, []);
+  let locations = Array.isArray(rawLocations) ? rawLocations.filter((l) => typeof l === 'string' && l.trim()) : [];
+  if (!locations.length) {
+    const orgState = String(job.organisation_state || '').trim();
+    const scope = String(job.recruitment_scope || '').toUpperCase();
+    if (orgState && !['all india', 'india', 'pan india'].includes(orgState.toLowerCase())) {
+      locations = [orgState];
+    } else if (orgState || ['CENTRAL', 'PSU', 'AUTONOMOUS', 'DEFENCE', 'BANKING', 'RAILWAYS'].includes(scope)) {
+      locations = ['All India'];
+    }
+  }
   const selectionProcess = safeJson(job.selection_process_json, []);
   const acceptedQuals = safeJson(job.accepted_qualifications_json, []);
   const acceptedBranches = safeJson(job.accepted_branches_json, []);
@@ -112,6 +122,7 @@ export function enrichJobForSeo(job, env = {}, todayStr = todayIstDateStr()) {
   const cbt = /\b(?:cbt|computer[ -]based test)\b/.test(selText);
   const cbtStages = Array.isArray(selectionProcess) && selectionProcess.every(stage => /^(?:cbt|computer[ -]based test)(?:[ -]?(?:i{1,3}|\d+))?$/i.test(String(stage).trim()));
   const addCond = String(job.additional_conditions || '').toLowerCase();
+  const expProf = structuredExperienceProfile(job);
 
   return {
     ...job,
@@ -125,14 +136,14 @@ export function enrichJobForSeo(job, env = {}, todayStr = todayIstDateStr()) {
       organisation_id: job.organisation_id,
     }),
     computed_application_status: status,
-    locations_list: Array.isArray(locations) ? locations : [],
+    locations_list: locations,
     selection_process_list: Array.isArray(selectionProcess) ? selectionProcess : [],
     accepted_qualifications_list: Array.isArray(acceptedQuals) ? acceptedQuals : [],
     accepted_branches_list: Array.isArray(acceptedBranches) ? acceptedBranches : [],
     is_cbt_only: !hasInterview && (job.cbt_only === true || (cbt && cbtStages)),
     is_without_interview: !hasInterview && (job.interview_required === false || /\b(?:without|no) interview\b/.test(selText)),
     is_gate_required: job.gate_required === true || /\bgate\b/.test(selText) || /\bgate score\b/.test(addCond.replace(/\b(?:no|without) gate score|gate score (?:is )?not required/g, '')),
-    is_fresher_eligible: /\b(?:freshers?|no (?:prior )?experience|0 years?)\b/i.test(job.experience_summary || '') && !/freshers? (?:are )?not|no experience (?:will|shall) be counted/i.test(job.experience_summary),
+    is_fresher_eligible: expProf.fresherAllowed,
   };
 }
 
@@ -211,17 +222,31 @@ export function matchesSearchTerms(job, rawQuery) {
   });
 }
 
-function structuredExperienceProfile(job) {
+const NUMBER_WORDS = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8,
+  nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20,
+};
+
+function parseCountToken(raw) {
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : (NUMBER_WORDS[String(raw || '').toLowerCase()] || null);
+}
+
+export function structuredExperienceProfile(job) {
   const rules = Array.isArray(job?.eligibility_rules) ? job.eligibility_rules : [];
   let explicitMandatory = null;
+  let ruleFresherAllowed = false;
   let minMonths = null;
   const domains = new Set();
   for (const r of rules) {
     const rg = safeJson(r.rule_group_json, {}) || {};
     const exp = rg.experience;
     if (!exp || typeof exp !== 'object') continue;
-    if (exp.mandatory === true) explicitMandatory = true;
-    else if (exp.freshers_eligible === true && explicitMandatory === null) explicitMandatory = false;
+    if (exp.mandatory === true || exp.post_qualification_only === true) explicitMandatory = true;
+    else if (exp.freshers_eligible === true) {
+      ruleFresherAllowed = true;
+      if (explicitMandatory === null) explicitMandatory = false;
+    }
     if (Number(exp.min_experience_months) > 0) {
       minMonths = minMonths === null ? Number(exp.min_experience_months) : Math.min(minMonths, Number(exp.min_experience_months));
       explicitMandatory = true;
@@ -233,18 +258,60 @@ function structuredExperienceProfile(job) {
       for (const d of (c?.domains || [])) if (d) domains.add(String(d).toLowerCase());
     }
   }
-  const expText = String(job?.experience_summary || '').toLowerCase();
+
+  const expText = String(job?.experience_summary || '').trim().toLowerCase();
+  const hasTextFresherSignal = /\b(?:freshers?|no (?:prior )?experience|0 years?)\b/i.test(expText) &&
+    !/freshers? (?:are )?not|no experience (?:will|shall) be counted/i.test(expText);
+
+  const metaRaw = `${job?.qualification_summary || ''} ${job?.job_description || ''} ${job?.job_title || ''}`.toLowerCase();
+  const cleanedMeta = metaRaw
+    .replace(/\bphd\s+completed\s+within\s+\w+\s+years?\b/g, ' ')
+    .replace(/\b(?:\d{1,2}|one|two|three|four|five)[- ]years?\s+(?:bachelor|degree|diploma|integrated|course)\b/g, ' ')
+    .replace(/\bno\s+(?:prior\s+|previous\s+)?experience\s+(?:is\s+)?(?:required|mandatory|needed)\b/g, ' ')
+    .replace(/\b(?:freshers?\s+(?:are\s+)?eligible|0\s+years?(?:\s+of)?\s+experience)\b/g, ' ');
+
+  const isRestrictedInternal = /\b(?:deputation|departmental)\b/i.test(String(job?.employment_type || '')) ||
+    /\b(?:retired\s+(?:army|officials?|officers?|staff|capf)|serving\s+(?:officers?|officials?|staff)|limited\s+departmental|departmental\s+(?:employees?|candidates?)\s+only|compassionate\s+appointment|on\s+deputation)\b/i.test(metaRaw);
+
+  const hasPreferredOnly = /\b(?:experience\s+(?:is\s+)?(?:preferred|desirable|an?\s+advantage)|desirable\s+experience)\b/i.test(metaRaw) &&
+    !/\bwith\s+(?:required|prescribed|qualifying|minimum|at\s+least|\d+|one|two|three|four|five)\b/i.test(cleanedMeta);
+
+  const expDurRe = /\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)\s*\+?\s*(years?|yrs?|months?)\s+(?:of\s+)?(?:(?:post[- ]?qualification|relevant|related|qualifying|paid|practical|industrial|teaching|research|banking|legal|academic|supervisory|operational|administrative|management|postdoctoral|work|professional|field)\s+){0,3}(?:experience|practice|service|work\b)\b|\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen)\s+(?:years?|yrs?|months?)\s+as\s+an?\s+(?:officer|executive|manager|engineer|advisor)\b/i;
+
   if (minMonths === null) {
-    const m = expText.match(/\b(\d{1,3})\s*(years?|yrs?|months?)\b/i);
-    if (m && !/\bno (?:prior )?experience|fresher\b/i.test(expText)) {
-      minMonths = /^month/i.test(m[2]) ? Number(m[1]) : Number(m[1]) * 12;
-      explicitMandatory = true;
+    if (expText) {
+      const m = expText.match(/\b(\d{1,3})\s*(years?|yrs?|months?)\b/i);
+      if (m && !/\bno (?:prior )?experience|fresher|0\s+years?\b/i.test(expText)) {
+        minMonths = /^month/i.test(m[2]) ? Number(m[1]) : Number(m[1]) * 12;
+        explicitMandatory = true;
+      }
+    }
+    if (minMonths === null && !hasPreferredOnly) {
+      const mMeta = expDurRe.exec(cleanedMeta);
+      if (mMeta) {
+        const count = parseCountToken(mMeta[1] || mMeta[3]);
+        const unit = mMeta[2] || mMeta[4] || '';
+        if (count && count > 0) {
+          minMonths = /^month/i.test(unit) ? count : count * 12;
+          explicitMandatory = true;
+        }
+      }
     }
   }
-  const fresherAllowed = explicitMandatory !== true &&
-    !(minMonths && minMonths > 0) &&
-    (/\b(?:freshers?|no (?:prior )?experience|0 years?)\b/i.test(expText) && !/freshers? (?:are )?not|experience\s+(?:is\s+)?mandatory/i.test(expText));
+
+  const combinedCleaned = `${expText} ${cleanedMeta}`;
+  const hasMandatoryText = !hasPreferredOnly && (
+    /\b(?:required|mandatory|prescribed|qualifying|specified|listed)\s+(?:[a-z-]+\s+){0,3}(?:work\s+|teaching\s+|research\s+|administrative\s+|legal\s+|banking\s+|supervisory\s+|operational\s+|post[- ]?qualification\s+)?(?:experience|tenure|service)\b/i.test(combinedCleaned) ||
+    /\b(?:experience|credit\s+points)(?:\s+and\s+[a-z\s]{1,25})?\s+(?:is\s+|are\s+)?(?:mandatory|required|specified|var(?:y|ies)\s+by)\b/i.test(combinedCleaned) ||
+    /\bwith\s+(?:the\s+)?(?:[a-z-]+\s+){0,3}experience\b/i.test(combinedCleaned) ||
+    /\bexperience\s+in\s+(?:defence|information\s+security|cyber|management|administration|banking|teaching|research|engineering)\b/i.test(combinedCleaned) ||
+    /\bspecialist\s+security\s+experience\b|\bqualifying\s+service\b|\bfreshers?\s+(?:are\s+)?not\b|\bno\s+experience\s+(?:will|shall)\s+be\s+counted\b/i.test(combinedCleaned)
+  );
+  if (hasMandatoryText) explicitMandatory = true;
+
+  const unresolvedSummary = /\bsee the role requirements above\b/i.test(expText) && !hasPreferredOnly && !hasTextFresherSignal;
   const mandatoryExperienced = explicitMandatory === true || (minMonths !== null && minMonths > 0);
+  const fresherAllowed = !mandatoryExperienced && !isRestrictedInternal && !unresolvedSummary && (hasTextFresherSignal || ruleFresherAllowed);
   return { fresherAllowed, mandatoryExperienced, minMonths: minMonths || 0, domains: Array.from(domains) };
 }
 

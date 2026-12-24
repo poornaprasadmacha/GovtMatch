@@ -216,6 +216,20 @@ export async function processSingleExtractionJob(env, jobRow, { fetcher = fetch,
 
     // 4. Invoke Gemini Flash-Lite when notification requires AI extraction
     if (!ruleAttempt.sufficient || jobRow.extraction_mode === 'GEMINI') {
+      if (!cfg.gemini_enabled) {
+        await sqlQuery(
+          env,
+          `UPDATE extraction_jobs
+           SET status = 'PENDING', attempt_count = GREATEST(0, attempt_count - 1),
+               error_code = 'GEMINI_DISABLED',
+               error_message = 'Gemini extraction is paused in automation settings.',
+               lease_owner = '', lease_until = NULL,
+               next_retry_at = now() + INTERVAL '30 minutes', updated_at = now()
+           WHERE extraction_job_id = $1`,
+          [jobRow.extraction_job_id]
+        );
+        return { status: 'PAUSED_GEMINI_DISABLED', skipped: true };
+      }
       const geminiRes = await extractWithGemini(env, {
         extractionJobId: jobRow.extraction_job_id,
         document: { ...doc, official_pdf_url: pdfBytes ? finalUrl : doc.official_pdf_url },

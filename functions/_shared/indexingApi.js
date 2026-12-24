@@ -156,8 +156,9 @@ const candidatesSql = `
   ), pages AS (
     SELECT $1||'/jobs/'||j.slug AS url,j.job_id,j.slug,j.job_title,j.job_description,
       j.publication_status,j.indexable,j.application_start_date,j.application_end_date,
-      j.application_end_time,j.locations_json,j.published_at,n.notification_date,n.application_url,
+      j.application_end_time,j.locations_json,j.recruitment_scope,j.published_at,n.notification_date,n.application_url,
       n.notification_pdf_url,o.organisation_name,o.abbreviation AS organisation_abbr,
+      COALESCE(o.state,'') AS organisation_state,
       COALESCE(NULLIF(j.official_source_url,''),n.official_source_url) AS official_source_url,
       COALESCE(NULLIF(j.source_verified_at,''),n.source_verified_at) AS source_verified_at,
       concat_ws('|',j.job_id,j.updated_at,n.updated_at,o.updated_at,j.indexable::text,

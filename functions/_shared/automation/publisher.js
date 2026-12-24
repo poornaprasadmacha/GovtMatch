@@ -234,6 +234,7 @@ export async function publishExtractedRecord(env, {
       }
     );
 
+    const updIndexable = Boolean(parent.job_id || (String(gen.advertisement_number || '').trim() && updTitle.length >= 24 && !/\.{2,}$/.test(updTitle)));
     if (publishPublicly) {
       await sqlQuery(
         env,
@@ -241,13 +242,14 @@ export async function publishExtractedRecord(env, {
            update_id, notification_id, job_id, update_type, update_title, description,
            official_url, effective_date, published_at, created_by, slug, seo_title, meta_description, indexable,
            display_title, h1_title, og_title, og_description, content_summary, content_sections, content_hash, content_updated_at
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,TRUE,$14,$15,$16,$17,$18,$19::jsonb,$20,$21)
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$22,$14,$15,$16,$17,$18,$19::jsonb,$20,$21)
          ON CONFLICT (update_id) DO UPDATE SET
            notification_id = CASE WHEN job_updates.notification_id = '' THEN EXCLUDED.notification_id ELSE job_updates.notification_id END,
            job_id = CASE WHEN job_updates.job_id = '' THEN EXCLUDED.job_id ELSE job_updates.job_id END,
            description = EXCLUDED.description,
            effective_date = EXCLUDED.effective_date,
            official_url = EXCLUDED.official_url,
+           indexable = EXCLUDED.indexable,
            seo_title = CASE WHEN job_updates.seo_manual_override THEN job_updates.seo_title ELSE EXCLUDED.seo_title END,
            meta_description = CASE WHEN job_updates.seo_manual_override THEN job_updates.meta_description ELSE EXCLUDED.meta_description END,
            display_title = CASE WHEN job_updates.seo_manual_override THEN job_updates.display_title ELSE EXCLUDED.display_title END,
@@ -276,6 +278,7 @@ export async function publishExtractedRecord(env, {
           JSON.stringify(updSeoPkg.content_sections || []),
           updSeoPkg.content_hash,
           updSeoPkg.content_updated_at,
+          updIndexable,
         ]
       );
     }

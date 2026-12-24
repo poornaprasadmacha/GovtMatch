@@ -14,11 +14,12 @@ EMAIL_PROVIDER = "resend"
 SENDER_EMAIL = "support@ceeras.in"
 DEMO_MODE = "false"
 GEMINI_MODEL = "AUTO_FLASH_LITE"
+GEMINI_ENABLED = "false"
 GEMINI_DAILY_REQUEST_LIMIT = "500"
 GEMINI_REQUESTS_PER_MINUTE = "15"
 GEMINI_MONTHLY_BUDGET = "0"
-AUTOMATION_ENABLED = "true"
-AUTO_PUBLISH_ENABLED = "true"
+AUTOMATION_ENABLED = "false"
+AUTO_PUBLISH_ENABLED = "false"
 
 # Add only after creating a private Standard R2 bucket and approving its costs.
 # [[r2_buckets]]

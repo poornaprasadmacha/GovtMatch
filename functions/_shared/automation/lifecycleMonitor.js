@@ -75,15 +75,27 @@ const LIFECYCLE_PATTERNS = [
   ['Detailed notification', /\bdetailed\s+(?:notice|notification|advertisement|information\s+bulletin)\b/i],
 ];
 
-const NOISE_RE = /\b(?:e-?tender|tender\s+notice|tenders?|procurement|quotation|auction|empane?lment\s+of\s+(?:vendor|agency|consultant|firm)|rozgar\s+mela)\b/i;
+const NOISE_RE = /\b(?:e-?tender|tender\s+notice|tenders?|procurement|quotation|auction|empane?lment\s+of\s+(?:vendor|agency|consultant|firm)|rozgar\s+mela|voting\s+results?|regulation\s*\d+(?:\(\d+\))?|(?:quarterly|half[- ]?yearly|annual|financial|un-?audited|audited)\s+results?|board\s+meeting|shareholding\s+pattern|investor(?:s|\s+relations|\s+presentation)|dividend|balance\s+sheet|annual\s+report|assignment\s+results?|browse\s+and\s+view|archives?\s+of\s+results?|latest\s+results?|various\s+results?)\b/i;
+const NOISE_URL_RE = /(?:voting-results|quarterly-results|annual-results|financial-results|regulation-44|\/investors?\/|\/financials?\/|annual-report|assignment-result|browse-and-view)/i;
 const JOB_SIGNAL_RE = /\b(?:recruit(?:ment)?|vacanc(?:y|ies)|advertis(?:ement|ed)|employment|appointment|engagement|notification|advt\.?|apprentice)\b/i;
-const GENERIC_LINK_RE = /^(?:home|about|contact|login|sign\s*in|register|careers?|recruitment|vacancies|results?|admit\s*cards?|notices?|notifications?|more|view\s+all|read\s+more)$/i;
+const GENERIC_LINK_RE = /^(?:home|about|contact|login|sign\s*in|register|careers?|recruitment|vacancies|results?|admit\s*cards?|hall\s*tickets?|answer\s*keys?|notices?|notifications?|more|view\s+all|read\s+more|download\s+(?:admit\s*card|hall\s*ticket|result)|status\s+of\s+candidates(?:\/download\s+admit\s*card)?|limited\s+dept\.?\s+exam\s+marksheet)$/i;
+const SPECIFIC_UPDATE_IDENTITY_RE = /(?:\b(?:advt\.?|advertisement|cen|no\.?)\s*[:#-]?\s*[a-z0-9/_-]{2,}|[a-z0-9]+\/[a-z0-9/_-]{2,}|\b20[23]\d\b|\b(?:crp|cgl|chsl|mts|je|cds|nda|capf|ies|ese|gate|net|ctet|upsc|ssc|rrb|rrc|ibps|sbi)\b|\bpost(?:s|\s+code)?\s*[a-z0-9/-]*\d|\b(?:assistant|officer|engineer|scientist|fellow|professor|director|inspector|constable|clerk|manager|technician|apprentice|calendar|registrar|medical|teaching|programme)\b)/i;
+
+function stripScrapedDateAndNonLatin(value) {
+  return String(value || '')
+    .replace(/^(?:\d{1,2}[-/.\s]+(?:[A-Za-z]{3,9}|\d{1,2})[-/.\s]+20\d{2})\s*[:|-]?\s*/i, '')
+    .replace(/[^\x20-\x7E]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 export function classifyLifecycleEvent(title, url = '') {
-  const clean = String(title || '').replace(/\s+/g, ' ').trim();
-  if (!clean || clean.length < 8 || NOISE_RE.test(clean) || GENERIC_LINK_RE.test(clean)) return null;
+  const clean = stripScrapedDateAndNonLatin(title);
+  if (!clean || clean.length < 10 || /\.{2,}$/.test(clean)) return null;
+  if (NOISE_RE.test(clean) || NOISE_URL_RE.test(String(url || '')) || GENERIC_LINK_RE.test(clean)) return null;
   for (const [eventType, re] of LIFECYCLE_PATTERNS) {
     if (re.test(clean)) {
+      if (!SPECIFIC_UPDATE_IDENTITY_RE.test(clean)) return null;
       return { document_type: 'UPDATE', event_type: eventType };
     }
   }
@@ -141,7 +153,7 @@ export function extractListingEntries(html, baseUrl, source = {}, limit = 25) {
       const href = getAttr(node, 'href');
       const url = sanitizePublicUrl(href, baseUrl, { includeDiscoveryBoards: isDiscovery });
       if (url && url !== baseUrl) {
-        const label = textOf(node, 200);
+        const label = stripScrapedDateAndNonLatin(textOf(node, 200));
         if (!excludeRe || !excludeRe.test(label + ' ' + url)) {
           const classified = classifyLifecycleEvent(label, url);
           if (classified) {

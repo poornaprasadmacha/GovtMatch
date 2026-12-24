@@ -78,9 +78,16 @@ export function validateExtractionPayload(
     addFlag('AMBIGUOUS_QUALIFICATIONS', quality.ambiguities.join('; '));
   }
 
-  // Basic entity completeness
+  // Basic entity completeness & update specificity
   if (!String(gen.recruitment_title || '').trim() || !String(gen.organisation_name || '').trim()) {
     addFlag('INCOMPLETE_DOCUMENT');
+  }
+  if (entryKind === 'UPDATE') {
+    const updTitle = String(gen.recruitment_title || document?.title || '').trim();
+    const hasAdvtOrYear = Boolean(String(gen.advertisement_number || document?.advertisement_number || '').trim() || /\b20[23]\d\b/.test(updTitle));
+    if (!hasAdvtOrYear || updTitle.length < 18 || /\.{2,}$/.test(updTitle)) {
+      addFlag('INCOMPLETE_DOCUMENT', 'Recruitment update lacks verified advertisement number, year, or full descriptive title.');
+    }
   }
 
   // Evidence verification: if sourceText is available (HTML/plain), ensure at least one non-empty excerpt or advertisement number aligns

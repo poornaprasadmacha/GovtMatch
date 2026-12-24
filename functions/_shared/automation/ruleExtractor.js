@@ -145,7 +145,7 @@ export function runRuleBasedExtraction({ document, source, htmlOrText, isPdf = f
           education: { original_wording: 'Verify exact educational qualification in official notice.' },
           experience: {
             mandatory: expSpec.min_experience_months > 0,
-            freshers_eligible: expSpec.freshers_eligible || expSpec.min_experience_months === 0,
+            freshers_eligible: Boolean(expSpec.freshers_eligible),
             min_experience_months: expSpec.min_experience_months,
             post_qualification_only: expSpec.post_qualification_only,
             required_domains: expSpec.allowed_domains,
@@ -183,8 +183,9 @@ export function runRuleBasedExtraction({ document, source, htmlOrText, isPdf = f
     cleaned_text: cleanText,
   };
 
+  const hasSpecificIdentity = Boolean(advt || (yearMatch && title.length >= 24 && !/\.{2,}$/.test(title)));
   return {
-    sufficient: Boolean(isSimpleUpdate && !isPdf && injectionSignals.length === 0),
+    sufficient: Boolean(isSimpleUpdate && !isPdf && injectionSignals.length === 0 && hasSpecificIdentity),
     extracted,
   };
 }

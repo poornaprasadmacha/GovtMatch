@@ -429,8 +429,9 @@ test('Programmatic SEO Engine: Title Width, AI Validation, Hybrid Content, Overr
   assert.ok(auditOut.audited_jobs >= 3);
   assert.ok(auditOut.expired_jobposting_flags >= 1);
   assert.ok(auditOut.auto_fixed_count >= 1);
-  const expiredAfterAudit = await sqlOne(env, 'SELECT indexability_status FROM job_posts WHERE job_id = $1', [secJobId]);
+  const expiredAfterAudit = await sqlOne(env, 'SELECT indexability_status, indexable FROM job_posts WHERE job_id = $1', [secJobId]);
   assert.equal(expiredAfterAudit.indexability_status, 'NOINDEX_EXPIRED');
+  assert.equal(expiredAfterAudit.indexable, false);
 
   // Verify buildJobPostingSchema excludes the expired job cleanly
   const fullExpired = await executeRelationalAction(env, 'getJobBySlugOrId', { job_id: secJobId }, {});

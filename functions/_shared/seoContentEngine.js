@@ -7,7 +7,7 @@
 
 import { slugify } from './seoCatalog.js';
 import { jobDisplayTitle, jobDate, jobPay, jobAge, noticeFact, updateLabel } from '../../public/assets/js/job-display.js';
-import { computeApplicationStatus, safeJson, todayIstDateStr } from './jobMatcher.js';
+import { computeApplicationStatus, safeJson, structuredExperienceProfile, todayIstDateStr } from './jobMatcher.js';
 import { streamsOf } from '../../public/assets/js/streams.js';
 
 export const BANNED_AI_PHRASES = [
@@ -231,12 +231,8 @@ export function validateAiSeoAgainstJob(aiSeo, job, { todayStr = todayIstDateStr
   }
 
   // Cross-check experience claims vs mandatory experience facts
-  const expText = `${job.experience_summary || ''}`;
-  const expMandatory = /\bminimum\s+[1-9]\d*\s+(?:year|month)|experience\s+(?:is\s+)?mandatory|freshers?\s+(?:are\s+)?not\b/i.test(expText) ||
-    Boolean(job.eligibility_rules?.some?.((r) => {
-      const rg = safeJson(r.rule_group_json, {});
-      return rg?.experience?.mandatory === true || Number(rg?.experience?.min_experience_months) > 0;
-    }));
+  const expProf = structuredExperienceProfile(job);
+  const expMandatory = expProf.mandatoryExperienced;
 
   const checkNarrative = (text, key) => {
     const val = cleanPlainText(text);
@@ -791,13 +787,9 @@ export function buildRelatedTaxonomyLinks(job) {
   if (/\bcivil\b/.test(branchHay)) add('/jobs/branch/civil-engineering', 'Civil Engineering Govt Jobs');
 
   const expHay = `${job.experience_summary || ''}`.toLowerCase();
-  const isMandatoryExp = /\bminimum\s+[1-9]\d*\s+(?:year|month)|experience\s+(?:is\s+)?mandatory|freshers?\s+(?:are\s+)?not\b/i.test(expHay) ||
-    Boolean(job.eligibility_rules?.some?.((r) => {
-      const rg = safeJson(r.rule_group_json, {});
-      return rg?.experience?.mandatory === true || Number(rg?.experience?.min_experience_months) > 0;
-    }));
-  if (isMandatoryExp) add('/jobs/experience/experienced', 'Experienced Govt Jobs');
-  else if (/\bfresher|no (?:prior )?experience\b/i.test(expHay)) add('/jobs/experience/freshers', 'Fresher Govt Jobs');
+  const expProf = structuredExperienceProfile(job);
+  if (expProf.mandatoryExperienced) add('/jobs/experience/experienced', 'Experienced Govt Jobs');
+  else if (expProf.fresherAllowed) add('/jobs/experience/freshers', 'Fresher Govt Jobs');
   if (/\bcyber\s?security|information security|incident response\b/i.test(branchHay + ' ' + expHay)) {
     add('/jobs/experience/cybersecurity', 'Cybersecurity Govt Jobs');
   }

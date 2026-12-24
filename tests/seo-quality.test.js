@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createAppServer } from '../scripts/dev-server.mjs';
 import { buildJobPostingSchema } from '../functions/_shared/structuredData.js';
 import { renderJobDetailSsrPage } from '../functions/_shared/ssr.js';
-import { filterJobsByQualification, filterJobsByState, todayIstDateStr } from '../functions/_shared/jobMatcher.js';
+import { filterJobsByCategory, filterJobsByExperience, filterJobsByQualification, filterJobsByState, enrichJobForSeo, todayIstDateStr } from '../functions/_shared/jobMatcher.js';
 import { safeAnalyticsPayload } from '../functions/_shared/analyticsPrivacy.js';
 import { onRequest as middleware } from '../functions/_middleware.js';
 import { createServer } from 'node:http';
@@ -207,4 +207,86 @@ test('every no-database sitemap URL returns a distinct indexable HTML page', asy
   assert.equal(search.headers.get('Cache-Control'), 'private, no-store');
   assert.equal(search.headers.get('X-Robots-Tag'), 'noindex, follow');
   assert.ok(!(await search.text()).includes('<title>Search Results for'));
+});
+
+test('fresher matching honors structured rules while rejecting experience-mandatory or restricted posts, and enrichJobForSeo handles empty locations_json', () => {
+  const today = todayIstDateStr();
+  const baseValid = {
+    publication_status: 'PUBLISHED',
+    indexable: true,
+    application_start_date: futureDate(-2),
+    application_end_date: futureDate(5),
+    published_at: futureDate(-2),
+    application_url: 'https://example.gov.in/apply',
+    official_source_url: 'https://example.gov.in/notice.pdf',
+    source_verified_at: futureDate(-1),
+    job_description: 'Official public recruitment notification.',
+    recruitment_scope: 'PSU',
+    organisation_name: 'Sample PSU',
+    organisation_state: 'All India',
+    locations_json: '[]',
+  };
+
+  // Empty locations_json falls back cleanly via organisation_state / scope for JobPosting schema
+  const emptyLocJob = enrichJobForSeo({ ...baseValid, job_id: 'J_LOC', slug: 'sample-psu-trainee-2026', job_title: 'Trainee Engineer' }, {}, today);
+  assert.deepEqual(emptyLocJob.locations_list, ['All India']);
+  const schema = buildJobPostingSchema(emptyLocJob);
+  assert.equal(schema?.['@type'], 'JobPosting');
+  assert.equal(schema?.jobLocation?.[0]?.address?.addressCountry, 'IN');
+
+  // Blank experience_summary + freshers_eligible: true matches freshers
+  const trueFresher = {
+    ...baseValid,
+    job_id: 'J_FRESH',
+    slug: 'nhpc-trainee-2026',
+    job_title: 'Trainee Engineer',
+    employment_type: 'Trainee',
+    experience_summary: '',
+    qualification_summary: 'BE or BTech in Mechanical Engineering with valid GATE score.',
+    eligibility_rules: [{ rule_group_json: JSON.stringify({ experience: { mandatory: false, freshers_eligible: true, min_experience_months: 0 } }) }],
+  };
+
+  // Stale freshers_eligible: true contradicted by qualification text / employment type must NOT leak into /freshers
+  const hiddenFiveYr = {
+    ...baseValid,
+    job_id: 'J_EXP5',
+    slug: 'npc-technical-assistant-2026',
+    job_title: 'Technical Assistant',
+    experience_summary: 'See the role requirements above.',
+    qualification_summary: 'Relevant bachelor degree with five years of qualifying paid experience after graduation.',
+    eligibility_rules: [{ rule_group_json: JSON.stringify({ experience: { mandatory: false, freshers_eligible: true, min_experience_months: 0, post_qualification_only: true } }) }],
+  };
+  const retiredAdvisor = {
+    ...baseValid,
+    job_id: 'J_RET',
+    slug: 'sbi-circle-advisor-2026',
+    job_title: 'Circle Advisor',
+    experience_summary: '',
+    qualification_summary: 'Retired Army Major General or Brigadier with qualifying service.',
+    eligibility_rules: [{ rule_group_json: JSON.stringify({ experience: { mandatory: false, freshers_eligible: true, min_experience_months: 0 } }) }],
+  };
+  const deputationPost = {
+    ...baseValid,
+    job_id: 'J_DEP',
+    slug: 'ippb-deputation-2026',
+    job_title: 'Assistant Manager',
+    employment_type: 'Deputation',
+    experience_summary: 'See the role requirements above.',
+    qualification_summary: 'Deputation for eligible serving staff only.',
+    eligibility_rules: [{ rule_group_json: JSON.stringify({ experience: { mandatory: false, freshers_eligible: true, min_experience_months: 0 } }) }],
+  };
+  const facultyVaryPost = {
+    ...baseValid,
+    job_id: 'J_FAC',
+    slug: 'nit-faculty-2026',
+    job_title: 'Faculty Recruitment',
+    employment_type: 'Mixed',
+    experience_summary: '',
+    qualification_summary: 'PhD in relevant area. Experience and credit points vary by faculty grade.',
+    eligibility_rules: [{ rule_group_json: JSON.stringify({ experience: { mandatory: false, freshers_eligible: true, min_experience_months: 0 } }) }],
+  };
+
+  const sample = [trueFresher, hiddenFiveYr, retiredAdvisor, deputationPost, facultyVaryPost];
+  assert.deepEqual(filterJobsByCategory(sample, 'freshers', today).map((j) => j.job_id), ['J_FRESH']);
+  assert.deepEqual(filterJobsByExperience(sample, 'freshers', today).map((j) => j.job_id), ['J_FRESH']);
 });

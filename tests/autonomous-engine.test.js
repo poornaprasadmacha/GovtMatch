@@ -22,7 +22,8 @@ import { sanitizePublicUrl, isPrivateOrUnsafeHost, detectPromptInjectionSignals,
 import { DEFAULT_RECRUITMENT_SOURCES, seedDefaultSources, claimDueSources, recordSourceRunAndRelease } from '../functions/_shared/automation/sourceRegistry.js';
 import { classifyLifecycleEvent, registerDiscoveredDocument, crawlSingleSource } from '../functions/_shared/automation/lifecycleMonitor.js';
 import { validateExtractionPayload } from '../functions/_shared/automation/validator.js';
-import { extractWithGemini, logAiUsage } from '../functions/_shared/automation/geminiService.js';
+import { extractWithGemini, getAutomationConfig, logAiUsage } from '../functions/_shared/automation/geminiService.js';
+import { runRuleBasedExtraction } from '../functions/_shared/automation/ruleExtractor.js';
 import { publishExtractedRecord } from '../functions/_shared/automation/publisher.js';
 import { recoverStuckJobs, claimPendingExtractionJobs, runAutonomousPipelineTick, dispatchTargetedAutomationPush } from '../functions/_shared/automation/pipeline.js';
 import { encryptPushToken } from '../functions/_shared/notificationProviders.js';
@@ -725,6 +726,29 @@ test('Scenarios 17-32: End-to-End Autonomous Engine, Gemini Validation, Deduplic
     const tick = await runAutonomousPipelineTick(env, { phase: 'retry', bypassEnabledCheck: true });
     assert.equal(tick.enabled, true);
     assert.equal((await executeRelationalAction(env, 'health')).database, 'neon');
+
+    // Verify corporate/financial/generic links are filtered and GEMINI_ENABLED=false is enforced
+    for (const junk of [
+      'Voting Results - Regulation 44(3)',
+      'Quarterly Results',
+      'Annual Results',
+      'assignment Results',
+      'Latest Result',
+      'RESULT परिणाम',
+      'Results Browse and view the archives of results. Open',
+      '26 Dec 2026 RESULT OF ADVT. NO:-D-1/E-1/2026, MEDICAL EDUCATION DEPARTMENT..',
+    ]) {
+      assert.equal(classifyLifecycleEvent(junk, 'https://powergrid.in/voting-results'), null, `Junk title must be rejected: ${junk}`);
+    }
+    const genericRule = runRuleBasedExtraction({
+      document: { document_type: 'UPDATE', event_type: 'Examination result', title: 'Latest Result' },
+      source: isroSource,
+      htmlOrText: 'Latest Result archive page',
+    });
+    assert.equal(genericRule.sufficient, false);
+    const pausedCfg = await getAutomationConfig({ ...env, GEMINI_ENABLED: 'false', AUTOMATION_ENABLED: 'false' });
+    assert.equal(pausedCfg.gemini_enabled, false);
+    assert.equal(pausedCfg.automation_enabled, false);
   } finally {
     Object.assign(neonConfig, previous);
     if (server) await server.stop().catch(() => {});
