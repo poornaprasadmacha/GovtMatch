@@ -88,10 +88,11 @@ export function parseListing(html, base, kind, limit = 25) {
     if (kind === 'discovery') {
       const freeJobAlert = /(^|\.)freejobalert\.com$/i.test(parsed.hostname) && /^\/articles\/[^/]+/i.test(parsed.pathname);
       const indGovtJobs = /^(?:www\.)?indgovtjobs\.in$/i.test(parsed.hostname) && /^\/\d{4}\/\d{2}\/[^/]+\.html$/i.test(parsed.pathname);
-      if (!freeJobAlert && !indGovtJobs) return;
+      const govtJobGuru = /^(?:www\.)?govtjobguru\.in$/i.test(parsed.hostname) && /^\/jobs\/[^/]+\/?$/i.test(parsed.pathname);
+      if (!freeJobAlert && !indGovtJobs && !govtJobGuru) return;
       if (indGovtJobs && (!/recruitment|vacanc|notification|advertis|exam|officer|assistant|engineer|apprentice|teacher|trainee|cadet|posts|constable|manager|admit|result|answer|schedule|corrigendum/i.test(parsed.pathname) ||
         /(?:govt|government|railway|bank|no-exam)-jobs\.html$/i.test(parsed.pathname))) return;
-      const title = indGovtJobs ? slugTitle(url) + (label.length > 3 ? ' · ' + label : '') :
+      const title = (indGovtJobs || govtJobGuru) ? slugTitle(url) + (label.length > 3 ? ' · ' + label : '') :
         label.length > 14 && !/^get details$/i.test(label) ? label : contextTitle(node) || slugTitle(url);
       const classified = classifyNotice(title, url);
       if (!classified) return;

@@ -66,6 +66,8 @@ Store reviewed vacancy groups under `category_vacancies_json.streams`. Count eac
 
 Use per-post age and experience rules (including min_experience_months) where verified. A preferred subject is not a compulsory qualification. Show Eligible or Not eligible only for confirmed decisions and leave uncertain badges blank. Keep personalised checks in authenticated, private, no-store responses, outside public HTML and snapshots.
 
+Do not collect, retain, or upload incomplete job notifications that lack an approved official source URL, official notification PDF URL, or official update URL. Delete drafts that fail validation due to unapproved hosts or have no official link.
+
 ## Admin notification imports
 
 Keep template fields, server validation and generated files in sync. Run `npm run build:import-templates` after changing the fields. Imports create drafts and never overwrite or publish existing notices. See [NOTIFICATION_IMPORT.md](NOTIFICATION_IMPORT.md).

@@ -4,6 +4,7 @@ const entries = `
 freejobalert|FreeJobAlert latest notifications|https://www.freejobalert.com/latest-notifications/|board
 freejobalert-sarkari|FreeJobAlert Sarkari jobs|https://www.freejobalert.com/sarkarijob/|board
 indgovtjobs|IndGovtJobs latest government jobs|https://www.indgovtjobs.in/2015/10/Government-Jobs.html|board
+govtjobguru|GovtJobGuru latest government jobs|https://govtjobguru.in/government-jobs-openings/|board
 india-jobs|National Portal of India jobs directory|https://www.india.gov.in/category/jobs|directory
 employment-news|Employment News|https://employmentnews.gov.in/newemp/AllJobs.aspx|directory
 ncs|National Career Service|https://www.ncs.gov.in/|directory
@@ -144,5 +145,6 @@ export function isOfficialHost(hostname) {
 export function isAllowedHost(hostname) {
   const host = hostname.toLowerCase();
   return isOfficialHost(host) || ['www.freejobalert.com', 'freejobalert.com',
-    'www.indgovtjobs.in', 'indgovtjobs.in'].includes(host);
+    'www.indgovtjobs.in', 'indgovtjobs.in',
+    'www.govtjobguru.in', 'govtjobguru.in'].includes(host);
 }
