@@ -645,10 +645,26 @@ export function renderJobsTableMarkup(jobs = [], options = {}) {
     const pubDate = clean(job.published_at || job.application_start_date).slice(0, 10);
     const isNew = Boolean(pubDate && /^\d{4}-\d\d-\d\d$/.test(pubDate) && pubDate >= threeDaysAgo && job.computed_application_status !== 'CLOSED');
     const eligStatus = job.eligibility_status || job.eligibility?.overall_status || null;
-    const eligHtml = renderEligibilityFn ? renderEligibilityFn(eligStatus) : (
+    const unlockQuestions = job.unlock_questions || [];
+    const eligHtml = renderEligibilityFn ? renderEligibilityFn(eligStatus, unlockQuestions) : (
       eligStatus === 'ELIGIBLE' ? '<span class="job-item__elig job-item__elig--pass">Eligible</span>' :
       eligStatus === 'NOT_ELIGIBLE' ? '<span class="job-item__elig job-item__elig--fail">Not eligible</span>' : ''
     );
+    const unlockPromptsHtml = unlockQuestions.length > 0
+      ? unlockQuestions.map(q => {
+          const target = q.target || 'profile';
+          const prompt = q.prompt || 'Update your profile';
+          const inputType = q.input_type || 'text';
+          const field = q.field || '';
+          let linkHref = '/onboarding';
+          if (field === 'age' || field === 'date_of_birth') linkHref = '/onboarding?step=0';
+          else if (field === 'education' || field === 'qualification' || field === 'study_mode') linkHref = '/onboarding?step=1';
+          else if (field.startsWith('experience') || field === 'employment') linkHref = '/onboarding?step=2';
+          else if (field === 'amie_enrolment_date') linkHref = '/onboarding?step=1';
+          else if (field === 'color_blindness') linkHref = '/onboarding?step=0';
+          else if (field === 'ap_ts_local_zone') linkHref = '/onboarding';
+          return `<a href="${esc(linkHref)}" class="job-item__unlock-link" data-field="${esc(field)}" title="${esc(prompt)}"><span class="job-item__unlock-text">Small tweak →</span></a>`;
+        }).join('') : '';
     const reasonsHtml = renderReasonsFn ? renderReasonsFn(job) : '';
     const saved = isSavedFn(job);
     const saveBtnHtml = showSave && bookmarkHtmlFn ? bookmarkHtmlFn(job, saved) : '';
@@ -666,6 +682,7 @@ export function renderJobsTableMarkup(jobs = [], options = {}) {
           ${seats ? `<span class="job-item__sep" aria-hidden="true">&middot;</span><span class="job-item__posts">${esc(seats)} ${seats === '1' ? 'post' : 'posts'}</span>` : ''}
           ${isNew ? '<span class="job-item__new">New</span>' : ''}
           ${eligHtml}
+          ${unlockPromptsHtml}
         </div>
         <div class="job-item__title-wrap">
           <a href="${esc(href)}" class="job-item__title-link job-card-link">${esc(postTitle)}</a>

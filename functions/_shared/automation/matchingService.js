@@ -7,6 +7,7 @@
 import { sqlOne, sqlQuery } from '../databaseClient.js';
 import { evaluateCandidateForJob, OVERALL_STATUS } from '../eligibility.js';
 import { todayIstDateStr } from '../jobMatcher.js';
+import { scoreStage2Relevance } from '../payNormalization.js';
 
 function parseJson(val, fallback) {
   if (val === null || val === undefined || val === '') return fallback;
@@ -37,20 +38,35 @@ function normalizeCandidateProfile(row = {}) {
 export async function persistMatchResult(env, { userId, job, profileVersion = 1, evalResult }) {
   const matchId = `MTC_${userId}_${job.job_id}`.slice(0, 120);
   const expMonths = Number(evalResult.experience_calculation?.total_months || 0);
+
+  // Compute Stage 2 relevance score using persona-adaptive weights and pay progression normalization.
+  const stage2 = scoreStage2Relevance({
+    job,
+    profile: evalResult.applicable_category_relaxation,
+    qualifications: evalResult.rule_results || [],
+    experience: { total_months: expMonths },
+    overall_status: evalResult.overall_status,
+  });
+
   await sqlQuery(
     env,
     `INSERT INTO candidate_match_results (
        match_id, user_id, job_id, record_id, post_id, profile_version, rule_version,
-       overall_status, status_label, preference_matched, applicable_pathway,
+       stage1_verdict, stage2_relevance_score, score_breakdown_json,
+       unlock_questions_json, overall_status, status_label, preference_matched, applicable_pathway,
        applicable_category, applicable_vacancies_json, experience_months_calculated,
        satisfied_requirements_json, unsatisfied_requirements_json, missing_profile_info_json,
        explanation, result_json, recalculated_at
-     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14,$15::jsonb,$16::jsonb,$17::jsonb,$18,$19::jsonb,now())
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19::jsonb,$20::jsonb,$21::jsonb,$22,$23,$24::jsonb,now())
      ON CONFLICT (user_id, job_id) DO UPDATE SET
        record_id = EXCLUDED.record_id,
        post_id = EXCLUDED.post_id,
        profile_version = EXCLUDED.profile_version,
        rule_version = EXCLUDED.rule_version,
+       stage1_verdict = EXCLUDED.stage1_verdict,
+       stage2_relevance_score = EXCLUDED.stage2_relevance_score,
+       score_breakdown_json = EXCLUDED.score_breakdown_json,
+       unlock_questions_json = EXCLUDED.unlock_questions_json,
        overall_status = EXCLUDED.overall_status,
        status_label = EXCLUDED.status_label,
        preference_matched = EXCLUDED.preference_matched,
@@ -72,6 +88,10 @@ export async function persistMatchResult(env, { userId, job, profileVersion = 1,
       String(job.recruitment_post_id || ''),
       Number(profileVersion || 1),
       Number(evalResult.rule_version || 1),
+      JSON.stringify(evalResult.stage1_verdict || []),
+      Number(stage2.score || 0),
+      JSON.stringify(stage2.breakdown || {}),
+      JSON.stringify(evalResult.unlock_questions || []),
       evalResult.overall_status,
       String(evalResult.status_label || evalResult.overall_status),
       evalResult.preference_match?.matched !== false,

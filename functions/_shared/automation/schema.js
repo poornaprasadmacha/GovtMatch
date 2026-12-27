@@ -454,6 +454,13 @@ export const AUTOMATION_DDL = [
   )`,
   `CREATE INDEX IF NOT EXISTS idx_match_results_user ON candidate_match_results (user_id, overall_status, recalculated_at DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_match_results_job ON candidate_match_results (job_id, overall_status)`,
+  `ALTER TABLE candidate_match_results ADD COLUMN IF NOT EXISTS stage1_verdict TEXT NOT NULL DEFAULT 'ELIGIBLE'`,
+  `ALTER TABLE candidate_match_results ADD COLUMN IF NOT EXISTS stage2_relevance_score NUMERIC NOT NULL DEFAULT 0`,
+  `ALTER TABLE candidate_match_results ADD COLUMN IF NOT EXISTS score_breakdown_json JSONB NOT NULL DEFAULT '{}'::jsonb`,
+  `ALTER TABLE candidate_match_results ADD COLUMN IF NOT EXISTS unlock_questions_json JSONB NOT NULL DEFAULT '[]'::jsonb`,
+  `ALTER TABLE candidate_match_results ADD COLUMN IF NOT EXISTS almost_eligible_reasons_json JSONB NOT NULL DEFAULT '[]'::jsonb`,
+  `ALTER TABLE candidate_match_results ADD COLUMN IF NOT EXISTS failed_gates_json JSONB NOT NULL DEFAULT '[]'::jsonb`,
+  `CREATE INDEX IF NOT EXISTS idx_match_results_stage2 ON candidate_match_results (user_id, stage1_verdict, stage2_relevance_score DESC)`,
 
   // 17. Gemini AI usage, free-tier quota tracking & estimated cost monitoring (Section 11, 12, 14)
   `CREATE TABLE IF NOT EXISTS ai_usage_logs (

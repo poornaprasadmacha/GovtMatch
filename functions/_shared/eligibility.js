@@ -1,5 +1,19 @@
 import { streamsOf, matchStreams, experienceHint, durationLabel, inferExperienceSpec, inferAgeSpec } from '../../public/assets/js/streams.js';
 import { extractDepartmentalRestriction, candidateMatchesDepartment } from './departmental.js';
+import {
+  resolveEffectivePercentage,
+  truncatePercentage,
+  checkUpperAgeWithBoundary,
+  evaluateCategoryAndMigration,
+  computeNonCumulativeRelaxation,
+  evaluateQualificationStudyMode,
+  evaluateDeputationGate,
+  evaluateExServicemanGate,
+  evaluateMedicalAndPhysicalGate,
+  evaluateZonalAndStateQuotaGate,
+  evaluateJudiciaryAndNetGate,
+  evaluatePsuLateralGate,
+} from './specializedRules.js';
 /**
  * GovtMatch by CEERAS - Deterministic Rule-Based Eligibility Engine
  *
@@ -608,9 +622,8 @@ function matchSingleQualification(qual, req, profile = {}, job = {}) {
     reasons.push(`Exact completion date missing; verify it is on or before ${req.completion_cutoff_date}.`);
   }
 
-  // Minimum percentage / marks (no automatic CGPA -> % formula!). A candidate
-  // may match more than one concession (for example SC + PwBD), so apply the
-  // lowest explicitly configured applicable threshold.
+  // Minimum percentage / marks (TC-06: strict percentage truncation +
+  // RBI CGPA fallback). Apply lowest explicitly configured applicable threshold.
   const categoryThresholds = req.min_percentage_by_category && typeof req.min_percentage_by_category === 'object'
     ? req.min_percentage_by_category
     : {};
@@ -640,10 +653,13 @@ function matchSingleQualification(qual, req, profile = {}, job = {}) {
       if (pct < minPct) {
         return { matched: false, reason: `Percentage ${pct}% is below required minimum ${minPct}%.` };
       }
+      // Percentage provided and meets minimum - passes without verification
     } else if (qual.cgpa !== undefined && qual.cgpa !== null && qual.cgpa !== '') {
+      // CGPA provided without official percentage - require verification per TC-06
       needsVerification = true;
       reasons.push(`CGPA (${qual.cgpa}/${qual.cgpa_scale || '?'}) provided without official percentage; verify equivalent >= ${minPct}% using your university conversion rule.`);
     } else {
+      // Marks/percentage missing entirely
       needsVerification = true;
       reasons.push(`Marks/percentage missing; minimum ${minPct}% required.`);
     }
@@ -1112,19 +1128,41 @@ export function evaluateExperience(experiences, qualifications, expReq = {}, pro
   }
 
   if (minMonths <= 0 && components.length === 0) {
-    return {
-      criterion: 'Experience',
-      status: COND_STATUS.PASSED,
-      reason: 'Freshers are eligible (no prior work experience required).',
-      calculation: { total_months: 0, post_qualification_months: 0, excluded_records: [], component_results: [], cutoff_date: expReq.cutoff_date || null },
-    };
+    // If the rules EXPLICITLY configured min_experience_months (even 0), that is
+    // authoritative: 0 means freshers pass. Only when the requirement was never
+    // configured do we check the notice text for an implicit experience requirement.
+    const explicitlyConfigured = expReq.min_experience_months !== undefined && expReq.min_experience_months !== null;
+    const expSpec = inferExperienceSpec(job.experience_summary || job.qualification_summary || '');
+    if (!explicitlyConfigured && !expSpec.freshers_eligible) {
+      // Fall through to normal evaluation below; if no experience is provided
+      // the code below returns MISSING_INFO, and if experience is provided it
+      // will be evaluated and reported for transparency.
+    } else {
+      return {
+        criterion: 'Experience',
+        status: COND_STATUS.PASSED,
+        reason: 'Freshers are eligible (no prior work experience required).',
+        calculation: { total_months: 0, post_qualification_months: 0, excluded_records: [], component_results: [], cutoff_date: expReq.cutoff_date || null },
+      };
+    }
   }
 
   if (!experiences?.length) {
+    const requiredLabel = components.length
+      ? durationLabel(components[0].min_months)
+      : durationLabel(minMonths);
+    if (!requiredLabel || requiredLabel === '0 month') {
+      return {
+        criterion: 'Experience',
+        status: COND_STATUS.MISSING_INFO,
+        reason: 'This post requires work experience; add your employment history to verify.',
+        calculation: { total_months: 0, post_qualification_months: 0, excluded_records: [], component_results: [], cutoff_date: expReq.cutoff_date || null },
+      };
+    }
     return {
       criterion: 'Experience',
       status: COND_STATUS.MISSING_INFO,
-      reason: `${durationLabel(minMonths || components[0].min_months)} required. Add your work history.`,
+      reason: `${requiredLabel} required. Add your work history.`,
       calculation: { total_months: 0, post_qualification_months: 0, excluded_records: [], component_results: [], cutoff_date: expReq.cutoff_date || null },
     };
   }
@@ -1316,6 +1354,20 @@ function evaluateSingle({
   results.push(ageRes);
 
 
+  // Gate: TC-07 Deputation
+  const deputationRes = evaluateDeputationGate({ profile, govtEmployment: profile.govt_employment || [], job, ageObj: ageRes.age });
+  if (deputationRes) {
+    results.push({
+      criterion: 'Deputation',
+      status: deputationRes.status,
+      gate: deputationRes.gate,
+      reason: deputationRes.reason,
+      ...(deputationRes.deemed_graduate && { deemed_graduate: deputationRes.deemed_graduate }),
+      ...(deputationRes.unlock_question && { unlock_question: deputationRes.unlock_question }),
+    });
+  }
+
+
   const {matches,unknown} = matchStreams(streams,qualifications);
   const streamMatches = matches.map(({qualified:_qualified,...m})=>m);
   if (streams.length) {
@@ -1430,6 +1482,18 @@ function evaluateSingle({
     });
   }
 
+  // Gate: TC-08 Ex-Serviceman OM 1985/1994/2014 & 15-year Deemed Graduation
+  const esmRes = evaluateExServicemanGate({ profile, qualifications, job });
+  if (esmRes && esmRes.gate === 'ESM') {
+    results.push({
+      criterion: 'Ex-Serviceman',
+      status: esmRes.status,
+      reason: esmRes.reason,
+      deemed_graduate: esmRes.deemed_graduate,
+      ...(esmRes.unlock_question && { unlock_question: esmRes.unlock_question }),
+    });
+  }
+
   // 4. Domicile & Citizenship
   results.push(evaluateDomicileAndCitizenship(profile, job, ruleMeta));
 
@@ -1452,6 +1516,27 @@ function evaluateSingle({
         : disMatch.missing
           ? `Add your PwBD disability subcategory to verify suitability (${ruleMeta.disability_suitability.join(', ')}).`
           : `PwBD subcategory (${profile.disability_category}) is not listed among eligible categories (${ruleMeta.disability_suitability.join(', ')}).`,
+    });
+  }
+  const medicalRes = evaluateMedicalAndPhysicalGate({ profile, job, ruleMeta });
+  if (medicalRes) {
+    results.push({
+      criterion: 'Medical & Physical',
+      status: medicalRes.status,
+      gate: medicalRes.gate,
+      reason: medicalRes.reason,
+      ...(medicalRes.unlock_question && { unlock_question: medicalRes.unlock_question }),
+    });
+  }
+  const zonalRes = evaluateZonalAndStateQuotaGate({ profile, job, ruleMeta });
+  if (zonalRes) {
+    results.push({
+      criterion: 'Zonal & State Quota',
+      status: zonalRes.status,
+      gate: zonalRes.gate,
+      non_local_5pct_only: zonalRes.non_local_5pct_only,
+      reason: zonalRes.reason,
+      ...(zonalRes.unlock_question && { unlock_question: zonalRes.unlock_question }),
     });
   }
   if (ruleMeta.gender_restriction && !/^(all|any)$/i.test(ruleMeta.gender_restriction)) {
@@ -1488,6 +1573,31 @@ function evaluateSingle({
     } else {
       results.push({ criterion: 'GATE Qualification', status: COND_STATUS.PASSED, reason: `GATE score (${gateCert.paper || 'verified'}) meets requirement.` });
     }
+  }
+
+  // Gate: TC-11 Judiciary Bhumika Trust temporal switch & UGC-NET Category 3
+  const judRes = evaluateJudiciaryAndNetGate({ certifications, experience, job, todayDateStr: job.age_cutoff_date || job.last_date_to_apply || '', ruleMeta });
+  if (judRes) {
+    results.push({
+      criterion: judRes.gate === 'UGC_NET' ? 'UGC-NET Eligibility' : 'Judiciary Eligibility',
+      status: judRes.status,
+      gate: judRes.gate,
+      reason: judRes.reason,
+      ...(judRes.unlock_question && { unlock_question: judRes.unlock_question }),
+    });
+  }
+
+  // Gate: TC-12 PSU Lateral Dual-Track
+  const psuRes = evaluatePsuLateralGate({ experience, ruleMeta });
+  if (psuRes) {
+    results.push({
+      criterion: 'PSU Lateral',
+      status: psuRes.status,
+      gate: psuRes.gate,
+      reason: psuRes.reason,
+      ...(psuRes.almost_eligible !== undefined && { almost_eligible: psuRes.almost_eligible }),
+      ...(psuRes.unlock_question && { unlock_question: psuRes.unlock_question }),
+    });
   }
 
   // Aggregate Overall Status (strictly deterministic)
@@ -1546,6 +1656,10 @@ function evaluateSingle({
     explanation: failedConditions[0]?.reason || manualVerification[0]?.reason || missingInfo[0]?.reason || passedConditions.map((p) => p.reason).slice(0, 2).join(' · '),
     rule_version: job.eligibility_rule_version || primaryRule?.rule_version || 1,
     evaluated_at: new Date().toISOString(),
+    unlock_questions: results.filter((r) => r.unlock_question).map((r) => r.unlock_question) || [],
+    stage1_verdict: results.map((r) => r.status).filter((s) => s !== COND_STATUS.PASSED && s !== COND_STATUS.FAILED) || [],
+    stage2_relevance_score: 0,
+    stage2_score_breakdown: {}
   };
 }
 

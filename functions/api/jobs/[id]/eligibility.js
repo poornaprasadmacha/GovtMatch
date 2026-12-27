@@ -43,6 +43,8 @@ export async function onRequestGet({ request, env, params }) {
         job_id: job.job_id,
         overall_status: evalRes.overall_status,
         stream_matches: evalRes.stream_matches,
+        unlock_questions: evalRes.unlock_questions || [],
+        stage2_relevance_score: evalRes.stage2_relevance_score || 0,
         siblings:evalRes.siblings, posts: evalRes.posts, selected_post: evalRes.selected_post,
         preview_only: true,
         message: 'Upgrade to GovtMatch Premium (₹49/year) for full condition-by-condition eligibility explanations.',

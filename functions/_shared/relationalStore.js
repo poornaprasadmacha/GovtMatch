@@ -966,12 +966,13 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
     case 'getUserFullProfile': {
       const userId = actor.user_id;
       if (!userId) throw new Error('Authentication required.');
-      const [user, profile, qualRes, expRes, certRes, prefs, subscription] = await Promise.all([
+      const [user, profile, qualRes, expRes, certRes, govtEmpRes, prefs, subscription] = await Promise.all([
         sqlOne(env, 'SELECT * FROM users WHERE user_id = $1 LIMIT 1', [userId]),
         sqlOne(env, 'SELECT * FROM user_profiles WHERE user_id = $1 LIMIT 1', [userId]),
         sqlQuery(env, 'SELECT * FROM user_qualifications WHERE user_id = $1 ORDER BY created_at DESC', [userId]),
         sqlQuery(env, 'SELECT * FROM user_experience WHERE user_id = $1 ORDER BY start_date DESC', [userId]),
         sqlQuery(env, 'SELECT * FROM user_certifications WHERE user_id = $1 ORDER BY created_at DESC', [userId]),
+        sqlQuery(env, 'SELECT * FROM user_govt_employment WHERE user_id = $1 ORDER BY regular_service_start_date DESC', [userId]).catch(() => ({ rows: [] })),
         sqlOne(env, 'SELECT * FROM user_preferences WHERE user_id = $1 LIMIT 1', [userId]),
         getActiveOrLatestSubscription(env, userId),
       ]);
@@ -981,6 +982,7 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
         qualifications: qualRes.rows || [],
         experience: expRes.rows || [],
         certifications: certRes.rows || [],
+        govt_employment: govtEmpRes.rows || [],
         preferences: prefs,
         subscription,
       };
@@ -1007,13 +1009,40 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
         );
       }
 
+      const existing = await sqlOne(env, 'SELECT * FROM user_profiles WHERE user_id = $1 LIMIT 1', [userId]);
+      const pickStr = (key, fallback = '') => (payload[key] !== undefined ? String(payload[key] ?? '') : String(existing?.[key] ?? fallback));
+      const pickNum = (key, fallback = null) => {
+        if (payload[key] !== undefined) {
+          if (payload[key] === '' || payload[key] === null) return null;
+          const n = Number(payload[key]);
+          return Number.isFinite(n) ? n : fallback;
+        }
+        return existing?.[key] !== undefined && existing?.[key] !== null ? Number(existing[key]) : fallback;
+      };
+      const existingTier3 = parseJsonValue(existing?.tier3_details_json, {});
+      const incomingTier3 = payload.tier3_details !== undefined
+        ? (typeof payload.tier3_details === 'string' ? parseJsonValue(payload.tier3_details, {}) : (payload.tier3_details || {}))
+        : (payload.tier3_details_json !== undefined ? parseJsonValue(payload.tier3_details_json, {}) : null);
+      const mergedTier3 = incomingTier3 ? { ...existingTier3, ...incomingTier3 } : existingTier3;
+      const existingOther = parseJsonValue(existing?.other_conditions_json, {});
+      const mergedOther = payload.other_conditions !== undefined
+        ? { ...existingOther, ...(payload.other_conditions || {}) }
+        : existingOther;
+      const langs = payload.languages !== undefined
+        ? (Array.isArray(payload.languages) ? payload.languages : [])
+        : (payload.languages_json !== undefined ? parseJsonValue(payload.languages_json, []) : parseJsonValue(existing?.languages_json, []));
+
       const row = await sqlOne(
         env,
         `INSERT INTO user_profiles (
            profile_id, user_id, date_of_birth, gender, nationality, domicile_state,
            central_category, state_category, obc_ncl_status, ews_status, pwbd_status, disability_category,
-           ex_serviceman, government_employee, departmental_candidate, languages_json, other_conditions_json, profile_version, updated_at
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17,1,$18)
+           ex_serviceman, government_employee, departmental_candidate, languages_json, other_conditions_json,
+           substantive_pay_level, substantive_pay_scale_type, macp_pay_level, regular_service_start_date,
+           pwbd_percentage, pwbd_benchmark, lasik_surgery, lasik_date, color_blindness,
+           chest_unexpanded_cm, chest_expanded_cm, height_cm, ap_ts_local_zone, ap_ts_local_district,
+           study_mode_default, tier3_details_json, profile_version, updated_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33::jsonb,1,$34)
          ON CONFLICT (user_id) DO UPDATE SET
            date_of_birth = EXCLUDED.date_of_birth,
            gender = EXCLUDED.gender,
@@ -1030,27 +1059,59 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
            departmental_candidate = EXCLUDED.departmental_candidate,
            languages_json = EXCLUDED.languages_json,
            other_conditions_json = EXCLUDED.other_conditions_json,
+           substantive_pay_level = EXCLUDED.substantive_pay_level,
+           substantive_pay_scale_type = EXCLUDED.substantive_pay_scale_type,
+           macp_pay_level = EXCLUDED.macp_pay_level,
+           regular_service_start_date = EXCLUDED.regular_service_start_date,
+           pwbd_percentage = EXCLUDED.pwbd_percentage,
+           pwbd_benchmark = EXCLUDED.pwbd_benchmark,
+           lasik_surgery = EXCLUDED.lasik_surgery,
+           lasik_date = EXCLUDED.lasik_date,
+           color_blindness = EXCLUDED.color_blindness,
+           chest_unexpanded_cm = EXCLUDED.chest_unexpanded_cm,
+           chest_expanded_cm = EXCLUDED.chest_expanded_cm,
+           height_cm = EXCLUDED.height_cm,
+           ap_ts_local_zone = EXCLUDED.ap_ts_local_zone,
+           ap_ts_local_district = EXCLUDED.ap_ts_local_district,
+           study_mode_default = EXCLUDED.study_mode_default,
+           tier3_details_json = EXCLUDED.tier3_details_json,
            profile_version = user_profiles.profile_version + 1,
            updated_at = EXCLUDED.updated_at
          RETURNING *`,
         [
           genId('PRF'),
           userId,
-          String(payload.date_of_birth || ''),
-          String(payload.gender || ''),
-          String(payload.nationality || 'Indian'),
-          String(payload.domicile_state || ''),
-          String(payload.central_category || ''),
-          String(payload.state_category || ''),
-          String(payload.obc_ncl_status || ''),
-          String(payload.ews_status || ''),
-          String(payload.pwbd_status || 'NO'),
-          String(payload.disability_category || ''),
-          String(payload.ex_serviceman || 'NO'),
-          String(payload.government_employee || 'NO'),
-          String(payload.departmental_candidate || 'NO'),
-          JSON.stringify(Array.isArray(payload.languages) ? payload.languages : parseJsonValue(payload.languages_json, [])),
-          JSON.stringify(payload.other_conditions || {}),
+          pickStr('date_of_birth', ''),
+          pickStr('gender', ''),
+          pickStr('nationality', 'Indian'),
+          pickStr('domicile_state', ''),
+          pickStr('central_category', ''),
+          pickStr('state_category', ''),
+          pickStr('obc_ncl_status', ''),
+          pickStr('ews_status', ''),
+          pickStr('pwbd_status', 'NO'),
+          pickStr('disability_category', ''),
+          pickStr('ex_serviceman', 'NO'),
+          pickStr('government_employee', 'NO'),
+          pickStr('departmental_candidate', 'NO'),
+          JSON.stringify(langs),
+          JSON.stringify(mergedOther),
+          pickStr('substantive_pay_level', ''),
+          pickStr('substantive_pay_scale_type', ''),
+          pickStr('macp_pay_level', ''),
+          pickStr('regular_service_start_date', ''),
+          pickNum('pwbd_percentage', 0) ?? 0,
+          payload.pwbd_benchmark !== undefined ? Boolean(payload.pwbd_benchmark) : Boolean(existing?.pwbd_benchmark),
+          pickStr('lasik_surgery', 'NO'),
+          pickStr('lasik_date', ''),
+          pickStr('color_blindness', 'NO'),
+          pickNum('chest_unexpanded_cm', null),
+          pickNum('chest_expanded_cm', null),
+          pickNum('height_cm', null),
+          pickStr('ap_ts_local_zone', ''),
+          pickStr('ap_ts_local_district', ''),
+          pickStr('study_mode_default', 'Full-time Regular'),
+          JSON.stringify(mergedTier3),
           now,
         ]
       );
@@ -1062,6 +1123,11 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
       const now = nowIso();
       const id = payload.qualification_id ? String(payload.qualification_id) : genId('QUL');
       const subjectsJson = JSON.stringify(Array.isArray(payload.subjects) ? payload.subjects : parseJsonValue(payload.subjects_json, []));
+      const ugcDeemedApproved = payload.ugc_deemed_approved !== undefined ? Boolean(payload.ugc_deemed_approved) : true;
+      const aicteApproved = payload.aicte_approved !== undefined ? Boolean(payload.aicte_approved) : true;
+      const amieDate = String(payload.amie_enrolment_date || '');
+      const pctTrunc = payload.percentage_truncated !== undefined && payload.percentage_truncated !== '' && payload.percentage_truncated !== null ? Number(payload.percentage_truncated) : null;
+      const convFactor = payload.university_conversion_factor !== undefined && payload.university_conversion_factor !== '' && payload.university_conversion_factor !== null ? Number(payload.university_conversion_factor) : null;
       if (payload.qualification_id) {
         const res = await sqlOne(
           env,
@@ -1069,8 +1135,10 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
              qualification_type=$1, degree_name=$2, specialisation=$3, institution=$4,
              completion_status=$5, passing_year=$6, completion_date=$7, percentage=$8,
              cgpa=$9, cgpa_scale=$10, study_mode=$11, recognition_status=$12,
-             subjects_json=$13::jsonb, accreditation=$14, final_year_expected_date=$15, updated_at=$16
-           WHERE qualification_id=$17 AND user_id=$18 RETURNING *`,
+             subjects_json=$13::jsonb, accreditation=$14, final_year_expected_date=$15,
+             ugc_deemed_approved=$16, aicte_approved=$17, amie_enrolment_date=$18,
+             percentage_truncated=$19, university_conversion_factor=$20, updated_at=$21
+           WHERE qualification_id=$22 AND user_id=$23 RETURNING *`,
           [
             String(payload.qualification_type || ''), String(payload.degree_name || ''),
             String(payload.specialisation || ''), String(payload.institution || ''),
@@ -1079,6 +1147,7 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
             String(payload.cgpa ?? ''), String(payload.cgpa_scale ?? ''),
             String(payload.study_mode || 'Full-time'), String(payload.recognition_status || 'Recognised'),
             subjectsJson, String(payload.accreditation || ''), String(payload.final_year_expected_date || ''),
+            ugcDeemedApproved, aicteApproved, amieDate, pctTrunc, convFactor,
             now, id, userId,
           ]
         );
@@ -1090,8 +1159,10 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
         `INSERT INTO user_qualifications (
            qualification_id, user_id, qualification_type, degree_name, specialisation, institution,
            completion_status, passing_year, completion_date, percentage, cgpa, cgpa_scale,
-           study_mode, recognition_status, subjects_json, accreditation, final_year_expected_date, created_at, updated_at
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::jsonb,$16,$17,$18,$18) RETURNING *`,
+           study_mode, recognition_status, subjects_json, accreditation, final_year_expected_date,
+           ugc_deemed_approved, aicte_approved, amie_enrolment_date, percentage_truncated, university_conversion_factor,
+           created_at, updated_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::jsonb,$16,$17,$18,$19,$20,$21,$22,$23,$23) RETURNING *`,
         [
           id, userId, String(payload.qualification_type || ''), String(payload.degree_name || ''),
           String(payload.specialisation || ''), String(payload.institution || ''),
@@ -1099,7 +1170,8 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
           String(payload.completion_date || ''), String(payload.percentage ?? ''),
           String(payload.cgpa ?? ''), String(payload.cgpa_scale ?? ''),
           String(payload.study_mode || 'Full-time'), String(payload.recognition_status || 'Recognised'),
-          subjectsJson, String(payload.accreditation || ''), String(payload.final_year_expected_date || ''), now,
+          subjectsJson, String(payload.accreditation || ''), String(payload.final_year_expected_date || ''),
+          ugcDeemedApproved, aicteApproved, amieDate, pctTrunc, convFactor, now,
         ]
       );
     }
@@ -1121,6 +1193,9 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
       const empType = String(payload.employment_type || 'Regular');
       const domainsJson = JSON.stringify(Array.isArray(payload.experience_domains) ? payload.experience_domains : parseJsonValue(payload.experience_domains_json, []));
       const skillsJson = JSON.stringify(Array.isArray(payload.skills) ? payload.skills : parseJsonValue(payload.skills_json, []));
+      const turnoverCr = payload.company_turnover_cr !== undefined && payload.company_turnover_cr !== '' && payload.company_turnover_cr !== null ? Number(payload.company_turnover_cr) : null;
+      const annualCtcPaise = payload.annual_ctc_paise !== undefined && payload.annual_ctc_paise !== '' && payload.annual_ctc_paise !== null ? Number(payload.annual_ctc_paise) : null;
+      const isFeederGrade = Boolean(payload.is_feeder_grade);
       if (payload.experience_id) {
         const res = await sqlOne(
           env,
@@ -1129,8 +1204,9 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
              experience_domain=$5, industry=$6, experience_domains_json=$7::jsonb, skills_json=$8::jsonb,
              pay_scale=$9, grade=$10, supervisory_experience=$11, managerial_experience=$12,
              teaching_experience=$13, research_experience=$14, full_time=$15, experience_certificate_available=$16,
-             start_date=$17, end_date=$18, currently_working=$19, description=$20, updated_at=$21
-           WHERE experience_id=$22 AND user_id=$23 RETURNING *`,
+             start_date=$17, end_date=$18, currently_working=$19, description=$20,
+             company_turnover_cr=$21, annual_ctc_paise=$22, is_feeder_grade=$23, updated_at=$24
+           WHERE experience_id=$25 AND user_id=$26 RETURNING *`,
           [
             String(payload.organisation || ''), String(payload.designation || ''),
             String(payload.employment_sector || ''), empType,
@@ -1140,7 +1216,8 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
             Boolean(payload.teaching_experience), Boolean(payload.research_experience),
             payload.full_time !== false, Boolean(payload.experience_certificate_available),
             String(payload.start_date || ''), String(payload.end_date || ''),
-            Boolean(payload.currently_working), String(payload.description || ''), now, id, userId,
+            Boolean(payload.currently_working), String(payload.description || ''),
+            turnoverCr, annualCtcPaise, isFeederGrade, now, id, userId,
           ]
         );
         if (!res) throw new Error('Experience record not found.');
@@ -1153,8 +1230,8 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
            experience_domain, industry, experience_domains_json, skills_json, pay_scale, grade,
            supervisory_experience, managerial_experience, teaching_experience, research_experience,
            full_time, experience_certificate_available, start_date, end_date, currently_working,
-           description, created_at, updated_at
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10::jsonb,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$23) RETURNING *`,
+           description, company_turnover_cr, annual_ctc_paise, is_feeder_grade, created_at, updated_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10::jsonb,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$26) RETURNING *`,
         [
           id, userId, String(payload.organisation || ''), String(payload.designation || ''),
           String(payload.employment_sector || ''), empType,
@@ -1164,7 +1241,8 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
           Boolean(payload.teaching_experience), Boolean(payload.research_experience),
           payload.full_time !== false, Boolean(payload.experience_certificate_available),
           String(payload.start_date || ''), String(payload.end_date || ''),
-          Boolean(payload.currently_working), String(payload.description || ''), now,
+          Boolean(payload.currently_working), String(payload.description || ''),
+          turnoverCr, annualCtcPaise, isFeederGrade, now,
         ]
       );
     }
@@ -1183,12 +1261,17 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
       const userId = actor.user_id;
       const now = nowIso();
       const id = payload.certification_id ? String(payload.certification_id) : genId('CRT');
+      const gateScore = payload.gate_score !== undefined && payload.gate_score !== '' && payload.gate_score !== null ? Number(payload.gate_score) : null;
+      const gateMarks = payload.gate_marks !== undefined && payload.gate_marks !== '' && payload.gate_marks !== null ? Number(payload.gate_marks) : null;
+      const gateAir = payload.gate_all_india_rank !== undefined && payload.gate_all_india_rank !== '' && payload.gate_all_india_rank !== null ? Number(payload.gate_all_india_rank) : null;
       return sqlOne(
         env,
         `INSERT INTO user_certifications (
            certification_id, user_id, certification_type, certification_name, score, paper,
-           examination_year, issue_date, expiry_date, metadata_json, created_at, updated_at
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11)
+           examination_year, issue_date, expiry_date, metadata_json,
+           registration_council, registration_number, registration_valid_until,
+           gate_score, gate_marks, gate_all_india_rank, ugc_net_category, created_at, updated_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$18)
          ON CONFLICT (certification_id) DO UPDATE SET
            certification_type=EXCLUDED.certification_type,
            certification_name=EXCLUDED.certification_name,
@@ -1198,6 +1281,13 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
            issue_date=EXCLUDED.issue_date,
            expiry_date=EXCLUDED.expiry_date,
            metadata_json=EXCLUDED.metadata_json,
+           registration_council=EXCLUDED.registration_council,
+           registration_number=EXCLUDED.registration_number,
+           registration_valid_until=EXCLUDED.registration_valid_until,
+           gate_score=EXCLUDED.gate_score,
+           gate_marks=EXCLUDED.gate_marks,
+           gate_all_india_rank=EXCLUDED.gate_all_india_rank,
+           ugc_net_category=EXCLUDED.ugc_net_category,
            updated_at=EXCLUDED.updated_at
          RETURNING *`,
         [
@@ -1205,6 +1295,9 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
           String(payload.score ?? ''), String(payload.paper || ''), String(payload.examination_year || ''),
           String(payload.issue_date || ''), String(payload.expiry_date || ''),
           typeof payload.metadata_json === 'string' ? payload.metadata_json : JSON.stringify(payload.metadata || {}),
+          String(payload.registration_council || ''), String(payload.registration_number || ''),
+          String(payload.registration_valid_until || ''),
+          gateScore, gateMarks, gateAir, String(payload.ugc_net_category || ''),
           now,
         ]
       );
@@ -1217,6 +1310,69 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
         [String(payload.certification_id || ''), actor.user_id]
       );
       if (r.rowCount === 0) throw new Error('Certification record not found.');
+      return { deleted: true };
+    }
+
+    case 'upsertGovtEmployment': {
+      const userId = actor.user_id;
+      const now = nowIso();
+      const id = payload.govt_emp_id ? String(payload.govt_emp_id) : genId('GEMP');
+      return sqlOne(
+        env,
+        `INSERT INTO user_govt_employment (
+           govt_emp_id, user_id, employer_type, department_ministry, cadre_designation,
+           substantive_pay_level, substantive_pay_scale_type, macp_pay_level, service_nature,
+           regular_service_start_date, service_end_date, currently_serving, deputation_active,
+           parent_department, cooling_off_end_date, noc_available, disciplinary_cases_pending,
+           created_at, updated_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$18)
+         ON CONFLICT (govt_emp_id) DO UPDATE SET
+           employer_type=EXCLUDED.employer_type,
+           department_ministry=EXCLUDED.department_ministry,
+           cadre_designation=EXCLUDED.cadre_designation,
+           substantive_pay_level=EXCLUDED.substantive_pay_level,
+           substantive_pay_scale_type=EXCLUDED.substantive_pay_scale_type,
+           macp_pay_level=EXCLUDED.macp_pay_level,
+           service_nature=EXCLUDED.service_nature,
+           regular_service_start_date=EXCLUDED.regular_service_start_date,
+           service_end_date=EXCLUDED.service_end_date,
+           currently_serving=EXCLUDED.currently_serving,
+           deputation_active=EXCLUDED.deputation_active,
+           parent_department=EXCLUDED.parent_department,
+           cooling_off_end_date=EXCLUDED.cooling_off_end_date,
+           noc_available=EXCLUDED.noc_available,
+           disciplinary_cases_pending=EXCLUDED.disciplinary_cases_pending,
+           updated_at=EXCLUDED.updated_at
+         RETURNING *`,
+        [
+          id, userId,
+          String(payload.employer_type || 'CENTRAL_GOVT'),
+          String(payload.department_ministry || ''),
+          String(payload.cadre_designation || ''),
+          String(payload.substantive_pay_level || ''),
+          String(payload.substantive_pay_scale_type || '7TH_CPC_CDA'),
+          String(payload.macp_pay_level || ''),
+          String(payload.service_nature || 'REGULAR'),
+          String(payload.regular_service_start_date || ''),
+          String(payload.service_end_date || ''),
+          payload.currently_serving !== false,
+          Boolean(payload.deputation_active),
+          String(payload.parent_department || ''),
+          String(payload.cooling_off_end_date || ''),
+          Boolean(payload.noc_available),
+          Boolean(payload.disciplinary_cases_pending),
+          now,
+        ]
+      );
+    }
+
+    case 'deleteGovtEmployment': {
+      const r = await sqlQuery(
+        env,
+        'DELETE FROM user_govt_employment WHERE govt_emp_id = $1 AND user_id = $2',
+        [String(payload.govt_emp_id || ''), actor.user_id]
+      );
+      if (r.rowCount === 0) throw new Error('Government employment record not found.');
       return { deleted: true };
     }
 
