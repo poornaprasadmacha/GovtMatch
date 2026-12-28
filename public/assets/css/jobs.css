@@ -27,7 +27,7 @@
   font-size: .8125rem;
   font-weight: 600;
 }
-#quick-chips-bar .filter-chip { min-height: 38px; }
+#quick-chips-bar .filter-chip { min-height: 28px; padding: 3px 10px; font-size: 0.78125rem; }
 #active-filters-bar { flex-wrap: wrap; max-width: 100%; }
 .active-filter-pill { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .jobs-layout > *, .notice-grid > *, .notice-related, .notice-panel { min-width: 0; }
@@ -72,9 +72,9 @@
 .notice-action-btn { width: 40px; height: 40px; min-width: 40px; min-height: 40px; padding: 0; border-radius: var(--radius-md); border: none; background: transparent; color: var(--navy); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background-color 160ms ease, color 160ms ease; }
 .bookmark-btn.notice-action-btn.is-saved,
 .bookmark-btn.notice-action-btn[aria-pressed="true"] { background-color: transparent; border: none; color: var(--primary); }
-.notice-page .notice-back:hover { background-color: rgba(2, 127, 129, 0.09); color: var(--primary-dark); }
+.notice-page .notice-back:hover { background-color: transparent; color: var(--primary); }
 @media (hover: hover) {
-  .notice-action-btn:hover { background-color: rgba(2, 127, 129, 0.08); color: var(--primary-dark); }
+  .notice-action-btn:hover { background-color: transparent; color: var(--primary); }
 }
 .notice-grid {
   display: grid;

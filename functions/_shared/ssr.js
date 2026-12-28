@@ -1,5 +1,5 @@
 import { renderStreams, streamsOf, vacancyTables, noticePosts } from '../../public/assets/js/streams.js';
-import { jobDisplayTitle, noticeFact, jobHighlights, jobPay, jobDate, updateLabel, renderJobsTableMarkup } from '../../public/assets/js/job-display.js';
+import { jobDisplayTitle, noticeFact, jobHighlights, jobPay, jobDate, updateLabel, renderJobsTableMarkup, renderStatusBadge } from '../../public/assets/js/job-display.js';
 /**
  * GovtMatch — Edge Server-Side Rendering (SSR) HTML & Structured Data Templates
  * Renders complete, crawlable HTML before JS executes while preserving existing UI/UX.
@@ -107,13 +107,7 @@ export function renderBreadcrumbs(items = []) {
 }
 
 export function renderStatusBadgeHtml(job) {
-  const status = job.computed_application_status;
-  if (status === 'CANCELLED') return '<span class="badge badge--error">Cancelled</span>';
-  if (status === 'ARCHIVED') return '<span class="badge">Archived</span>';
-  if (status === 'CLOSED') return '<span class="badge">Closed</span>';
-  if (status === 'OPENING_SOON') return '<span class="badge badge--info">Opening Soon</span>';
-  if (status === 'CLOSING_SOON') return '<span class="badge badge--warning">Closing Soon</span>';
-  return '<span class="badge badge--teal">Open</span>';
+  return renderStatusBadge(job, '', { esc: escapeHtml });
 }
 
 export function renderJobsTableHtml(jobs = [], { compact = false, ariaLabel = 'Government recruitment notifications' } = {}) {

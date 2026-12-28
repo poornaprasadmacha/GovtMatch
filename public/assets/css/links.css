@@ -15,8 +15,8 @@ p a:not(.btn), .prose-page li a, .answer-key-guide a, .answer-key-breadcrumb a {
 
 p a:not(.btn):hover, .prose-page li a:hover, .answer-key-guide a:hover,
 .answer-key-breadcrumb a:hover, .seo-breadcrumbs a:hover, .site-footer__list a:hover {
-  background-color: var(--primary-light);
-  border-radius: 4px;
+  background-color: transparent;
+  color: var(--primary);
 }
 
 .job-facts {

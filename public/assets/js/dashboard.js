@@ -109,9 +109,9 @@ export function renderDashboardWorkspace(d, { sessionUser = {}, now = Date.now()
       </div>
 
       <div class="dash-view-tabs" role="tablist" aria-label="Dashboard sections">
-        <button type="button" role="tab" class="dash-tab-btn is-active" aria-selected="true" data-dash-view="recommended">Recommended${recJobs.length ? ` (${esc(recJobs.length)})` : ''}</button>
-        <button type="button" role="tab" class="dash-tab-btn" aria-selected="false" data-dash-view="closing">Closing Soon${closingJobs.length ? ` (${esc(closingJobs.length)})` : ''}</button>
-        <button type="button" role="tab" class="dash-tab-btn" aria-selected="false" data-dash-view="updates">Updates${recentUpdates.length ? ` (${esc(recentUpdates.length)})` : ''}</button>
+        <button type="button" role="tab" class="dash-tab-btn is-active" aria-selected="true" data-dash-view="recommended">Recommended</button>
+        <button type="button" role="tab" class="dash-tab-btn" aria-selected="false" data-dash-view="closing">Closing Soon</button>
+        <button type="button" role="tab" class="dash-tab-btn" aria-selected="false" data-dash-view="updates">Updates</button>
       </div>
 
       <div class="dashboard-grid">
@@ -139,8 +139,8 @@ export function renderDashboardWorkspace(d, { sessionUser = {}, now = Date.now()
         <aside class="dash-aside">
           <section class="dash-activity-card">
             <div class="dash-aside-tabs" role="tablist" aria-label="Activity">
-              <button type="button" role="tab" class="dash-aside-tab${defaultAside === 'closing' ? ' is-active' : ''}" aria-selected="${defaultAside === 'closing' ? 'true' : 'false'}" data-dash-aside="closing">Closing Soon (${esc(closingJobs.length)})</button>
-              <button type="button" role="tab" class="dash-aside-tab${defaultAside === 'updates' ? ' is-active' : ''}" aria-selected="${defaultAside === 'updates' ? 'true' : 'false'}" data-dash-aside="updates">Updates (${esc(recentUpdates.length)})</button>
+              <button type="button" role="tab" class="dash-aside-tab${defaultAside === 'closing' ? ' is-active' : ''}" aria-selected="${defaultAside === 'closing' ? 'true' : 'false'}" data-dash-aside="closing">Closing Soon</button>
+              <button type="button" role="tab" class="dash-aside-tab${defaultAside === 'updates' ? ' is-active' : ''}" aria-selected="${defaultAside === 'updates' ? 'true' : 'false'}" data-dash-aside="updates">Updates</button>
             </div>
 
             <div class="dash-aside-panel" data-aside-panel="closing">

@@ -33,10 +33,16 @@
   transition: color 160ms ease, background-color 160ms ease;
 }
 
-.site-nav__link:hover,
+.site-nav__link:hover {
+  color: var(--primary);
+  background: transparent;
+  text-decoration: none;
+}
+
 .site-nav__link[aria-current="page"] {
   color: var(--primary);
-  background: var(--primary-light);
+  font-weight: 700;
+  background: transparent;
   text-decoration: none;
 }
 
@@ -314,9 +320,9 @@
 }
 
 .home-main .btn--ghost:hover:not(:disabled) {
-  background-color: #F8FCFC;
+  background-color: transparent;
   border-color: var(--primary);
-  color: var(--primary-dark);
+  color: var(--primary);
 }
 
 .home-main .grid-2 > .empty-state {

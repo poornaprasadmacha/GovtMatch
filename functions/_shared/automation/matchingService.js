@@ -57,7 +57,7 @@ export async function persistMatchResult(env, { userId, job, profileVersion = 1,
        applicable_category, applicable_vacancies_json, experience_months_calculated,
        satisfied_requirements_json, unsatisfied_requirements_json, missing_profile_info_json,
        explanation, result_json, recalculated_at
-     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19::jsonb,$20::jsonb,$21::jsonb,$22,$23,$24::jsonb,now())
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11::jsonb,$12,$13,$14,$15,$16,$17,$18,$19::jsonb,$20::jsonb,$21::jsonb,$22,$23::jsonb,now())
      ON CONFLICT (user_id, job_id) DO UPDATE SET
        record_id = EXCLUDED.record_id,
        post_id = EXCLUDED.post_id,
