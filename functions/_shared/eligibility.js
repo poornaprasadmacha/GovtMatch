@@ -1,12 +1,6 @@
 import { streamsOf, matchStreams, experienceHint, durationLabel, inferExperienceSpec, inferAgeSpec } from '../../public/assets/js/streams.js';
 import { extractDepartmentalRestriction, candidateMatchesDepartment } from './departmental.js';
 import {
-  resolveEffectivePercentage,
-  truncatePercentage,
-  checkUpperAgeWithBoundary,
-  evaluateCategoryAndMigration,
-  computeNonCumulativeRelaxation,
-  evaluateQualificationStudyMode,
   evaluateDeputationGate,
   evaluateExServicemanGate,
   evaluateMedicalAndPhysicalGate,

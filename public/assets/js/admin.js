@@ -764,6 +764,26 @@ async function renderJobPosts(root) {
         <button type="submit" class="btn btn--primary btn--sm">Save description</button>
       </form>
     </details>` : ''}
+    ${jobs.length ? `<details class="card" style="margin-top:16px;padding:16px;">
+      <summary>Application fee</summary>
+      <form id="job-fee-form" style="margin-top:12px;">
+        <div class="form-group"><label class="form-label" for="job-fee-id">Job post</label>
+          <select id="job-fee-id" class="form-control">${jobs.map((j) => `<option value="${esc(j.job_id)}">${esc(j.job_title)} (${esc(j.job_id)})</option>`).join('')}</select></div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label" for="job-fee-general">General / UR (₹)</label><input id="job-fee-general" type="number" min="0" class="form-control" placeholder="e.g. 500"></div>
+          <div class="form-group"><label class="form-label" for="job-fee-obc">OBC (₹)</label><input id="job-fee-obc" type="number" min="0" class="form-control" placeholder="e.g. 500"></div>
+          <div class="form-group"><label class="form-label" for="job-fee-ews">EWS (₹)</label><input id="job-fee-ews" type="number" min="0" class="form-control" placeholder="e.g. 500"></div>
+          <div class="form-group"><label class="form-label" for="job-fee-sc">SC (₹)</label><input id="job-fee-sc" type="number" min="0" class="form-control" placeholder="e.g. 0"></div>
+          <div class="form-group"><label class="form-label" for="job-fee-st">ST (₹)</label><input id="job-fee-st" type="number" min="0" class="form-control" placeholder="e.g. 0"></div>
+          <div class="form-group"><label class="form-label" for="job-fee-pwbd">PwBD (₹)</label><input id="job-fee-pwbd" type="number" min="0" class="form-control" placeholder="e.g. 0"></div>
+          <div class="form-group"><label class="form-label" for="job-fee-women">Women (₹)</label><input id="job-fee-women" type="number" min="0" class="form-control" placeholder="e.g. 0"></div>
+          <div class="form-group"><label class="form-label" for="job-fee-esm">Ex-Servicemen (₹)</label><input id="job-fee-esm" type="number" min="0" class="form-control" placeholder="e.g. 0"></div>
+        </div>
+        <div class="form-group"><label class="form-label" for="job-fee-exempt">Exemption / refund notes</label>
+          <input id="job-fee-exempt" type="text" class="form-control" maxlength="500" placeholder="Optional official fee exemption or refund condition"></div>
+        <button type="submit" class="btn btn--primary btn--sm">Save application fee</button>
+      </form>
+    </details>` : ''}
   `;
   const editor=root.querySelector('#edit-streams');
   if(editor) {
@@ -801,6 +821,40 @@ async function renderJobPosts(root) {
         const job = jobs.find((j) => j.job_id === select.value);
         if (job) job.job_description = input.value;
         showToast('Job description saved.', 'success');
+      } catch (error) {
+        showToast(error.message, 'error');
+      }
+    });
+  }
+  const feeForm = root.querySelector('#job-fee-form');
+  if (feeForm) {
+    const feeKeys = ['general', 'obc', 'ews', 'sc', 'st', 'pwbd', 'women', 'ex_servicemen'];
+    const feeInputs = Object.fromEntries(feeKeys.map((k) => [k, feeForm.querySelector('#job-fee-' + (k === 'ex_servicemen' ? 'esm' : k))]));
+    const feeSelect = feeForm.querySelector('#job-fee-id');
+    const exemptInput = feeForm.querySelector('#job-fee-exempt');
+    const loadFee = () => {
+      const job = jobs.find((j) => j.job_id === feeSelect.value);
+      const fee = safeJson(job?.application_fee_json, {}) || {};
+      for (const k of feeKeys) feeInputs[k].value = fee[k] ?? '';
+      exemptInput.value = fee.exemption_conditions || '';
+    };
+    feeSelect.addEventListener('change', loadFee);
+    loadFee();
+    feeForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const payload = {};
+      for (const k of feeKeys) {
+        const v = feeInputs[k].value.trim();
+        if (v !== '') payload[k] = Number(v);
+      }
+      if (exemptInput.value.trim()) payload.exemption_conditions = exemptInput.value.trim();
+      try {
+        await apiRequest('/api/admin/jobs/' + encodeURIComponent(feeSelect.value), {
+          method: 'PATCH', body: JSON.stringify({ application_fee_json: payload }),
+        });
+        const job = jobs.find((j) => j.job_id === feeSelect.value);
+        if (job) job.application_fee_json = JSON.stringify(payload);
+        showToast('Application fee saved.', 'success');
       } catch (error) {
         showToast(error.message, 'error');
       }

@@ -15,6 +15,13 @@ export async function onRequestPatch({ request, env, waitUntil, params }) {
     await refreshPublished(env,waitUntil,row=>row.job_id===params.id);
     return jsonResponse({data:result.data,message:'Streams saved.'});
   }
+  if (body && body.application_fee_json && typeof body.application_fee_json === 'object' && !Array.isArray(body.application_fee_json)) {
+    const result = await executeDbAction(env, 'updateJobApplicationFee', { job_id: params.id, application_fee_json: body.application_fee_json }, auth.actor);
+    if (!result.data) return jsonResponse({ error: 'NOT_FOUND', message: 'Job post not found.' }, 404);
+    await invalidatePublicJobsEdgeCache(request.url, result.data.slug);
+    await refreshPublished(env, waitUntil, row => row.job_id === params.id);
+    return jsonResponse({ data: result.data, message: 'Application fee saved.' });
+  }
   if (!body || typeof body.job_description !== 'string' || body.job_description.length > 12000) {
     return jsonResponse({ error: 'BAD_REQUEST', message: 'Enter a description of up to 12,000 characters.' }, 400);
   }

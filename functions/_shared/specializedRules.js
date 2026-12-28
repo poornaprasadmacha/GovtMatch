@@ -69,6 +69,7 @@ export function truncatePercentage(raw) {
 /**
  * TC-06: Resolve effective percentage using strict truncation + university conversion factor + RBI/UGC fallback.
  */
+/** @param {Record<string, any>} [qual] @param {Record<string, any>} [ruleMeta] */
 export function resolveEffectivePercentage(qual = {}, ruleMeta = {}) {
   if (qual.percentage_truncated !== undefined && qual.percentage_truncated !== null && qual.percentage_truncated !== '') {
     return { percentage: truncatePercentage(qual.percentage_truncated), source: 'TRUNCATED_STORED' };
@@ -120,6 +121,7 @@ export function checkUpperAgeWithBoundary(ageObj, effectiveMaxYears, boundaryMod
 /**
  * TC-02 & TC-03: Resolve effective category, zero-vacancy UR fallback & embargo, and inter-state migration stripping.
  */
+/** @param {Record<string, any>} [opts] */
 export function evaluateCategoryAndMigration({
   profile = {},
   job = {},
@@ -212,6 +214,7 @@ export function evaluateCategoryAndMigration({
 /**
  * TC-04: Non-cumulative age relaxation & PwBD unreserved identification.
  */
+/** @param {Record<string, any>} [opts] */
 export function computeNonCumulativeRelaxation({
   profile = {},
   effectiveCategory = 'UR',
@@ -267,7 +270,8 @@ export function computeNonCumulativeRelaxation({
 /**
  * TC-05: Distance / ODL / AICTE Working Professionals / AMIE (<= 2013-05-31) validity.
  */
-export function evaluateQualificationStudyMode(qual = {}, job = {}, ruleMeta = {}) {
+/** @param {Record<string, any>} [qual] @param {Record<string, any>} [_job] @param {Record<string, any>} [ruleMeta] */
+export function evaluateQualificationStudyMode(qual = {}, _job = {}, ruleMeta = {}) {
   const degree = String(qual.degree_name || '').toLowerCase();
   const studyMode = String(qual.study_mode || '').toLowerCase();
   const isEngineering = /\b(b\.?tech|b\.?e\.?|bachelor of engineering|bachelor of technology|m\.?tech|amie)\b/i.test(degree);
@@ -337,6 +341,7 @@ export function evaluateQualificationStudyMode(qual = {}, job = {}, ruleMeta = {
 /**
  * TC-07: Deputation Gate — feeder grade, MACP exclusion, 3-yr cooling-off, 56/58 age caps.
  */
+/** @param {Record<string, any>} [opts] */
 export function evaluateDeputationGate({ profile = {}, govtEmployment = [], job = {}, ageObj = null, ruleMeta = {} } = {}) {
   const title = `${job.job_title || ''} ${job.qualification_summary || ''}`;
   const isDeputation = Boolean(ruleMeta?.is_deputation) || /\bon\s+deputation\b/i.test(title);
@@ -406,7 +411,8 @@ export function evaluateDeputationGate({ profile = {}, govtEmployment = [], job 
 /**
  * TC-08: Ex-Servicemen OM 1985/1994/2014 & 15-year Deemed Graduation.
  */
-export function evaluateExServicemanGate({ profile = {}, qualifications = [], job = {} } = {}) {
+/** @param {Record<string, any>} [opts] */
+export function evaluateExServicemanGate({ profile = {}, qualifications = [], job: _job = {} } = {}) {
   if (String(profile.ex_serviceman || '').toUpperCase() !== 'YES') return null;
   const tier3 = typeof profile.tier3_details_json === 'string'
     ? (() => { try { return JSON.parse(profile.tier3_details_json); } catch { return {}; } })()
@@ -438,6 +444,7 @@ export function evaluateExServicemanGate({ profile = {}, qualifications = [], jo
 /**
  * TC-09: Railway IRMM Medical Matrix (LASIK, Color Blindness) & Physical Standards.
  */
+/** @param {Record<string, any>} [opts] */
 export function evaluateMedicalAndPhysicalGate({ profile = {}, job = {}, ruleMeta = {} } = {}) {
   const medicalStandard = String(ruleMeta?.medical_standard || '').toUpperCase();
   const combined = `${job.job_title || ''} ${job.additional_conditions || ''} ${job.qualification_summary || ''}`;
@@ -486,6 +493,7 @@ export function evaluateMedicalAndPhysicalGate({ profile = {}, job = {}, ruleMet
 /**
  * TC-10: AP/TS Presidential Order 2025 (95% local reservation) & Bihar 35% Women Domicile.
  */
+/** @param {Record<string, any>} [opts] */
 export function evaluateZonalAndStateQuotaGate({ profile = {}, job = {}, ruleMeta = {} } = {}) {
   const state = String(job.state || '').trim().toLowerCase();
   const scope = String(job.recruitment_scope || 'CENTRAL').toUpperCase();
@@ -522,6 +530,7 @@ export function evaluateZonalAndStateQuotaGate({ profile = {}, job = {}, ruleMet
 /**
  * TC-11: Judiciary Bhumika Trust temporal switch (2027-04-01) & UGC-NET Category 1/2/3.
  */
+/** @param {Record<string, any>} [opts] */
 export function evaluateJudiciaryAndNetGate({ certifications = [], experience = [], job = {}, todayDateStr = '', ruleMeta = {} } = {}) {
   const combined = `${job.job_title || ''} ${job.qualification_summary || ''}`;
   const isCivilJudge = /\b(civil\s*judge|judicial\s*magistrate|pcs-?j)\b/i.test(combined);
@@ -559,6 +568,7 @@ export function evaluateJudiciaryAndNetGate({ certifications = [], experience = 
 /**
  * TC-12: PSU Lateral Dual-Track (Turnover / CTC / Feeder Grade) & ALMOST_ELIGIBLE.
  */
+/** @param {Record<string, any>} [opts] */
 export function evaluatePsuLateralGate({ experience = [], ruleMeta = {} } = {}) {
   const minTurnoverCr = Number(ruleMeta?.min_company_turnover_cr || 0);
   const minCtcPaise = Number(ruleMeta?.min_annual_ctc_paise || 0);

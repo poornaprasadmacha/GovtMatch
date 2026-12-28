@@ -2203,6 +2203,22 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
       return row;
     }
 
+    case 'updateJobApplicationFee': {
+      const admin = await requireAdminActor(env, actor, false);
+      const id = String(payload.job_id || '');
+      if (!id || !payload.application_fee_json || typeof payload.application_fee_json !== 'object' || Array.isArray(payload.application_fee_json)) {
+        throw new Error('Invalid application fee payload.');
+      }
+      const feeJson = JSON.stringify(payload.application_fee_json);
+      if (feeJson.length > 4000) throw new Error('Application fee data is too large.');
+      const row = await sqlOne(env,
+        'UPDATE job_posts SET application_fee_json = $1, updated_at = $2 WHERE job_id = $3 RETURNING job_id, slug',
+        [feeJson, nowIso(), id]);
+      if (!row) return null;
+      await logAudit(env, admin.email, admin.admin_role, 'UPDATE_JOB_FEE', 'JOB', id);
+      return row;
+    }
+
     case 'upsertJobPost': {
       const admin = await requireAdminActor(env, actor, false);
       const now = nowIso();

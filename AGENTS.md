@@ -39,7 +39,7 @@ Read this file first. Reuse the existing theme and update this file when a lasti
 - Index useful state and qualification collections only when they have matching published jobs. Keep filtered searches and empty collections out of search.
 - Keep IndexNow discovery aligned with indexable public sitemap routes (static hubs, jobs, updates, calculators, organisations, guides, tools and active collections). Submit removals only for previously tracked URLs. Keep Google indexing separate and limited to eligible jobs. Share the public JobPosting checks between manual and scheduled Google submissions. Enable automatic Google submission only with GOOGLE_INDEXING_AUTO=true in production.
 - Keep candidate response links, scores, ranks, account and admin pages private and out of search. Enforce access controls and private, no-store caching for private data. Keep personal information out of metadata, analytics URLs and sitemaps.
-- Public static pages and the general response-sheet calculator must work without a database. Do not add Google Sheets or Apps Script. Use Neon PostgreSQL for new deployments and retain CockroachDB compatibility until an approved cutover. Only publish exam-specific calculators with a verified notice and a working supported sheet format.
+- Public static pages and the general response-sheet calculator must work without a database. Do not add Google Sheets or Apps Script. Use Neon PostgreSQL for deployments. Only publish exam-specific calculators with a verified notice and a working supported sheet format.
 
 ## Infrastructure and notifications
 

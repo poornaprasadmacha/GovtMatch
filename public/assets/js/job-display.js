@@ -64,6 +64,26 @@ export function jobPay(job) {
   return noticeFact(job.pay_level);
 }
 
+export function jobFee(job) {
+  let raw = job.application_fee_json;
+  if (typeof raw === 'string') {
+    try { raw = JSON.parse(raw); } catch { raw = null; }
+  }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return '';
+  const labels = {
+    general: 'Gen/UR', ur: 'UR', obc: 'OBC', ews: 'EWS',
+    sc: 'SC', st: 'ST', pwbd: 'PwBD', women: 'Women', ex_servicemen: 'ESM',
+  };
+  const entries = Object.entries(raw)
+    .filter(([key, val]) => key in labels && val !== null && val !== '' && typeof val !== 'object')
+    .map(([key, val]) => {
+      const n = Number(val);
+      return labels[key] + ' ' + (Number.isFinite(n) ? (n === 0 ? 'Nil' : '₹' + n.toLocaleString('en-IN')) : String(val));
+    });
+  if (!entries.length) return '';
+  return entries.slice(0, 3).join(' · ');
+}
+
 export function jobAge(job) {
   const min = Number(job.minimum_age), max = Number(job.maximum_age);
   if (min > 0 && max > 0) return `${min} to ${max} years`;
@@ -93,6 +113,8 @@ export function jobHighlights(job) {
 
 export function jobCardSummary(job, escape) {
   const facts = jobHighlights(job).slice(0, 2);
+  const fee = jobFee(job);
+  if (fee && facts.length < 3) facts.push(['credit-card', 'Fee', fee]);
   const qualification = noticeFact(job.qualification_summary);
   if (qualification && qualification.length <= 36 && facts.length < 3) facts.push(['file', '', qualification]);
   if (!facts.length) return '';
@@ -652,9 +674,7 @@ export function renderJobsTableMarkup(jobs = [], options = {}) {
     );
     const unlockPromptsHtml = unlockQuestions.length > 0
       ? unlockQuestions.map(q => {
-          const target = q.target || 'profile';
           const prompt = q.prompt || 'Update your profile';
-          const inputType = q.input_type || 'text';
           const field = q.field || '';
           let linkHref = '/onboarding';
           if (field === 'age' || field === 'date_of_birth') linkHref = '/onboarding?step=0';
