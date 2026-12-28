@@ -1555,10 +1555,24 @@ function evaluateSingle({
       });
     }
   }
-  if (ruleMeta.gate_required) {
+  const gateText = [
+    ...streams.flatMap((p) => [
+      p?.name,
+      p?.note,
+      ...(p?.routes || []).map((r) => [r.name, ...(r.degrees || []), ...(r.courses || []), ...(r.branches || [])].join(' ')),
+    ]),
+    job.qualification_summary,
+    job.additional_conditions,
+  ].filter(Boolean).join(' ');
+  const gateRequired = Boolean(ruleMeta.gate_required) || (
+    /\b(?:with\s+(?:valid\s+)?gate|valid\s+gate\s+score|gate\s+(?:qualified|mandatory|score\s+required))\b/i.test(gateText) &&
+    !/\b(?:without\s+gate|gate\s+(?:not\s+mandatory|optional|desirable|preferred)|prefer(?:red|ably).*gate)\b/i.test(gateText)
+  );
+  if (gateRequired) {
     const gateCert = (certifications || []).find((c) => /gate/i.test(String(c.certification_type || c.certification_name || '')));
     if (!gateCert) {
-      results.push({ criterion: 'GATE Qualification', status: certifications.length ? COND_STATUS.FAILED : COND_STATUS.MISSING_INFO, reason: 'Valid GATE score is mandatory.' });
+      const hasProfile = certifications.length > 0 || qualifications.length > 0;
+      results.push({ criterion: 'GATE Qualification', status: hasProfile ? COND_STATUS.FAILED : COND_STATUS.MISSING_INFO, reason: 'Valid GATE score is mandatory.' });
     } else if (Array.isArray(ruleMeta.gate_paper_codes) && ruleMeta.gate_paper_codes.length &&
       (!gateCert.paper || !ruleMeta.gate_paper_codes.map((p) => p.toLowerCase()).includes(String(gateCert.paper).trim().toLowerCase()))) {
       results.push({ criterion: 'GATE Qualification', status: COND_STATUS.FAILED, reason: `Requires GATE paper ${ruleMeta.gate_paper_codes.join('/')}; profile has ${gateCert.paper || 'unspecified'}.` });

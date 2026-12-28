@@ -5,7 +5,7 @@ export function hasPremium(user) {
 
 export function renderMembershipBadge(user) {
   return hasPremium(user)
-    ? '<span class="plan-label plan-label--active">Premium</span>'
+    ? '<span class="plan-label plan-label--active"><svg class="plan-label__crown" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm0 2h14v2H5v-2z"/></svg><span>Premium</span></span>'
     : '<span class="plan-label">Free</span>';
 }
 

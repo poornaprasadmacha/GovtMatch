@@ -216,12 +216,10 @@
 @media (hover: hover) {
   .job-item:hover {
     background: linear-gradient(135deg, #E2F4F2 0%, #F4FAFF 58%, #EBF3FF 100%);
-    border-left-color: var(--primary);
   }
 }
 .job-item.is-selected {
   background: linear-gradient(135deg, #DDF2F0 0%, #EDF6FF 100%);
-  border-left-color: var(--primary-dark);
 }
 .job-item:focus-within {
   outline: 2px solid var(--primary);

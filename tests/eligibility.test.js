@@ -220,3 +220,44 @@ test('manual verification rule condition sets NEEDS_VERIFICATION', () => {
   const eduItem = res.rule_results.find((r) => r.criterion === 'Educational Qualification');
   assert.equal(eduItem.status, COND_STATUS.NEEDS_VERIFICATION);
 });
+
+test('stream requiring GATE marks candidate without GATE as NOT_ELIGIBLE', () => {
+  const job = {
+    job_id: 'J_GATE_STREAM',
+    job_title: 'Junior Research Fellows',
+    minimum_age: 18,
+    maximum_age: 28,
+    age_cutoff_date: '2026-12-31',
+    total_vacancies: 18,
+    eligibility_rules: [{ mandatory: true, rule_group_json: { education: { type: 'QUALIFICATION', use_streams: true } } }],
+    category_vacancies_json: JSON.stringify({
+      streams: [{
+        name: 'Computer Science',
+        seats: 18,
+        routes: [{
+          name: 'Computer Science - Graduate with GATE',
+          degrees: ['B.Tech', 'B.E.'],
+          branches: ['Computer Science and Engineering'],
+        }],
+      }],
+    }),
+  };
+  const noGate = evaluateCandidateForJob({
+    profile: { ...baseProfile, date_of_birth: '2003-07-07' },
+    qualifications: [{ degree_name: 'B.Tech', specialisation: 'Computer Science and Engineering', completion_status: 'Completed' }],
+    certifications: [],
+    job,
+    eligibilityRules: job.eligibility_rules,
+  });
+  assert.equal(noGate.overall_status, OVERALL_STATUS.NOT_ELIGIBLE);
+  assert.equal(noGate.rule_results.find((r) => r.criterion === 'GATE Qualification')?.status, COND_STATUS.FAILED);
+
+  const withGate = evaluateCandidateForJob({
+    profile: { ...baseProfile, date_of_birth: '2003-07-07' },
+    qualifications: [{ degree_name: 'B.Tech', specialisation: 'Computer Science and Engineering', completion_status: 'Completed' }],
+    certifications: [{ certification_type: 'GATE', paper: 'CS', score: 650 }],
+    job,
+    eligibilityRules: job.eligibility_rules,
+  });
+  assert.equal(withGate.overall_status, OVERALL_STATUS.ELIGIBLE);
+});

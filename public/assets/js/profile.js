@@ -100,15 +100,12 @@ export function renderProfileWorkspace(data = {}, { sessionUser = {}, showInstal
         <a href="/onboarding?step=0" class="btn btn--secondary btn--sm profile-edit-cta">Edit profile</a>
       </section>
 
-      <section class="profile-strength ${strength.percentage === 100 ? 'is-complete' : ''}" aria-label="Eligibility profile completeness">
+      ${strength.percentage < 100 ? `<section class="profile-strength" aria-label="Eligibility profile completeness">
         <div class="profile-strength__head">
           <div>
             <strong>Eligibility profile ${strength.percentage}% complete</strong>
-            <p>${strength.percentage === 100
-              ? 'All core eligibility fields are filled for age, category and qualification matching.'
-              : 'Add these missing details so eligibility checks stay accurate:'}</p>
+            <p>Add these missing details so eligibility checks stay accurate:</p>
           </div>
-          ${strength.percentage === 100 ? '<a href="/eligible-jobs" class="btn btn--primary btn--sm">View eligible jobs</a>' : ''}
         </div>
         <div class="profile-strength__track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${strength.percentage}" aria-label="Profile completion">
           <div class="profile-strength__fill" style="width:${strength.percentage}%"></div>
@@ -118,7 +115,7 @@ export function renderProfileWorkspace(data = {}, { sessionUser = {}, showInstal
             ${strength.missing.map((item) => `<a href="${esc(item.href)}" class="profile-missing-chip">+ ${esc(item.label)}</a>`).join('')}
           </div>
         ` : ''}
-      </section>
+      </section>` : ''}
 
       <div class="profile-grid">
         <div class="profile-col">

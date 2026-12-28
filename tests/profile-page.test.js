@@ -58,8 +58,8 @@ test('profile workspace renders hierarchy, real summaries and accessible privacy
   });
 
   assert.equal(member.avatar, 'female');
-  assert.match(html, /Eligibility profile 100% complete/);
-  assert.match(html, /href="\/eligible-jobs"[^>]*>View eligible jobs</);
+  assert.doesNotMatch(html, /Eligibility profile 100% complete/);
+  assert.doesNotMatch(html, /href="\/eligible-jobs"[^>]*>View eligible jobs</);
   assert.match(html, /Eligibility Profile/);
   assert.match(html, /Tools &amp; Alerts/);
   assert.match(html, /Account &amp; Privacy/);
