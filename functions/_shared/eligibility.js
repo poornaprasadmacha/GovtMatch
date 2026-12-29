@@ -1561,18 +1561,48 @@ function evaluateSingle({
       p?.note,
       ...(p?.routes || []).map((r) => [r.name, ...(r.degrees || []), ...(r.courses || []), ...(r.branches || [])].join(' ')),
     ]),
+    job.job_title,
     job.qualification_summary,
     job.additional_conditions,
   ].filter(Boolean).join(' ');
-  const gateRequired = Boolean(ruleMeta.gate_required) || (
-    /\b(?:with\s+(?:valid\s+)?gate|valid\s+gate\s+score|gate\s+(?:qualified|mandatory|score\s+required))\b/i.test(gateText) &&
-    !/\b(?:without\s+gate|gate\s+(?:not\s+mandatory|optional|desirable|preferred)|prefer(?:red|ably).*gate)\b/i.test(gateText)
+  const allowsGate2027 = /\bgate[\s-]*2027\b|\b2027\s+gate\b/i.test(gateText);
+  const netNegated = /\b(?:without\s+(?:ugc[\s-]*|csir[\s-]*)?net|(?:ugc[\s-]*|csir[\s-]*)?net\s+(?:not\s+mandatory|optional|desirable|preferred))\b/i.test(gateText);
+  const gateNegated = /\b(?:without\s+gate|gate\s+(?:not\s+mandatory|optional|desirable|preferred)|prefer(?:red|ably).*gate)\b/i.test(gateText);
+  const mentionsNetRequired = !netNegated && (
+    /\b(?:ugc[\s-]*net|csir[\s-]*(?:ugc[\s-]*)?net|national\s+eligibility\s+test|net\s+qualified|qualified\s+in\s+(?:csir[\s-]*|ugc[\s-]*)?net|gate\s*\/\s*net|net\s*\/\s*gate|gate\s+or\s+net|net\s+or\s+gate)\b/i.test(gateText)
   );
-  if (gateRequired) {
+  const mentionsGateRequired = Boolean(ruleMeta.gate_required) || (
+    !gateNegated &&
+    /\b(?:with\s+(?:valid\s+)?gate|valid\s+gate\s+score|gate\s*(?:20\d{2}\s*)?(?:qualified|mandatory|score\s+required)|qualified\s+in\s+gate|gate\s*\/\s*(?:ugc[\s-]*|csir[\s-]*)?net|(?:ugc[\s-]*|csir[\s-]*)?net\s*\/\s*gate|gate\s+or\s+(?:ugc[\s-]*|csir[\s-]*)?net|gate\s*2027)\b/i.test(gateText)
+  );
+  const isJrfWithExamAlt = mentionsGateRequired && mentionsNetRequired;
+
+  if (isJrfWithExamAlt) {
+    const matchedCert = (certifications || []).find((c) => /gate|ugc[\s-]*net|csir[\s-]*net|\bnet\b|\bset\b/i.test(String(c.certification_type || c.certification_name || '')));
+    if (!matchedCert) {
+      results.push({
+        criterion: 'GATE / NET Qualification',
+        status: COND_STATUS.MISSING_INFO,
+        reason: `Requires a valid GATE${allowsGate2027 ? ' (2027 allowed)' : ''} or UGC/CSIR-NET score.`,
+        cert_prompt: { types: ['GATE', 'UGC-NET', 'CSIR-NET'], allows_2027: allowsGate2027, label: 'GATE / UGC-NET' },
+      });
+    } else {
+      results.push({
+        criterion: 'GATE / NET Qualification',
+        status: COND_STATUS.PASSED,
+        reason: `${matchedCert.certification_type || matchedCert.certification_name} (${matchedCert.paper || matchedCert.score || 'verified'}) meets requirement.`,
+      });
+    }
+  } else if (mentionsGateRequired) {
     const gateCert = (certifications || []).find((c) => /gate/i.test(String(c.certification_type || c.certification_name || '')));
     if (!gateCert) {
       const hasProfile = certifications.length > 0 || qualifications.length > 0;
-      results.push({ criterion: 'GATE Qualification', status: hasProfile ? COND_STATUS.FAILED : COND_STATUS.MISSING_INFO, reason: 'Valid GATE score is mandatory.' });
+      results.push({
+        criterion: 'GATE Qualification',
+        status: hasProfile ? COND_STATUS.FAILED : COND_STATUS.MISSING_INFO,
+        reason: `Valid GATE${allowsGate2027 ? ' (including 2027)' : ''} score is mandatory.`,
+        cert_prompt: { types: ['GATE'], allows_2027: allowsGate2027, label: 'GATE' },
+      });
     } else if (Array.isArray(ruleMeta.gate_paper_codes) && ruleMeta.gate_paper_codes.length &&
       (!gateCert.paper || !ruleMeta.gate_paper_codes.map((p) => p.toLowerCase()).includes(String(gateCert.paper).trim().toLowerCase()))) {
       results.push({ criterion: 'GATE Qualification', status: COND_STATUS.FAILED, reason: `Requires GATE paper ${ruleMeta.gate_paper_codes.join('/')}; profile has ${gateCert.paper || 'unspecified'}.` });
@@ -1580,6 +1610,42 @@ function evaluateSingle({
       results.push({ criterion: 'GATE Qualification', status: COND_STATUS.FAILED, reason: `GATE score ${gateCert.score || 0} below minimum ${ruleMeta.min_gate_score}.` });
     } else {
       results.push({ criterion: 'GATE Qualification', status: COND_STATUS.PASSED, reason: `GATE score (${gateCert.paper || 'verified'}) meets requirement.` });
+    }
+  } else if (mentionsNetRequired) {
+    const netCert = (certifications || []).find((c) => /ugc[\s-]*net|csir[\s-]*net|\bnet\b|\bset\b/i.test(String(c.certification_type || c.certification_name || '')));
+    if (!netCert) {
+      results.push({
+        criterion: 'UGC-NET / SET',
+        status: COND_STATUS.MISSING_INFO,
+        reason: 'UGC-NET / CSIR-NET / SET qualification is required.',
+        cert_prompt: { types: ['UGC-NET', 'CSIR-NET', 'SET'], allows_2027: false, label: 'UGC-NET / SET' },
+      });
+    } else {
+      results.push({
+        criterion: 'UGC-NET / SET',
+        status: COND_STATUS.PASSED,
+        reason: `${netCert.certification_type || netCert.certification_name} (${netCert.score || 'verified'}) meets requirement.`,
+      });
+    }
+  }
+
+  const tetRequired = /\b(?:ctet|stet|htet|uptet|reet|aptet|ts[\s-]*tet|tet\s+(?:qualified|mandatory|passed|required))\b/i.test(gateText) &&
+    !/\b(?:without\s+(?:c?tet)|(?:c?tet)\s+(?:not\s+mandatory|optional|desirable|preferred))\b/i.test(gateText);
+  if (tetRequired) {
+    const tetCert = (certifications || []).find((c) => /ctet|\btet\b|stet|htet|uptet|reet|aptet/i.test(String(c.certification_type || c.certification_name || '')));
+    if (!tetCert) {
+      results.push({
+        criterion: 'CTET / TET',
+        status: COND_STATUS.MISSING_INFO,
+        reason: 'CTET / State TET qualification is required.',
+        cert_prompt: { types: ['CTET', 'TET'], allows_2027: false, label: 'CTET / TET' },
+      });
+    } else {
+      results.push({
+        criterion: 'CTET / TET',
+        status: COND_STATUS.PASSED,
+        reason: `${tetCert.certification_type || tetCert.certification_name} (${tetCert.score || 'verified'}) meets requirement.`,
+      });
     }
   }
 

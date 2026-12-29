@@ -261,3 +261,53 @@ test('stream requiring GATE marks candidate without GATE as NOT_ELIGIBLE', () =>
   });
   assert.equal(withGate.overall_status, OVERALL_STATUS.ELIGIBLE);
 });
+
+test('JRF requiring GATE/UGC-NET (GATE 2027 allowed) never marks candidate without GATE or NET as ELIGIBLE', () => {
+  const job = {
+    job_id: 'JOB-IITJ-JRF',
+    job_title: 'Junior Research Fellow (JRF)',
+    minimum_age: 18,
+    maximum_age: 28,
+    age_cutoff_date: '2026-12-30',
+    qualification_summary: 'B.Tech/M.Tech in CSE with valid GATE/UGC-NET (GATE 2027 allowed)',
+    category_vacancies_json: {
+      streams: [{
+        name: 'Junior Research Fellow - Option B',
+        routes: [{
+          name: 'B.Tech / M.Tech CSE',
+          degrees: ['B.Tech', 'M.Tech'],
+          branches: ['Computer Science and Engineering'],
+        }],
+      }],
+    },
+    eligibility_rules: [{
+      rule_id: 'R-JRF',
+      minimum_age: 18,
+      maximum_age: 28,
+      age_cutoff_date: '2026-12-30',
+      rule_group_json: {
+        education: { use_streams: true },
+      },
+    }],
+  };
+  const withoutExam = evaluateCandidateForJob({
+    profile: { ...baseProfile, date_of_birth: '2003-07-07' },
+    qualifications: [{ degree_name: 'B.Tech', specialisation: 'Computer Science and Engineering', completion_status: 'Completed' }],
+    certifications: [],
+    job,
+    eligibilityRules: job.eligibility_rules,
+  });
+  assert.notEqual(withoutExam.overall_status, OVERALL_STATUS.ELIGIBLE);
+  const check = withoutExam.rule_results.find((r) => r.criterion === 'GATE / NET Qualification');
+  assert.equal(check?.status, COND_STATUS.MISSING_INFO);
+  assert.equal(check?.cert_prompt?.allows_2027, true);
+
+  const withNet = evaluateCandidateForJob({
+    profile: { ...baseProfile, date_of_birth: '2003-07-07' },
+    qualifications: [{ degree_name: 'B.Tech', specialisation: 'Computer Science and Engineering', completion_status: 'Completed' }],
+    certifications: [{ certification_type: 'UGC-NET', certification_name: 'Computer Science', score: 'Qualified' }],
+    job,
+    eligibilityRules: job.eligibility_rules,
+  });
+  assert.equal(withNet.overall_status, OVERALL_STATUS.ELIGIBLE);
+});

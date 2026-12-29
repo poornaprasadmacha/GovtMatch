@@ -383,7 +383,7 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
             <div class="form-group"><label class="form-label" for="q-subjects">Key Subjects (for 10th/12th/Degree rules, comma-separated)</label><input id="q-subjects" class="form-control" placeholder="Mathematics, Physics, English"></div>
           </div>
         </details>
-        <button type="submit" class="btn btn--secondary btn--sm">Add Qualification</button>
+        <button type="submit" class="btn btn--primary">Add Qualification</button>
       </form>
 
       <details class="accordion">
@@ -392,11 +392,11 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
           ${state.certifications.map((c) => `<div style="font-size:0.8125rem;padding:4px 0;"><strong>${esc(c.certification_type)}</strong>: ${esc(c.certification_name)} ${c.score ? '(' + esc(c.score) + ')' : ''}</div>`).join('')}
           <form id="ob-add-cert-form" style="margin-top:8px;">
             <div class="form-row">
-              <div class="form-group"><label class="form-label">Type</label><select id="c-type" class="form-control"><option>GATE</option><option>UGC-NET</option><option>SET</option><option>CTET</option><option>TET</option><option>Typing Speed</option><option>Other</option></select></div>
-              <div class="form-group"><label class="form-label">Name</label><input id="c-name" class="form-control" required placeholder="GATE CS / Typing 40 WPM"></div>
-              <div class="form-group"><label class="form-label">Score / Year</label><input id="c-score" class="form-control" placeholder="Score"></div>
+              <div class="form-group"><label class="form-label" for="c-type">Type</label><select id="c-type" class="form-control"><option>GATE</option><option>UGC-NET</option><option>CSIR-NET</option><option>SET</option><option>CTET</option><option>TET</option><option>Typing Speed</option><option>Other</option></select></div>
+              <div class="form-group"><label class="form-label" for="c-name">Name / Paper</label><input id="c-name" class="form-control" required placeholder="e.g. GATE CS / EC / ME"></div>
+              <div class="form-group"><label class="form-label" for="c-score">Score / Year</label><input id="c-score" class="form-control" placeholder="e.g. 680 / 2026 or Appearing 2027"></div>
             </div>
-            <button type="submit" class="btn btn--secondary btn--sm">Add Score</button>
+            <button type="submit" class="btn btn--primary">Add Score</button>
           </form>
         </div>
       </details>
@@ -488,12 +488,14 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
     document.getElementById('ob-add-qual-form').onsubmit = async (e) => {
       e.preventDefault();
       try {
+        const degLabel = val('q-degree') || val('q-type');
+        const specVal = val('q-spec');
         const res = await apiRequest('/api/user/qualifications', {
           method: 'POST',
           body: JSON.stringify({
             qualification_type: val('q-type'),
-            degree_name: val('q-degree') || val('q-type'),
-            specialisation: val('q-spec') || 'General',
+            degree_name: degLabel,
+            specialisation: specVal || 'General',
             institution: val('q-inst'),
             completion_status: val('q-status'),
             passing_year: val('q-year'),
@@ -507,6 +509,7 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
           }),
         });
         state.qualifications.push(res.data);
+        showToast(`Added ${degLabel}${specVal && !/general/i.test(specVal) ? ` (${specVal})` : ''}.`, 'success');
         renderStep2();
       } catch (err) { showToast(err.message, 'error'); }
     };
@@ -514,17 +517,41 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
       b.onclick = async () => {
         await apiRequest(`/api/user/qualifications/${encodeURIComponent(b.dataset.id)}`, { method: 'DELETE' });
         state.qualifications = state.qualifications.filter((q) => q.qualification_id !== b.dataset.id);
+        showToast('Qualification removed.', 'success');
         renderStep2();
       };
     });
+    const CERT_PLACEHOLDERS = {
+      GATE: { name: 'e.g. GATE CS / EC / ME', score: 'e.g. 680 / 2026 or Appearing 2027' },
+      'UGC-NET': { name: 'e.g. UGC-NET Computer Science / Commerce', score: 'e.g. Qualified / JRF 2026' },
+      'CSIR-NET': { name: 'e.g. CSIR-NET Chemical Sciences / Life Sciences', score: 'e.g. JRF / LS Rank 120 (2026)' },
+      SET: { name: 'e.g. APSET / MH-SET / KSET Subject', score: 'e.g. Qualified 2026' },
+      CTET: { name: 'e.g. CTET Paper I / Paper II', score: 'e.g. 112 / 150 (2026)' },
+      TET: { name: 'e.g. UPTET / APTET / HTET Paper I', score: 'e.g. 108 / 150 (2026)' },
+      'Typing Speed': { name: 'e.g. English / Hindi Typing', score: 'e.g. 40 WPM / 35 WPM' },
+      Other: { name: 'e.g. Certification or exam name', score: 'e.g. Score, grade or year' },
+    };
+    const cTypeEl = document.getElementById('c-type');
+    const cNameEl = document.getElementById('c-name');
+    const cScoreEl = document.getElementById('c-score');
+    const syncCertPlaceholders = () => {
+      const cfg = CERT_PLACEHOLDERS[cTypeEl?.value] || CERT_PLACEHOLDERS.Other;
+      if (cNameEl) cNameEl.placeholder = cfg.name;
+      if (cScoreEl) cScoreEl.placeholder = cfg.score;
+    };
+    cTypeEl?.addEventListener('change', syncCertPlaceholders);
+    syncCertPlaceholders();
     document.getElementById('ob-add-cert-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
+        const cType = val('c-type');
+        const cName = val('c-name');
         const res = await apiRequest('/api/user/certifications', {
           method: 'POST',
-          body: JSON.stringify({ certification_type: val('c-type'), certification_name: val('c-name'), score: val('c-score') }),
+          body: JSON.stringify({ certification_type: cType, certification_name: cName, paper: cName, score: val('c-score') }),
         });
         state.certifications.push(res.data);
+        showToast(`Added ${cType}: ${cName}.`, 'success');
         renderStep2();
       } catch (err) { showToast(err.message, 'error'); }
     });
@@ -574,7 +601,7 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
             </div>
           </div>
         </details>
-        <button type="submit" class="btn btn--secondary btn--sm">Add Experience</button>
+        <button type="submit" class="btn btn--primary">Add Experience</button>
       </form>
       ${renderNavButtons()}
     `;
@@ -603,6 +630,7 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
           }),
         });
         state.experience.push(res.data);
+        showToast(`Added ${val('ex-des')} at ${val('ex-org')}.`, 'success');
         renderStep3();
       } catch (err) { showToast(err.message, 'error'); }
     };
@@ -621,6 +649,12 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
     const locs = masters.locations || [];
     const sels = masters.selection_process || [];
     const emps = masters.employment_types || [];
+    if (!state.preferences.selection_process.length && sels.length) {
+      state.preferences.selection_process = [...sels];
+    }
+    if (!state.preferences.employment_types.length && emps.length) {
+      state.preferences.employment_types = [...emps];
+    }
     bodyEl.innerHTML = `
       <h2 class="card__title" style="margin-bottom:10px;">Preferences</h2>
       <div class="form-group"><label class="form-label">Sectors</label><input type="search" class="form-control" aria-label="Search sectors" placeholder="Search sectors" data-choice-filter="pref-cats">

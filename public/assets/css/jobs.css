@@ -709,3 +709,34 @@
 .analysis-card__list li.review { color: var(--text-secondary); }
 .analysis-card__list li a { font-weight: 600; color: var(--primary-dark); margin-left: 6px; white-space: nowrap; }
 .analysis-card__list li a:hover { color: var(--primary); }
+.analysis-li-body { min-width: 0; flex: 1 1 auto; }
+.cert-mini-prompt { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+.cert-mini-prompt__ask { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; font-size: 0.78125rem; color: #486581; }
+.cert-mini-prompt__btns { display: inline-flex; align-items: center; gap: 5px; }
+.cert-mini-btn {
+  min-height: 24px;
+  padding: 2px 10px;
+  border-radius: 9999px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #334E68;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cert-mini-btn--yes { border-color: #027F81; color: #016567; }
+.cert-mini-btn:hover { background: #E8F5F4; border-color: #027F81; color: #016567; }
+.cert-mini-form:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cert-mini-input {
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 1px solid #CBD5E1;
+  border-radius: 6px;
+  background: #FFFFFF;
+  color: #102A43;
+  font-size: 0.78125rem;
+  flex: 1 1 110px;
+  min-width: 0;
+}
+.cert-mini-link { font-size: 0.75rem; font-weight: 600; color: #016567; margin-left: 2px; }
+.cert-mini-note { margin: 0; font-size: 0.75rem; color: #486581; }

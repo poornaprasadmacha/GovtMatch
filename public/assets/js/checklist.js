@@ -1,4 +1,5 @@
-import { esc } from './utils.js?v=20261231a';
+import { esc, showToast } from './utils.js?v=20261231a';
+import { apiRequest } from './api.js?v=20261231a';
 
 const STORAGE_PREFIX = 'gm:analysis:v2:';
 const ANALYSIS_SPARKLE_SVG = '<svg class="analysis-card__sparkle" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gm-sparkle-grad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#027F81"/><stop offset="100%" stop-color="#102A43"/></linearGradient></defs><path fill="url(#gm-sparkle-grad)" d="M10.5 2 12.6 8.4 19 10.5 12.6 12.6 10.5 19 8.4 12.6 2 10.5 8.4 8.4 10.5 2Zm8.5 12 .9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9.9-2.6Z"/></svg>';
@@ -57,11 +58,51 @@ function statusVisual(status) {
 function actionLink(row) {
   const criterion = String(row.criterion || '');
   const reason = String(row.reason || '');
+  if (row.cert_prompt) return '';
   if (row.status !== 'MISSING_INFO' && !/missing|add your/i.test(reason)) return '';
   if (/age/i.test(criterion)) return '<a href="/onboarding?step=0">Add DOB</a>';
   if (/experience/i.test(criterion)) return '<a href="/onboarding?step=2">Update work</a>';
   if (/education|qualification|course|branch/i.test(criterion)) return '<a href="/onboarding?step=1">Add education</a>';
   return '<a href="/onboarding?step=0">Update profile</a>';
+}
+
+function getCertPromptMeta(row) {
+  if (row.cert_prompt) return row.cert_prompt;
+  if (row.status !== 'MISSING_INFO' && row.status !== 'FAILED') return null;
+  const c = String(row.criterion || '');
+  if (/gate\s*\/\s*net/i.test(c)) return { types: ['GATE', 'UGC-NET', 'CSIR-NET'], allows_2027: /2027/.test(row.reason || ''), label: 'GATE / UGC-NET' };
+  if (/gate/i.test(c)) return { types: ['GATE'], allows_2027: /2027/.test(row.reason || ''), label: 'GATE' };
+  if (/ugc[\s-]*net|\bnet\b|\bset\b/i.test(c)) return { types: ['UGC-NET', 'CSIR-NET', 'SET'], allows_2027: false, label: 'UGC-NET / SET' };
+  if (/ctet|\btet\b/i.test(c)) return { types: ['CTET', 'TET'], allows_2027: false, label: 'CTET / TET' };
+  return null;
+}
+
+function renderCertPromptHtml(prompt, rowIdx) {
+  if (!prompt) return '';
+  const types = Array.isArray(prompt.types) && prompt.types.length ? prompt.types : ['GATE'];
+  const label = prompt.label || types.join(' / ');
+  const hint2027 = prompt.allows_2027 ? ' (2027 allowed)' : '';
+  return `
+    <div class="cert-mini-prompt" data-cert-prompt="${rowIdx}" data-cert-label="${esc(label)}">
+      <div class="cert-mini-prompt__ask">
+        <span>Have a valid ${esc(label)}${esc(hint2027)}?</span>
+        <span class="cert-mini-prompt__btns">
+          <button type="button" class="cert-mini-btn cert-mini-btn--yes" data-cert-yes>Yes</button>
+          <button type="button" class="cert-mini-btn" data-cert-no>No</button>
+        </span>
+      </div>
+      <form class="cert-mini-form" data-cert-form hidden>
+        <select class="cert-mini-input" name="cert_type" aria-label="Exam type">
+          ${types.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}
+        </select>
+        <input class="cert-mini-input" name="cert_name" type="text" required placeholder="${esc(types[0])} paper / subject" aria-label="Paper or subject">
+        <input class="cert-mini-input" name="cert_score" type="text" placeholder="${prompt.allows_2027 ? 'Score / 2026 or 2027' : 'Score / Year'}" aria-label="Score or year">
+        <button type="submit" class="btn btn--primary btn--sm">Save</button>
+        <a href="/onboarding?step=1" class="cert-mini-link">Profile</a>
+      </form>
+      <p class="cert-mini-note" data-cert-note hidden></p>
+    </div>
+  `;
 }
 
 function displayLabel(criterion) {
@@ -111,7 +152,7 @@ function renderBulletsHtml(data, post) {
     return `<li class="review">${INFO_SVG}<span>${esc(fallback)}</span></li>`;
   }
 
-  return list.map((row) => {
+  return list.map((row, idx) => {
     const lbl = displayLabel(row.criterion);
     const { cls, icon } = statusVisual(row.status);
     let reason = String(row.reason || '').trim();
@@ -119,7 +160,8 @@ function renderBulletsHtml(data, post) {
       reason = data.applicable_qualification_pathway;
     }
     const link = actionLink(row);
-    return `<li class="${cls}">${icon}<span><strong>${esc(lbl)}:</strong> ${esc(reason)}${link ? ` ${link}` : ''}</span></li>`;
+    const promptHtml = renderCertPromptHtml(getCertPromptMeta(row), idx);
+    return `<li class="${cls}">${icon}<span class="analysis-li-body"><strong>${esc(lbl)}:</strong> ${esc(reason)}${link ? ` ${link}` : ''}${promptHtml}</span></li>`;
   }).join('');
 }
 
@@ -217,10 +259,67 @@ export function mountChecklist(box, ev, root = document, options = {}) {
     if (bodyEl) bodyEl.hidden = expanded;
   });
 
+  function bindCertPrompts() {
+    for (const wrap of box.querySelectorAll?.('[data-cert-prompt]') || []) {
+      const yesBtn = wrap.querySelector('[data-cert-yes]');
+      const noBtn = wrap.querySelector('[data-cert-no]');
+      const form = wrap.querySelector('[data-cert-form]');
+      const note = wrap.querySelector('[data-cert-note]');
+      const label = wrap.dataset.certLabel || 'exam';
+      yesBtn?.addEventListener('click', () => {
+        if (form) form.hidden = false;
+        if (note) note.hidden = true;
+      });
+      noBtn?.addEventListener('click', () => {
+        if (form) form.hidden = true;
+        if (note) {
+          note.textContent = `This post requires ${label}. You can add it anytime in your profile.`;
+          note.hidden = false;
+        }
+      });
+      form?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fd = new FormData(form);
+        const cType = String(fd.get('cert_type') || 'GATE');
+        const cName = String(fd.get('cert_name') || '').trim();
+        const cScore = String(fd.get('cert_score') || '').trim();
+        if (!cName) return;
+        const submitBtn = form.querySelector('button[type="submit"]');
+        if (submitBtn) submitBtn.disabled = true;
+        try {
+          await apiRequest('/api/user/certifications', {
+            method: 'POST',
+            body: JSON.stringify({ certification_type: cType, certification_name: cName, paper: cName, score: cScore }),
+          });
+          showToast(`Added ${cType}: ${cName}.`, 'success');
+          if (jobId) {
+            const refreshed = await apiRequest(`/api/jobs/${encodeURIComponent(jobId)}/eligibility`);
+            if (refreshed?.data) {
+              mountChecklist(box, refreshed.data, root, options);
+              return;
+            }
+          }
+          if (note) {
+            note.textContent = `Saved ${cType}. Reload the page to refresh eligibility.`;
+            note.hidden = false;
+          }
+          form.hidden = true;
+        } catch (err) {
+          showToast(err?.message || 'Could not save score. Please try again.', 'error');
+        } finally {
+          if (submitBtn) submitBtn.disabled = false;
+        }
+      });
+    }
+  }
+
   function showPost(index) {
     const post = posts[index] || posts[0];
     applyStreamHighlights(root, post?.rows || [], post?.categories || []);
-    if (listEl) listEl.innerHTML = renderBulletsHtml(ev, post);
+    if (listEl) {
+      listEl.innerHTML = renderBulletsHtml(ev, post);
+      bindCertPrompts();
+    }
     if (isSiblingRoute) return;
   }
 
