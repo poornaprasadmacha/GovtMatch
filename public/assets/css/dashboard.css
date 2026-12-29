@@ -534,8 +534,30 @@
 }
 
 @media (max-width: 767.98px) {
-  .onboarding-step-caption { display: block; }
-  .onboarding-page .stepper__item { display: none; }
+  .onboarding-step-caption,
+  .onboarding-page #onboarding-progress {
+    display: none;
+  }
+  .onboarding-page #onboarding-stepper {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+  }
+  .onboarding-page #onboarding-stepper::-webkit-scrollbar {
+    display: none;
+  }
+  .onboarding-page .stepper__item {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    padding: 5px 10px;
+    min-height: 32px;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
 }
 
 #onboarding-body details {
@@ -618,6 +640,42 @@ details.why-ask p {
   color: #52606D;
 }
 
+.qual-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.qual-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--primary-dark);
+  cursor: pointer;
+}
+
+.qual-icon-btn:hover {
+  border-color: var(--primary);
+  background: var(--primary-light);
+}
+
+.qual-icon-btn--danger {
+  color: var(--error);
+  border-color: var(--error-border);
+  background: var(--error-bg);
+}
+
+.qual-icon-btn--danger:hover {
+  border-color: var(--error);
+}
+
 #onboarding-body #add-qual-btn,
 #onboarding-body #add-exp-btn,
 #onboarding-body #add-cert-btn {
@@ -641,7 +699,7 @@ details.why-ask p {
 
 @media (max-width: 767.98px) {
   .app-content.onboarding-page {
-    padding: 12px 0 24px;
+    padding: 12px 0 calc(var(--bottomnav-height) + env(safe-area-inset-bottom, 0px) + 28px);
   }
   .onboarding-page .onboarding-shell > h1,
   .onboarding-page #onboarding-progress,

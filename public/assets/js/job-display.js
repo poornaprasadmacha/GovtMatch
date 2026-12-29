@@ -633,7 +633,7 @@ const NON_CIRCULAR_BANNER_LOGOS = new Set([
   'ibps.webp', 'icmr.svg', 'iiit-guwahati.webp', 'iit-dharwad.png', 'indian-navy.png',
   'ippb.png', 'kerala-govt.png', 'ladakh.png', 'lic.png', 'mazagon-dock.svg',
   'mizoram-psc.png', 'nhpc.png', 'niftem.png', 'niper-hyderabad.png',
-  'nit-andhra-pradesh.png', 'nit-goa.png', 'ntpc.svg', 'pgcil.svg', 'railtel.png',
+  'nit-andhra-pradesh.png', 'nit-goa.png', 'npcil.gif', 'ntpc.svg', 'pgcil.svg', 'railtel.png',
   'rpsc.png', 'sebi.png', 'sidbi.png', 'upsc.png',
 ]);
 

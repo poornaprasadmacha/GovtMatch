@@ -340,16 +340,22 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
     const qTypes = masters.qualification_types || [];
     const degrees = masters.degree_names || [];
     const specs = masters.specialisations || [];
+    let editingQualId = '';
+    const PENCIL_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+    const TRASH_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
     bodyEl.innerHTML = `
       <h2 class="card__title" style="margin-bottom:10px;">Education</h2>
       <div id="ob-qual-list" style="margin-bottom:10px;">
         ${state.qualifications.map((q) => `
           <div class="card card--compact" style="margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <div>
+            <div style="min-width:0;">
               <strong>${esc(q.degree_name || q.qualification_type)}</strong> &middot; ${esc(q.specialisation || 'General')}
               <div style="font-size:0.75rem;color:var(--text-secondary);">${esc(q.institution)} &middot; ${esc(q.completion_status)} ${q.percentage ? '&middot; ' + esc(q.percentage) + '%' : ''}</div>
             </div>
-            <button type="button" class="btn btn--danger btn--sm del-qual-btn" data-id="${esc(q.qualification_id)}">Remove</button>
+            <div class="qual-actions">
+              <button type="button" class="qual-icon-btn edit-qual-btn" data-id="${esc(q.qualification_id)}" aria-label="Edit ${esc(q.degree_name || q.qualification_type)}" title="Edit">${PENCIL_SVG}</button>
+              <button type="button" class="qual-icon-btn qual-icon-btn--danger del-qual-btn" data-id="${esc(q.qualification_id)}" aria-label="Delete ${esc(q.degree_name || q.qualification_type)}" title="Delete">${TRASH_SVG}</button>
+            </div>
           </div>
         `).join('')}
       </div>
@@ -370,8 +376,8 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
           <div class="form-group"><label class="form-label">Status</label><select id="q-status" class="form-control"><option>Completed</option><option>Final Year</option><option>Pursuing</option></select></div>
           <div class="form-group"><label class="form-label" for="q-pct">Marks (%)</label><input id="q-pct" type="number" step="0.01" min="0" max="100" class="form-control"><div id="q-pct-warn" class="truncation-warn" role="status" aria-live="polite" hidden></div><details class="why-ask"><summary>Why we ask</summary><p>Many banks, PSUs and SSC/UPSC notices enforce strict minimum percentages (like 55% or 60%) without rounding up.</p></details></div>
         </div>
-        <details class="accordion" style="margin-bottom:8px;">
-          <summary>Optional Dates, CGPA &amp; Subjects</summary>
+        <details class="accordion" open style="margin-bottom:8px;">
+          <summary>Dates, CGPA, Study Mode &amp; Subjects</summary>
           <div class="accordion__body">
             <div class="form-row">
               <div class="form-group"><label class="form-label">Passing Year</label><input id="q-year" type="number" class="form-control" min="1970" max="2035"></div>
@@ -485,34 +491,74 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
     qDegreeEl?.addEventListener('input', syncModeWarn);
     qDegreeEl?.addEventListener('change', syncModeWarn);
     qTypeEl?.addEventListener('change', syncModeWarn);
-    document.getElementById('ob-add-qual-form').onsubmit = async (e) => {
+    const qualForm = document.getElementById('ob-add-qual-form');
+    const qualSubmitBtn = qualForm?.querySelector('button[type="submit"]');
+    qualForm.onsubmit = async (e) => {
       e.preventDefault();
       try {
         const degLabel = val('q-degree') || val('q-type');
         const specVal = val('q-spec');
-        const res = await apiRequest('/api/user/qualifications', {
-          method: 'POST',
-          body: JSON.stringify({
-            qualification_type: val('q-type'),
-            degree_name: degLabel,
-            specialisation: specVal || 'General',
-            institution: val('q-inst'),
-            completion_status: val('q-status'),
-            passing_year: val('q-year'),
-            completion_date: val('q-date'),
-            percentage: val('q-pct'),
-            cgpa: val('q-cgpa'),
-            cgpa_scale: val('q-cgpa-scale'),
-            subjects: String(val('q-subjects') || '').split(',').map((s) => s.trim()).filter(Boolean),
-            study_mode: val('q-mode') || 'Full-Time Regular',
-            recognition_status: 'Recognised',
-          }),
-        });
-        state.qualifications.push(res.data);
-        showToast(`Added ${degLabel}${specVal && !/general/i.test(specVal) ? ` (${specVal})` : ''}.`, 'success');
+        const payload = {
+          qualification_type: val('q-type'),
+          degree_name: degLabel,
+          specialisation: specVal || 'General',
+          institution: val('q-inst'),
+          completion_status: val('q-status'),
+          passing_year: val('q-year'),
+          completion_date: val('q-date'),
+          percentage: val('q-pct'),
+          cgpa: val('q-cgpa'),
+          cgpa_scale: val('q-cgpa-scale'),
+          subjects: String(val('q-subjects') || '').split(',').map((s) => s.trim()).filter(Boolean),
+          study_mode: val('q-mode') || 'Full-Time Regular',
+          recognition_status: 'Recognised',
+        };
+        if (editingQualId) {
+          const res = await apiRequest(`/api/user/qualifications/${encodeURIComponent(editingQualId)}`, {
+            method: 'PUT',
+            body: JSON.stringify(payload),
+          });
+          state.qualifications = state.qualifications.map((q) => (q.qualification_id === editingQualId ? res.data : q));
+          showToast(`Updated ${degLabel}${specVal && !/general/i.test(specVal) ? ` (${specVal})` : ''}.`, 'success');
+        } else {
+          const res = await apiRequest('/api/user/qualifications', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          });
+          state.qualifications.push(res.data);
+          showToast(`Added ${degLabel}${specVal && !/general/i.test(specVal) ? ` (${specVal})` : ''}.`, 'success');
+        }
         renderStep2();
       } catch (err) { showToast(err.message, 'error'); }
     };
+    bodyEl.querySelectorAll('.edit-qual-btn').forEach((b) => {
+      b.onclick = () => {
+        const q = state.qualifications.find((item) => item.qualification_id === b.dataset.id);
+        if (!q) return;
+        editingQualId = q.qualification_id;
+        if (qTypeEl && q.qualification_type) qTypeEl.value = q.qualification_type;
+        syncDegreeOptions();
+        if (qDegreeEl) qDegreeEl.value = q.degree_name || '';
+        const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
+        setVal('q-spec', q.specialisation || '');
+        setVal('q-inst', q.institution || '');
+        setVal('q-status', q.completion_status || 'Completed');
+        setVal('q-pct', q.percentage ?? '');
+        setVal('q-year', q.passing_year || '');
+        setVal('q-date', q.completion_date || '');
+        setVal('q-cgpa', q.cgpa ?? '');
+        setVal('q-cgpa-scale', q.cgpa_scale ?? '');
+        setVal('q-mode', q.study_mode || 'Full-Time Regular');
+        const subs = Array.isArray(q.subjects) ? q.subjects : safeJson(q.subjects_json, []);
+        setVal('q-subjects', Array.isArray(subs) ? subs.join(', ') : '');
+        syncPctWarn();
+        syncCgpaWarn();
+        syncModeWarn();
+        if (qualSubmitBtn) qualSubmitBtn.textContent = 'Update Qualification';
+        qualForm?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+        document.getElementById('q-inst')?.focus?.();
+      };
+    });
     bodyEl.querySelectorAll('.del-qual-btn').forEach((b) => {
       b.onclick = async () => {
         await apiRequest(`/api/user/qualifications/${encodeURIComponent(b.dataset.id)}`, { method: 'DELETE' });

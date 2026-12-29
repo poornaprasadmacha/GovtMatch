@@ -753,12 +753,14 @@ const STRUCTURED_SECTION_IDS = new Set([
   'vacancies',
   'vacancy-breakdown',
   'eligibility',
+  'eligibility-guide',
   'educational-qualification',
   'age',
   'age-limit',
   'fees',
   'application-fee',
   'selection',
+  'selection-fee',
   'selection-process',
   'pay',
   'salary',
@@ -850,6 +852,37 @@ export function renderJobDetailSsrPage({ job, noticeJobs = [], relatedJobs = [],
   const fees = safeJson(job.application_fee_json, {}) || {};
   const relaxations = Array.isArray(job.age_relaxations) ? job.age_relaxations : [];
 
+  const feeEntries = Object.entries(fees).filter(([k, amt]) =>
+    amt !== null && amt !== '' && typeof amt !== 'object' &&
+    !/conditions|charges|note/i.test(k) &&
+    Number.isFinite(Number(amt))
+  );
+  const feeExemption = fees?.exemption_conditions || fees?.refund_conditions || '';
+  const showFeeTable = feeEntries.length >= 2;
+  const feeTableHtml = showFeeTable ? `
+    <section class="stream-list" aria-label="Application fee">
+      <h2>Application fee</h2>
+      <div class="table-wrap"><table class="stream-counts" aria-label="Application fee by category">
+        <thead><tr>${feeEntries.map(([k]) => `<th scope="col">${escapeHtml(k.replaceAll('_', '-').toUpperCase())}</th>`).join('')}</tr></thead>
+        <tbody><tr>${feeEntries.map(([, amt]) => `<td>₹${escapeHtml(Number(amt).toLocaleString('en-IN'))}</td>`).join('')}</tr></tbody>
+      </table></div>
+      ${feeExemption ? `<p class="notice-hint">${escapeHtml(String(feeExemption))}</p>` : ''}
+    </section>` : '';
+
+  const showRelaxTable = relaxations.length >= 2;
+  const relaxTableHtml = showRelaxTable ? `
+    <section class="stream-list" aria-label="Age relaxation">
+      <h2>Age relaxation</h2>
+      <div class="table-wrap"><table class="data-table" aria-label="Age relaxation by category">
+        <thead><tr><th scope="col">Category</th><th scope="col">Extra years</th><th scope="col">Max relaxed age</th></tr></thead>
+        <tbody>${relaxations.map((r) => `<tr>
+          <td>${escapeHtml(String(r.applicable_category || '').replaceAll('_', '-'))}</td>
+          <td>${r.relaxation_years != null ? '+' + escapeHtml(r.relaxation_years) + ' years' : '—'}</td>
+          <td>${r.maximum_relaxed_age ? escapeHtml(r.maximum_relaxed_age) + ' years' : '—'}</td>
+        </tr>`).join('')}</tbody>
+      </table></div>
+    </section>` : '';
+
   const qualifications = noticeFact(job.qualification_summary);
   const experience = noticeFact(job.experience_summary);
   const highlights = isUpdate ? [] : jobHighlights(job);
@@ -866,10 +899,10 @@ export function renderJobDetailSsrPage({ job, noticeJobs = [], relatedJobs = [],
     ['Notification date', jobDate(job.notification_date)],
     ['Pay', jobPay(job)],
     ['Selection', Array.isArray(selection) && selection.map(noticeFact).filter(Boolean).join(' · ')],
-    ['Fee', Object.entries(fees).filter(([, amount]) => amount !== null && amount !== '' && typeof amount !== 'object')
+    ['Fee', !showFeeTable && Object.entries(fees).filter(([, amount]) => amount !== null && amount !== '' && typeof amount !== 'object')
       .map(([category, amount]) => category.replaceAll('_','-') + ' ' + (Number.isFinite(Number(amount)) ? '₹' : '') + amount).join(' · ')],
     ['Age cut-off', jobDate(job.age_cutoff_date)],
-    ['Age relaxation', relaxations.map(r => [r.applicable_category?.replaceAll('_','-'),
+    ['Age relaxation', !showRelaxTable && relaxations.map(r => [r.applicable_category?.replaceAll('_','-'),
       r.relaxation_years != null && '+' + r.relaxation_years + ' years',
       r.maximum_relaxed_age && '(up to ' + r.maximum_relaxed_age + ')'].filter(Boolean).join(' ')).join(' · ')],
     [status === 'OPENING_SOON' ? 'Last date' : 'Start date', jobDate(status === 'OPENING_SOON' ? job.application_end_date : job.application_start_date)],
@@ -930,6 +963,8 @@ export function renderJobDetailSsrPage({ job, noticeJobs = [], relatedJobs = [],
           ${noticePosts(job,noticeJobs,escapeHtml,jobDisplayTitle)}
           ${renderStreams(job,escapeHtml)}
           ${vacancyTables(job,escapeHtml)}
+          ${feeTableHtml}
+          ${relaxTableHtml}
           ${facts.length ? `<section><h2>Job details</h2>${rows(facts)}</section>` : ''}
           ${seoSectionsHtml}
           ${relatedUpdates.length ? `<section><h2>Recruitment updates</h2>${relatedUpdates.map(u =>
@@ -940,6 +975,7 @@ export function renderJobDetailSsrPage({ job, noticeJobs = [], relatedJobs = [],
               ${taxonomyLinks.map((l) => `<a href="${escapeHtml(l.href)}" class="filter-chip">${escapeHtml(l.label)}</a>`).join('')}
             </div>
           </nav>` : ''}
+          <p class="notice-disclaimer">GovtMatch is an independent information platform. Final eligibility and selection terms are governed strictly by the official notification.</p>
           <footer class="notice-foot">
             ${noticeFact(job.advertisement_number) ? `<span>Advt. ${escapeHtml(job.advertisement_number)}</span>` : ''}
             ${showSource ? `<a href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">Official website</a>` : ''}
