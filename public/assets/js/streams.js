@@ -33,7 +33,26 @@ export function streamsOf(job) {
   try {
     const raw = job.category_vacancies_json ?? job.category_vacancies;
     const pools = (typeof raw === 'string' ? JSON.parse(raw) : raw)?.streams;
-    return Array.isArray(pools) ? pools : [];
+    if (!Array.isArray(pools)) return [];
+    return pools.map((p) => {
+      const seats = p?.seats ?? p?.total ?? null;
+      const categories = p?.categories || p?.vacancies || null;
+      const routes = Array.isArray(p?.routes)
+        ? p.routes.map((r) => ({
+            ...r,
+            name: r?.name || '',
+            degrees: Array.isArray(r?.degrees) ? r.degrees : [],
+            branches: Array.isArray(r?.branches) ? r.branches : [],
+          }))
+        : [];
+      return {
+        ...p,
+        name: p?.name || 'Post',
+        seats: seats != null && Number.isFinite(Number(seats)) ? Number(seats) : null,
+        categories,
+        routes,
+      };
+    });
   } catch { return []; }
 }
 

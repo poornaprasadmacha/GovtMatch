@@ -743,9 +743,7 @@ export function buildHybridJobSectionsSync(
       .map((f) => ({ question: cleanPlainText(f.question), answer: stripBannedSentences(f.answer) }))
       .slice(0, 7)
     : [];
-  const faqs = !isSparseNotice
-    ? (validAiFaqs.length >= 2 ? validAiFaqs : buildDeterministicFaqs(job, status, { relatedUpdates }))
-    : [];
+  const faqs = !isSparseNotice && validAiFaqs.length >= 2 ? validAiFaqs : [];
 
   return { status, isSparseNotice, summary, sections, faqs, validation: val };
 }

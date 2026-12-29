@@ -139,6 +139,7 @@ export const APPROVED_ORGANISATION_HOSTS = [
 export function isOfficialHost(hostname) {
   const host = hostname.toLowerCase().replace(/\.$/, '');
   return host.endsWith('.gov.in') || host.endsWith('.nic.in') ||
+    host.endsWith('.ac.in') || host.endsWith('.edu.in') || host.endsWith('.res.in') ||
     APPROVED_ORGANISATION_HOSTS.some(base => host === base || host.endsWith('.' + base));
 }
 

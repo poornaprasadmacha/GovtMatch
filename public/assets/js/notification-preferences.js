@@ -10,7 +10,7 @@ export async function mountNotificationPreferences(root,config,read=apiRequest) 
   try { response=(await read('/api/user/notification-preferences')).data; } catch { return false; }
   const p=response.preferences || {}, profile=response.profile_preferences || {};
   root.innerHTML='<form id="notification-preferences-form" class="card"><h2 class="card__title">Notifications</h2>'+
-    '<div class="form-group"><label class="checkbox-label"><input id="np-push" type="checkbox" '+(p.push_enabled?'checked':'')+' '+(!response.push_available?'disabled':'')+'> Push notifications</label>'+
+    '<div class="form-group"><label class="checkbox-label"><input id="np-push" type="checkbox" '+((response.preferences?p.push_enabled:response.push_available)?'checked':'')+' '+(!response.push_available?'disabled':'')+'> Push notifications</label>'+
     (!response.push_available?'<p class="text-muted">Push is not configured yet.</p>':'<button type="button" id="np-device" class="btn btn--secondary">Enable on this device</button>')+
     '<label class="checkbox-label"><input id="np-email" type="checkbox" '+(p.email_enabled?'checked':'')+'> Three-day email digest</label></div>'+
     '<div class="form-group"><label class="form-label">Alert types</label><div class="np-grid">'+labels('np-type',response.preferences?parse(p.categories_json):['NEW_JOB','DEADLINE'])+'</div></div>'+

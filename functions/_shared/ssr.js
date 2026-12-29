@@ -746,13 +746,35 @@ function jobActions(job, canApply) {
   return links ? `<div class="notice-actions">${links}</div>` : '';
 }
 
+const STRUCTURED_SECTION_IDS = new Set([
+  'overview',
+  'dates',
+  'important-dates',
+  'vacancies',
+  'vacancy-breakdown',
+  'eligibility',
+  'educational-qualification',
+  'age',
+  'age-limit',
+  'fees',
+  'application-fee',
+  'selection',
+  'selection-process',
+  'pay',
+  'salary',
+  'how-to-apply',
+  'official-links',
+]);
+
 function renderSeoSectionsHtml(sections = [], faqs = [], description = '') {
   const cleanSections = (Array.isArray(sections) ? sections : []).filter((s) => {
     if (!s || (!s.paragraphs?.length && !s.bullets?.length && !s.table?.rows?.length)) return false;
-    if (s.id === 'overview' && description && s.paragraphs?.length === 1 && s.paragraphs[0] === description) return false;
+    const id = String(s.id || '').toLowerCase();
+    if (STRUCTURED_SECTION_IDS.has(id)) return false;
+    if (description && s.paragraphs?.length === 1 && s.paragraphs[0] === description) return false;
     return true;
   });
-  const hasFaqs = Array.isArray(faqs) && faqs.length >= 2;
+  const hasFaqs = Array.isArray(faqs) && faqs.length >= 1;
   if (!cleanSections.length && !hasFaqs) return '';
 
   const renderSectionInner = (s) => `
@@ -811,9 +833,10 @@ export function renderJobDetailSsrPage({ job, noticeJobs = [], relatedJobs = [],
   const hasCachedContent = Array.isArray(cachedSections) && cachedSections.length > 0;
   const syncContent = !hasCachedContent
     ? buildHybridJobSectionsSync(job, { relatedUpdates })
-    : { sections: cachedSections, faqs: Array.isArray(cachedFaqs) ? cachedFaqs : [] };
+    : { sections: cachedSections, faqs: [] };
   const seoSections = Array.isArray(cachedSections) && cachedSections.length ? cachedSections : syncContent.sections;
-  const seoFaqs = Array.isArray(cachedFaqs) && cachedFaqs.length ? cachedFaqs : syncContent.faqs;
+  // Option A: Only render custom admin-provided FAQs (never deterministic auto-FAQs)
+  const seoFaqs = Array.isArray(cachedFaqs) && cachedFaqs.length ? cachedFaqs : [];
 
   const posting = !isUpdate && buildJobPostingSchema(job, env);
   const faqSchema = !isUpdate && !inactive && buildFaqSchema(seoFaqs);
@@ -917,7 +940,6 @@ export function renderJobDetailSsrPage({ job, noticeJobs = [], relatedJobs = [],
               ${taxonomyLinks.map((l) => `<a href="${escapeHtml(l.href)}" class="filter-chip">${escapeHtml(l.label)}</a>`).join('')}
             </div>
           </nav>` : ''}
-          <p class="notice-disclaimer">GovtMatch is an independent information platform. Final eligibility and selection terms are governed strictly by the official notification.</p>
           <footer class="notice-foot">
             ${noticeFact(job.advertisement_number) ? `<span>Advt. ${escapeHtml(job.advertisement_number)}</span>` : ''}
             ${showSource ? `<a href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">Official website</a>` : ''}
