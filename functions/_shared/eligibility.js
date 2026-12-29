@@ -1577,14 +1577,26 @@ function evaluateSingle({
   );
   const isJrfWithExamAlt = mentionsGateRequired && mentionsNetRequired;
 
+  let otherCond = profile?.other_conditions || {};
+  if (typeof profile?.other_conditions_json === 'string' && !Object.keys(otherCond).length) {
+    try { otherCond = JSON.parse(profile.other_conditions_json) || {}; } catch { otherCond = {}; }
+  } else if (profile?.other_conditions_json && typeof profile.other_conditions_json === 'object' && !Object.keys(otherCond).length) {
+    otherCond = profile.other_conditions_json;
+  }
+  const declaredMissing = (otherCond && typeof otherCond.declared_missing === 'object' && otherCond.declared_missing) || {};
+  const isDeclaredMissing = (types = []) => types.length > 0 && types.every((t) => Boolean(declaredMissing[t]));
+
   if (isJrfWithExamAlt) {
     const matchedCert = (certifications || []).find((c) => /gate|ugc[\s-]*net|csir[\s-]*net|\bnet\b|\bset\b/i.test(String(c.certification_type || c.certification_name || '')));
     if (!matchedCert) {
+      const noExam = isDeclaredMissing(['GATE', 'UGC-NET', 'CSIR-NET']);
       results.push({
         criterion: 'GATE / NET Qualification',
-        status: COND_STATUS.MISSING_INFO,
-        reason: `Requires a valid GATE${allowsGate2027 ? ' (2027 allowed)' : ''} or UGC/CSIR-NET score.`,
-        cert_prompt: { types: ['GATE', 'UGC-NET', 'CSIR-NET'], allows_2027: allowsGate2027, label: 'GATE / UGC-NET' },
+        status: noExam ? COND_STATUS.FAILED : COND_STATUS.MISSING_INFO,
+        reason: noExam
+          ? `You indicated you do not have a valid GATE${allowsGate2027 ? ' (2027 allowed)' : ''} or UGC/CSIR-NET score.`
+          : `Requires a valid GATE${allowsGate2027 ? ' (2027 allowed)' : ''} or UGC/CSIR-NET score.`,
+        cert_prompt: { types: ['GATE', 'UGC-NET', 'CSIR-NET'], allows_2027: allowsGate2027, label: 'GATE / UGC-NET', declared_no: noExam },
       });
     } else {
       results.push({
@@ -1596,12 +1608,15 @@ function evaluateSingle({
   } else if (mentionsGateRequired) {
     const gateCert = (certifications || []).find((c) => /gate/i.test(String(c.certification_type || c.certification_name || '')));
     if (!gateCert) {
-      const hasProfile = certifications.length > 0 || qualifications.length > 0;
+      const noGate = isDeclaredMissing(['GATE']);
+      const hasProfile = certifications.length > 0 || qualifications.length > 0 || noGate;
       results.push({
         criterion: 'GATE Qualification',
         status: hasProfile ? COND_STATUS.FAILED : COND_STATUS.MISSING_INFO,
-        reason: `Valid GATE${allowsGate2027 ? ' (including 2027)' : ''} score is mandatory.`,
-        cert_prompt: { types: ['GATE'], allows_2027: allowsGate2027, label: 'GATE' },
+        reason: noGate
+          ? `You indicated you do not have a valid GATE${allowsGate2027 ? ' (including 2027)' : ''} score.`
+          : `Valid GATE${allowsGate2027 ? ' (including 2027)' : ''} score is mandatory.`,
+        cert_prompt: { types: ['GATE'], allows_2027: allowsGate2027, label: 'GATE', declared_no: noGate },
       });
     } else if (Array.isArray(ruleMeta.gate_paper_codes) && ruleMeta.gate_paper_codes.length &&
       (!gateCert.paper || !ruleMeta.gate_paper_codes.map((p) => p.toLowerCase()).includes(String(gateCert.paper).trim().toLowerCase()))) {
@@ -1614,11 +1629,12 @@ function evaluateSingle({
   } else if (mentionsNetRequired) {
     const netCert = (certifications || []).find((c) => /ugc[\s-]*net|csir[\s-]*net|\bnet\b|\bset\b/i.test(String(c.certification_type || c.certification_name || '')));
     if (!netCert) {
+      const noNet = isDeclaredMissing(['UGC-NET', 'CSIR-NET', 'SET']);
       results.push({
         criterion: 'UGC-NET / SET',
-        status: COND_STATUS.MISSING_INFO,
-        reason: 'UGC-NET / CSIR-NET / SET qualification is required.',
-        cert_prompt: { types: ['UGC-NET', 'CSIR-NET', 'SET'], allows_2027: false, label: 'UGC-NET / SET' },
+        status: noNet ? COND_STATUS.FAILED : COND_STATUS.MISSING_INFO,
+        reason: noNet ? 'You indicated you do not have a valid UGC-NET / CSIR-NET / SET qualification.' : 'UGC-NET / CSIR-NET / SET qualification is required.',
+        cert_prompt: { types: ['UGC-NET', 'CSIR-NET', 'SET'], allows_2027: false, label: 'UGC-NET / SET', declared_no: noNet },
       });
     } else {
       results.push({
@@ -1634,11 +1650,12 @@ function evaluateSingle({
   if (tetRequired) {
     const tetCert = (certifications || []).find((c) => /ctet|\btet\b|stet|htet|uptet|reet|aptet/i.test(String(c.certification_type || c.certification_name || '')));
     if (!tetCert) {
+      const noTet = isDeclaredMissing(['CTET', 'TET']);
       results.push({
         criterion: 'CTET / TET',
-        status: COND_STATUS.MISSING_INFO,
-        reason: 'CTET / State TET qualification is required.',
-        cert_prompt: { types: ['CTET', 'TET'], allows_2027: false, label: 'CTET / TET' },
+        status: noTet ? COND_STATUS.FAILED : COND_STATUS.MISSING_INFO,
+        reason: noTet ? 'You indicated you do not have a valid CTET / State TET qualification.' : 'CTET / State TET qualification is required.',
+        cert_prompt: { types: ['CTET', 'TET'], allows_2027: false, label: 'CTET / TET', declared_no: noTet },
       });
     } else {
       results.push({

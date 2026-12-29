@@ -58,7 +58,7 @@ function statusVisual(status) {
 function actionLink(row) {
   const criterion = String(row.criterion || '');
   const reason = String(row.reason || '');
-  if (row.cert_prompt) return '';
+  if (row.cert_prompt || getCertPromptMeta(row)) return '';
   if (row.status !== 'MISSING_INFO' && !/missing|add your/i.test(reason)) return '';
   if (/age/i.test(criterion)) return '<a href="/onboarding?step=0">Add DOB</a>';
   if (/experience/i.test(criterion)) return '<a href="/onboarding?step=2">Update work</a>';
@@ -82,15 +82,23 @@ function renderCertPromptHtml(prompt, rowIdx) {
   const types = Array.isArray(prompt.types) && prompt.types.length ? prompt.types : ['GATE'];
   const label = prompt.label || types.join(' / ');
   const hint2027 = prompt.allows_2027 ? ' (2027 allowed)' : '';
+  const declaredNo = Boolean(prompt.declared_no);
   return `
-    <div class="cert-mini-prompt" data-cert-prompt="${rowIdx}" data-cert-label="${esc(label)}">
-      <div class="cert-mini-prompt__ask">
-        <span>Have a valid ${esc(label)}${esc(hint2027)}?</span>
-        <span class="cert-mini-prompt__btns">
-          <button type="button" class="cert-mini-btn cert-mini-btn--yes" data-cert-yes>Yes</button>
-          <button type="button" class="cert-mini-btn" data-cert-no>No</button>
-        </span>
-      </div>
+    <div class="cert-mini-prompt" data-cert-prompt="${rowIdx}" data-cert-label="${esc(label)}" data-cert-types="${esc(types.join(','))}">
+      ${declaredNo ? `
+        <div class="cert-mini-prompt__ask">
+          <span>Saved in profile: No ${esc(label)}.</span>
+          <button type="button" class="cert-mini-btn cert-mini-btn--yes" data-cert-yes>Add ${esc(label)}</button>
+        </div>
+      ` : `
+        <div class="cert-mini-prompt__ask">
+          <span>Have a valid ${esc(label)}${esc(hint2027)}?</span>
+          <span class="cert-mini-prompt__btns">
+            <button type="button" class="cert-mini-btn cert-mini-btn--yes" data-cert-yes>Yes</button>
+            <button type="button" class="cert-mini-btn" data-cert-no>No</button>
+          </span>
+        </div>
+      `}
       <form class="cert-mini-form" data-cert-form hidden>
         <select class="cert-mini-input" name="cert_type" aria-label="Exam type">
           ${types.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}
@@ -270,11 +278,39 @@ export function mountChecklist(box, ev, root = document, options = {}) {
         if (form) form.hidden = false;
         if (note) note.hidden = true;
       });
-      noBtn?.addEventListener('click', () => {
+      noBtn?.addEventListener('click', async () => {
         if (form) form.hidden = true;
-        if (note) {
-          note.textContent = `This post requires ${label}. You can add it anytime in your profile.`;
-          note.hidden = false;
+        if (noBtn) noBtn.disabled = true;
+        if (yesBtn) yesBtn.disabled = true;
+        const typesList = String(wrap.dataset.certTypes || 'GATE').split(',').map((t) => t.trim()).filter(Boolean);
+        try {
+          const profRes = await apiRequest('/api/user/profile');
+          const prevOther = profRes?.data?.profile?.other_conditions || {};
+          const prevDeclared = (prevOther && typeof prevOther.declared_missing === 'object' && prevOther.declared_missing) || {};
+          const nextDeclared = { ...prevDeclared };
+          for (const t of typesList) nextDeclared[t] = true;
+          await apiRequest('/api/user/profile', {
+            method: 'PUT',
+            body: JSON.stringify({
+              other_conditions: { ...prevOther, declared_missing: nextDeclared },
+            }),
+          });
+          showToast(`Saved: No ${label} score.`, 'success');
+          if (jobId) {
+            const refreshed = await apiRequest(`/api/jobs/${encodeURIComponent(jobId)}/eligibility`);
+            if (refreshed?.data) {
+              mountChecklist(box, refreshed.data, root, options);
+              return;
+            }
+          }
+          if (note) {
+            note.textContent = `Not eligible — saved in your profile as no ${label}.`;
+            note.hidden = false;
+          }
+        } catch (err) {
+          showToast(err?.message || 'Could not update profile.', 'error');
+          if (noBtn) noBtn.disabled = false;
+          if (yesBtn) yesBtn.disabled = false;
         }
       });
       form?.addEventListener('submit', async (e) => {

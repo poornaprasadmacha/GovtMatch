@@ -310,4 +310,18 @@ test('JRF requiring GATE/UGC-NET (GATE 2027 allowed) never marks candidate witho
     eligibilityRules: job.eligibility_rules,
   });
   assert.equal(withNet.overall_status, OVERALL_STATUS.ELIGIBLE);
+
+  const declaredNo = evaluateCandidateForJob({
+    profile: {
+      ...baseProfile,
+      date_of_birth: '2003-07-07',
+      other_conditions: { declared_missing: { GATE: true, 'UGC-NET': true, 'CSIR-NET': true } },
+    },
+    qualifications: [{ degree_name: 'B.Tech', specialisation: 'Computer Science and Engineering', completion_status: 'Completed' }],
+    certifications: [],
+    job,
+    eligibilityRules: job.eligibility_rules,
+  });
+  assert.equal(declaredNo.overall_status, OVERALL_STATUS.NOT_ELIGIBLE);
+  assert.equal(declaredNo.rule_results.find((r) => r.criterion === 'GATE / NET Qualification')?.status, COND_STATUS.FAILED);
 });

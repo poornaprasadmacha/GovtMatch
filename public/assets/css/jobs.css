@@ -683,8 +683,10 @@
 .analysis-card__select:hover { border-color: var(--primary); background: #FFFFFF; }
 .analysis-card__select-chevron { position: absolute; right: 12px; pointer-events: none; color: var(--primary-dark); }
 .analysis-card__list { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-family: var(--font-sans); font-size: .8125rem; line-height: 1.45; letter-spacing: -.005em; color: var(--navy); }
-.analysis-card__list li { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 0; border: none; overflow-wrap: anywhere; }
-.analysis-card__list .analysis-ico { flex: none; margin-top: 2.5px; }
+.analysis-card__list li { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 0; border: none; line-height: 1.45; overflow-wrap: anywhere; }
+.analysis-card__list .analysis-ico { flex: none; margin-top: 2px; width: 14px; height: 14px; display: block; }
+.analysis-card__list li.missing .analysis-ico,
+.analysis-card__list li.review .analysis-ico { margin-top: 2.5px; }
 .analysis-card__list li.missing .analysis-ico { color: #B45309; }
 .analysis-card__list li.review .analysis-ico { color: #64748B; }
 .analysis-card__list li strong { font-weight: 700; letter-spacing: -.01em; }
@@ -726,17 +728,61 @@
 }
 .cert-mini-btn--yes { border-color: #027F81; color: #016567; }
 .cert-mini-btn:hover { background: #E8F5F4; border-color: #027F81; color: #016567; }
-.cert-mini-form:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cert-mini-form:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
 .cert-mini-input {
   min-height: 30px;
+  height: 30px;
   padding: 4px 8px;
   border: 1px solid #CBD5E1;
   border-radius: 6px;
   background: #FFFFFF;
   color: #102A43;
   font-size: 0.78125rem;
-  flex: 1 1 110px;
+  flex: 1 1 120px;
   min-width: 0;
+}
+.cert-mini-form .btn,
+.cert-mini-form .btn--sm {
+  min-height: 30px;
+  height: 30px;
+  padding: 0 12px;
+  font-size: 0.78125rem;
+  font-weight: 600;
+  border-radius: 6px;
+  line-height: 1;
 }
 .cert-mini-link { font-size: 0.75rem; font-weight: 600; color: #016567; margin-left: 2px; }
 .cert-mini-note { margin: 0; font-size: 0.75rem; color: #486581; }
+@media (max-width: 600px) {
+  .cert-mini-form:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px;
+  }
+  .cert-mini-form input[name="cert_name"] {
+    grid-column: 1 / -1;
+  }
+  .cert-mini-form .btn,
+  .cert-mini-form .btn--sm {
+    min-height: 30px;
+    height: 30px;
+    padding: 0 10px;
+    width: auto;
+    justify-self: start;
+  }
+  .cert-mini-link {
+    justify-self: end;
+    margin-left: 0;
+    align-self: center;
+  }
+  .cert-mini-btn {
+    min-height: 24px;
+    padding: 2px 9px;
+    font-size: 0.75rem;
+  }
+}

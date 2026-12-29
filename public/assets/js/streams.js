@@ -317,18 +317,31 @@ export function renderStreams(job,esc,matches=[]) {
   const sharedDate=routes=>routes[0]?.since && routes.every(r=>r.since===routes[0].since) ? routes[0].since : '';
   const since=pools.every(p=>p.routes.length) && sharedDate(all);
   const passed=date=>`<small>Passed on or after ${esc(dateLabel(date))}</small>`;
-  const commonSource=pools.length>1 && pools.every(p=>p.source===pools[0].source);
+  const commonSource=pools.length>1 && Boolean(pools[0].source) && pools.every(p=>p.source===pools[0].source);
   const work=p=>{
     const n=p.min_experience_months??experienceHint(p.note);
     return n==null?'—':n===0?'None':durationLabel(n)+(p.min_experience_months==null?' · check':'');
   };
   const hasWork=pools.some(p=>work(p)!=='—');
   const hasSeats=pools.some(p=>p.seats>0);
+  const hasExtraDetail=p=>Boolean(
+    p.routes?.length
+    || categoryTable(p.categories,p.name+' seats by category',esc)
+    || categoryTable(p.horizontal,p.name+' horizontal reservations',esc,true)
+    || p.note
+    || p.minimum_age!=null
+    || p.maximum_age!=null
+    || p.min_experience_months!=null
+    || experienceHint(p.note)
+  );
   const overview=pools.length>1 && (hasSeats || hasWork)?`<table class="post-summary" aria-label="Posts and vacancies">
     <thead><tr><th scope="col">Post</th>${hasSeats?'<th scope="col">Seats</th>':''}${hasWork?'<th scope="col">Experience</th>':''}</tr></thead>
     <tbody>${pools.map((p,i)=>`<tr data-post="${i}" data-summary>
-      <th scope="row"><a href="#post-${i}">${esc(p.name)}</a><div data-verdict></div></th>
+      <th scope="row">${hasExtraDetail(p)?`<a href="#post-${i}">${esc(p.name)}</a>`:`<span>${esc(p.name)}</span>`}<div data-verdict></div></th>
       ${hasSeats?'<td>'+(p.seats==null?'—':esc(p.seats))+'</td>':''}${hasWork?'<td data-work>'+esc(work(p))+'</td>':''}</tr>`).join('')}</tbody></table>`:'';
+  const detailPools=overview
+    ? pools.map((p,i)=>({p,i})).filter(({p})=>hasExtraDetail(p))
+    : pools.map((p,i)=>({p,i}));
   function group(p,index) {
     const date=sharedDate(p.routes);
     const branches=p.routes.some(r=>r.branches.length);
@@ -353,7 +366,7 @@ export function renderStreams(job,esc,matches=[]) {
         <thead><tr><th scope="col">Discipline</th><th scope="col">Course</th>${branches?'<th scope="col">Accepted branches</th>':''}</tr></thead>
         <tbody>${rows}</tbody></table>`:''}
       ${p.note?'<p>'+esc(p.note)+'</p>':''}
-      ${commonSource?'':'<small>'+esc(p.source)+'</small>'}
+      ${!commonSource && p.source?'<small>'+esc(p.source)+'</small>':''}
       <button type="button" class="btn btn--ghost btn--sm" data-check-post hidden>View analysis</button>
     </article>`;
   }
@@ -361,7 +374,7 @@ export function renderStreams(job,esc,matches=[]) {
     ${since?passed(since):''}
     ${pools.length>=5?'<input class="form-control" type="search" data-find-stream aria-label="Find a stream or post" placeholder="Find a stream or post"><p hidden role="status">No matching group. Try another stream.</p>':''}
     ${mapped<Number(job.total_vacancies)?'<p>Details available for '+mapped+' of '+Number(job.total_vacancies)+' seats. Check the notice for the remaining posts.</p>':''}
-    ${overview}${pools.map(group).join('')}
+    ${overview}${detailPools.map(({p,i})=>group(p,i)).join('')}
     ${commonSource?'<small>Official notice · '+esc(pools[0].source)+'</small>':''}
   </section>`;
 }
