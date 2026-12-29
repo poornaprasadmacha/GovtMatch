@@ -8,6 +8,7 @@ import { apiRequest } from './api.js?v=20261231a';
 import { requireUserSession, logoutUser } from './auth.js?v=20261231a';
 import { mountUserShell, renderEmptyState, iconSvg } from './components.js?v=20261231i';
 import { esc, formatDate, showToast, downloadIcsEvent, downloadIcsEvents } from './utils.js?v=20261231a';
+import { renderCalendarSkeleton, mountLoadingTipBanner } from './loading.js?v=20261231a';
 
 const MONTHS_SHORT = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -470,8 +471,13 @@ export async function initCalendarPage({ session, read = apiRequest } = {}) {
   mountUserShell({ activePage: 'calendar', user: session.user, onLogout: () => logoutUser(), demoMode: session.demo_mode });
 
   const root = document.getElementById('calendar-root');
+  if (root && !root.innerHTML.trim()) {
+    root.innerHTML = renderCalendarSkeleton();
+  }
+  const stopTip = mountLoadingTipBanner(root);
   try {
     const res = await read('/api/dashboard');
+    stopTip();
     const data = res.data || {};
     const todayIso = indiaTodayIso();
     const state = {
@@ -569,6 +575,7 @@ export async function initCalendarPage({ session, read = apiRequest } = {}) {
 
     render();
   } catch (err) {
+    stopTip();
     root.innerHTML = `<div class="alert alert--error">${esc(err.message)}</div>`;
   }
 }

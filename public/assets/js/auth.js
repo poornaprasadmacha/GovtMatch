@@ -5,6 +5,7 @@
  */
 
 import { apiRequest, getConfig, readSwrCache, writeSwrCache, removeSwrCache } from './api.js?v=20261231a';
+import { renderAppSplash } from './loading.js?v=20261231b';
 import {
   loadAuthProvider,
   prefetchAuthProvider,
@@ -140,9 +141,13 @@ async function exchangeClerkSession(client, statusEl, adminLogin, next, sessionO
   exchangePromise = (async () => {
     let timeout;
     const controller = new AbortController();
+    const authPanel = statusEl?.closest?.('.auth-panel') || null;
     try {
       if (statusEl) {
-        statusEl.innerHTML = '<div class="alert alert--info" role="status">Opening your dashboard\u2026</div>';
+        const hint = getCachedUserHint();
+        const isReturning = Boolean(hint && hint.user_id && hint.onboarding_completed !== false);
+        authPanel?.classList.add('is-auth-redirecting');
+        statusEl.innerHTML = renderAppSplash({ returning: isReturning });
       }
       const activeSession = sessionOverride || client?.session;
       if (!activeSession || typeof activeSession.getToken !== 'function') {
@@ -174,6 +179,7 @@ async function exchangeClerkSession(client, statusEl, adminLogin, next, sessionO
       location.replace(adminLogin ? '/admin' : (res.data.is_new ? '/dashboard' : next || '/dashboard'));
     } catch (err) {
       exchangePromise = null;
+      authPanel?.classList.remove('is-auth-redirecting');
       showAuthError(statusEl, err);
       if (statusEl && typeof client?.signOut === 'function') {
         const change = document.createElement('button');

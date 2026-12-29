@@ -7,6 +7,7 @@ import { apiRequest, getConfig } from './api.js?v=20261231a';
 import { requireUserSession, logoutUser, setCachedUserHint } from './auth.js?v=20261231a';
 import { mountUserShell } from './components.js?v=20261231a';
 import { esc, safeJson, showToast } from './utils.js?v=20261231a';
+import { runEligibilityMatchLoader } from './loading.js?v=20261231a';
 
 const STEPS = [
   '1. Personal',
@@ -187,19 +188,24 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
       try {
         if (isFinal) {
           const langList = String(state.personal.languages || '').split(',').map((s) => s.trim()).filter(Boolean);
-          await apiRequest('/api/user/profile', {
-            method: 'PUT',
-            body: JSON.stringify({
-              ...state.personal,
-              languages: langList,
-              ...state.category,
-              other_conditions: { ...(state.other_conditions || {}), department: state.category.department || '' },
-              onboarding_completed: true,
-            }),
-          });
-          await apiRequest('/api/user/preferences', {
-            method: 'PUT',
-            body: JSON.stringify(state.preferences),
+          await runEligibilityMatchLoader({
+            container: bodyEl,
+            run: async () => {
+              await apiRequest('/api/user/profile', {
+                method: 'PUT',
+                body: JSON.stringify({
+                  ...state.personal,
+                  languages: langList,
+                  ...state.category,
+                  other_conditions: { ...(state.other_conditions || {}), department: state.category.department || '' },
+                  onboarding_completed: true,
+                }),
+              });
+              await apiRequest('/api/user/preferences', {
+                method: 'PUT',
+                body: JSON.stringify(state.preferences),
+              });
+            },
           });
           const gKey = String(state.personal.gender || '').toLowerCase();
           setCachedUserHint({ ...session.user, avatar: ['male', 'female'].includes(gKey) ? gKey : 'tiger' });

@@ -9,6 +9,7 @@ import { apiRequest } from './api.js?v=20261231a';
 import { requireUserSession, logoutUser, setCachedUserHint } from './auth.js?v=20261231c';
 import { mountUserShell, renderJobsTable, renderEmptyState, setBookmarkButtonState } from './components.js?v=20261231i';
 import { esc, formatDate, showToast } from './utils.js?v=20261231a';
+import { renderDashboardSkeleton, renderJobFeedSkeleton, mountLoadingTipBanner } from './loading.js?v=20261231a';
 
 export function getTimeGreeting(date = new Date()) {
   const hour = date.getHours();
@@ -261,8 +262,13 @@ export async function initDashboard({ session, read = apiRequest } = {}) {
   mountUserShell({ activePage: 'dashboard', user: session.user, onLogout: () => logoutUser(), demoMode: session.demo_mode });
 
   const root = document.getElementById('dashboard-root');
+  if (root && !root.innerHTML.trim()) {
+    root.innerHTML = renderDashboardSkeleton();
+  }
+  const stopTip = mountLoadingTipBanner(root);
   try {
     const res = await read('/api/dashboard');
+    stopTip();
     const d = res.data || {};
     const { html, member, savedSet } = renderDashboardWorkspace(d, { sessionUser: session.user });
     setCachedUserHint(member);
@@ -312,6 +318,7 @@ export async function initDashboard({ session, read = apiRequest } = {}) {
       };
     }).catch(()=>{});
   } catch (err) {
+    stopTip();
     if (err.code === 'BACKEND_UNCONFIGURED') {
       root.innerHTML = renderEmptyState({
         title: 'Database setup pending',
@@ -329,8 +336,13 @@ export async function initEligibleJobsPage({ session, read = apiRequest } = {}) 
   mountUserShell({ activePage: 'eligible', user: session.user, onLogout: () => logoutUser(), demoMode: session.demo_mode });
 
   const root = document.getElementById('eligible-jobs-root');
+  if (root && !root.innerHTML.trim()) {
+    root.innerHTML = renderJobFeedSkeleton({ count: 5, ariaLabel: 'Loading eligible jobs' });
+  }
+  const stopTip = mountLoadingTipBanner(root);
   try {
     const res = await read('/api/jobs/eligible');
+    stopTip();
     const { items = [], saved_job_ids = [], counts = {}, is_premium } = res.data;
     const savedSet = new Set(saved_job_ids);
     if (items.length === 0) {
@@ -358,6 +370,7 @@ export async function initEligibleJobsPage({ session, read = apiRequest } = {}) 
     `;
     bindDashboardBookmarks(root, savedSet);
   } catch (err) {
+    stopTip();
     root.innerHTML = `<div class="alert alert--error">${esc(err.message)}</div>`;
   }
 }

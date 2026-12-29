@@ -9,6 +9,7 @@ import { requireUserSession, logoutUser, setCachedUserHint } from './auth.js?v=2
 import { mountUserShell, renderJobsTable, renderEmptyState, iconSvg } from './components.js?v=20261231i';
 import { canOfferInstall, isStandaloneMode, triggerPwaInstall } from './pwa.js?v=20261231a';
 import { esc, safeJson, formatDate, showToast, confirmAction } from './utils.js?v=20261231a';
+import { renderProfileSkeleton, renderJobFeedSkeleton, mountLoadingTipBanner } from './loading.js?v=20261231a';
 
 export function computeProfileStrength(data = {}) {
   const user = data.user || {};
@@ -283,6 +284,9 @@ export async function initProfilePage({ session, read = apiRequest } = {}) {
   mountUserShell({ activePage: 'profile', user: session.user, onLogout: () => logoutUser(), demoMode: session.demo_mode });
 
   const root = document.getElementById('profile-root');
+  if (root && !root.innerHTML.trim()) {
+    root.innerHTML = renderProfileSkeleton();
+  }
   try {
     const res = await read('/api/user/profile');
     const data = res.data || {};
@@ -343,8 +347,13 @@ export async function initSavedJobsPage({ session, read = apiRequest } = {}) {
 
   const root = document.getElementById('saved-jobs-root');
   async function load() {
+    if (root && !root.innerHTML.trim()) {
+      root.innerHTML = renderJobFeedSkeleton({ count: 4, ariaLabel: 'Loading saved jobs' });
+    }
+    const stopTip = mountLoadingTipBanner(root);
     try {
       const res = await read('/api/saved');
+      stopTip();
       const items = res.data || [];
       if (items.length === 0) {
         root.innerHTML = renderEmptyState({
@@ -381,6 +390,7 @@ export async function initSavedJobsPage({ session, read = apiRequest } = {}) {
         };
       });
     } catch (err) {
+      stopTip();
       root.innerHTML = `<div class="alert alert--error">${esc(err.message)}</div>`;
     }
   }
@@ -624,11 +634,17 @@ export async function initApplicationsPage({ session, read = apiRequest } = {}) 
   }
 
   async function load() {
+    if (root && !root.innerHTML.trim()) {
+      root.innerHTML = renderJobFeedSkeleton({ count: 3, ariaLabel: 'Loading applications' });
+    }
+    const stopTip = mountLoadingTipBanner(root);
     try {
       const res = await read('/api/applications');
+      stopTip();
       items = res.data || [];
       render();
     } catch (err) {
+      stopTip();
       root.innerHTML = `<div class="alert alert--error">${esc(err.message)}</div>`;
     }
   }
