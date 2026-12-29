@@ -49,7 +49,7 @@ export function streamsOf(job) {
         ...p,
         name: p?.name || 'Post',
         seats: seats != null && Number.isFinite(Number(seats)) ? Number(seats) : null,
-        categories,
+        ...(categories ? { categories } : {}),
         routes,
       };
     });

@@ -156,7 +156,7 @@ test('Programmatic SEO Engine: Title Width, AI Validation, Hybrid Content, Overr
   assert.ok(fallbackPkg.meta_description.length >= 80 && fallbackPkg.meta_description.length <= 165);
   assert.ok(fallbackPkg.content_sections.some((s) => s.id === 'eligibility-guide'));
   assert.ok(fallbackPkg.content_sections.some((s) => s.id === 'how-to-apply'));
-  assert.ok(fallbackPkg.generated_faqs.length >= 3);
+  assert.deepEqual(fallbackPkg.generated_faqs, []);
 
   // 3. End-to-End Publisher stores SEO fields & caches content_hash without losing overrides
   const extractedSample = {
@@ -299,11 +299,11 @@ test('Programmatic SEO Engine: Title Width, AI Validation, Hybrid Content, Overr
   assert.ok(belHtml.includes('"@type":"EducationalOccupationalCredential"'));
   assert.ok(belHtml.includes('"@type":"FAQPage"'));
   assert.equal(belHtml.includes('data-expand-all-sections'), false);
-  assert.ok(belHtml.includes('<section class="notice-info-section"'));
-  assert.ok(belHtml.includes('Important dates and cut-offs</h2>'));
+  // Option A: duplicate structured sections (important-dates, eligibility-guide, selection-fee, how-to-apply) are suppressed
+  assert.equal(belHtml.includes('Important dates and cut-offs</h2>'), false);
   assert.ok(belHtml.includes('<div class="notice-faq-box">'));
   assert.ok(belHtml.includes('<details class="notice-faq-item" data-seo-section>'));
-  // Verify deterministic GEO FAQs include last date, fee, official apply link, correction window, and selection process when provided
+  // Option A: deterministic duplicate FAQs are disabled; only custom AI/admin FAQs are persisted
   const geoPkg = await buildHybridJobSeoPackage({
     ...enrichedBel,
     advertisement_number: 'BEL/2026/CSE',
@@ -312,14 +312,7 @@ test('Programmatic SEO Engine: Title Width, AI Validation, Hybrid Content, Overr
     application_fee_json: { general: 1180, sc: 0 },
     selection_process_json: ['CBT', 'Interview'],
   }, { relatedUpdates: [] });
-  const qTexts = geoPkg.generated_faqs.map((f) => f.question).join(' | ');
-  assert.match(qTexts, /last date to apply/i);
-  assert.match(qTexts, /application fee/i);
-  assert.match(qTexts, /official apply link/i);
-  assert.match(qTexts, /selection process/i);
-  assert.match(qTexts, /correction window/i);
-  assert.match(qTexts, /qualification and experience/i);
-  assert.match(qTexts, /age limit/i);
+  assert.deepEqual(geoPkg.generated_faqs, []);
   assert.ok(belHtml.includes('/jobs/branch/computer-science'));
   assert.ok(belHtml.includes('/jobs/experience/freshers'));
   assert.ok(belHtml.includes('GovtMatch is an independent information platform'));

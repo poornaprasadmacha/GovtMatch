@@ -221,7 +221,7 @@ export function computeNonCumulativeRelaxation({
   urFallbackEmbargo = false,
   ageRelaxations = [],
   pwbdSuitable = true,
-  job = {},
+  job: _job = {},
 } = {}) {
   if (urFallbackEmbargo) {
     // Embargo: reserved category relaxation cannot be used on UR seats,
