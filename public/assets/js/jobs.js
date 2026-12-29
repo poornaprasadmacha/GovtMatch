@@ -1,4 +1,4 @@
-import { mountChecklist } from './checklist.js?v=20261231g';
+import { mountChecklist } from './checklist.js?v=20261231h';
 import { renderStreams, vacancyTables } from './streams.js?v=20261231c';
 import { syncChoices } from './search-choices.js?v=1';
 import { jobDisplayTitle, noticeFact, jobPay, jobAge, getOrgLogoPath } from './job-display.js?v=20261231i';
@@ -545,9 +545,10 @@ export async function initJobDetails() {
           setBookmarkButtonState(detailSaveBtn, false);
           showToast('Bookmark removed.');
         } else {
-          await apiRequest('/api/saved', { method: 'POST', body: JSON.stringify({ job_id: job.job_id }) });
+          const savedRes = await apiRequest('/api/saved', { method: 'POST', body: JSON.stringify({ job_id: job.job_id }) });
           setBookmarkButtonState(detailSaveBtn, true);
-          showToast('Saved.', 'success');
+          const added = Array.isArray(savedRes?.data?.added_preferences) ? savedRes.data.added_preferences : [];
+          showToast(added.length ? `Saved · Added ${added.join(', ')} to your preferences.` : 'Saved.', 'success');
         }
       } catch (err) {
         showToast(err.message, 'error');

@@ -684,9 +684,8 @@
 .analysis-card__select-chevron { position: absolute; right: 12px; pointer-events: none; color: var(--primary-dark); }
 .analysis-card__list { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-family: var(--font-sans); font-size: .8125rem; line-height: 1.45; letter-spacing: -.005em; color: var(--navy); }
 .analysis-card__list li { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 0; border: none; line-height: 1.45; overflow-wrap: anywhere; }
-.analysis-card__list .analysis-ico { flex: none; margin-top: 2px; width: 14px; height: 14px; display: block; }
-.analysis-card__list li.missing .analysis-ico,
-.analysis-card__list li.review .analysis-ico { margin-top: 2.5px; }
+.analysis-card__list .analysis-ico-wrap { flex: none; width: 16px; height: 1.45em; display: inline-flex; align-items: center; justify-content: center; }
+.analysis-card__list .analysis-ico { flex: none; margin: 0; width: 14px; height: 14px; display: block; }
 .analysis-card__list li.missing .analysis-ico { color: #B45309; }
 .analysis-card__list li.review .analysis-ico { color: #64748B; }
 .analysis-card__list li strong { font-weight: 700; letter-spacing: -.01em; }
@@ -758,6 +757,36 @@
 }
 .cert-mini-link { font-size: 0.75rem; font-weight: 600; color: #016567; margin-left: 2px; }
 .cert-mini-note { margin: 0; font-size: 0.75rem; color: #486581; }
+.inline-fix { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+.inline-fix__form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.inline-fix__label { font-size: 0.78125rem; color: #486581; font-weight: 500; }
+.inline-fix__input {
+  min-height: 30px;
+  height: 30px;
+  padding: 4px 8px;
+  border: 1px solid #CBD5E1;
+  border-radius: 6px;
+  background: #FFFFFF;
+  color: #102A43;
+  font-size: 0.78125rem;
+  min-width: 120px;
+  max-width: 190px;
+}
+.inline-fix__input:focus-visible { outline: 2px solid #027F81; outline-offset: 1px; border-color: #027F81; }
+.inline-fix__form .btn,
+.inline-fix__form .btn--sm {
+  min-height: 30px;
+  height: 30px;
+  padding: 0 12px;
+  font-size: 0.78125rem;
+  font-weight: 600;
+  border-radius: 6px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.inline-fix__exp-grid:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 @media (max-width: 600px) {
   .cert-mini-form:not([hidden]) {
     display: grid;
@@ -784,5 +813,10 @@
     min-height: 24px;
     padding: 2px 9px;
     font-size: 0.75rem;
+  }
+  .inline-fix__input {
+    min-width: 0;
+    flex: 1 1 130px;
+    max-width: none;
   }
 }

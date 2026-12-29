@@ -205,9 +205,10 @@ async function boot() {
             setBookmarkButtonState(bookmarkBtn, false);
             showToast('Bookmark removed.');
           } else {
-            await apiRequest('/api/saved', { method: 'POST', body: JSON.stringify({ job_id: jobId }) });
+            const savedRes = await apiRequest('/api/saved', { method: 'POST', body: JSON.stringify({ job_id: jobId }) });
             setBookmarkButtonState(bookmarkBtn, true);
-            showToast('Saved.', 'success');
+            const added = Array.isArray(savedRes?.data?.added_preferences) ? savedRes.data.added_preferences : [];
+            showToast(added.length ? `Saved · Added ${added.join(', ')} to your preferences.` : 'Saved.', 'success');
           }
         } catch (err) {
           showToast(err.message || 'Could not update saved jobs.', 'error');
@@ -229,7 +230,7 @@ async function boot() {
       if (s.authenticated && eligBox?.dataset.jobId) {
         const userId = s.user?.user_id || '';
         const jobId = eligBox.dataset.jobId;
-        const { mountChecklist, readLocalAnalysis } = await import('./checklist.js?v=20261231g');
+        const { mountChecklist, readLocalAnalysis } = await import('./checklist.js?v=20261231h');
         const cached = readLocalAnalysis(userId, jobId);
         if (cached?.evaluation?.overall_status) {
           mountChecklist(eligBox, cached.evaluation, document, { userId, jobId });

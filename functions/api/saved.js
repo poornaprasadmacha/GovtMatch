@@ -22,5 +22,7 @@ export async function onRequestPost({ request, env }) {
   if (!body.job_id) return jsonResponse({ error: 'BAD_REQUEST', message: 'job_id is required.' }, 400);
   const res = await executeDbAction(env, 'saveJob', { job_id: body.job_id }, auth.actor);
   await invalidateUserEdgeCaches(request.url, auth.actor.user_id);
-  return jsonResponse({ data: res.data, message: 'Job saved.' }, 201);
+  const added = Array.isArray(res.data?.added_preferences) ? res.data.added_preferences : [];
+  const message = added.length ? `Saved · Added ${added.join(', ')} to your preferences.` : 'Job saved.';
+  return jsonResponse({ data: res.data, message }, 201);
 }

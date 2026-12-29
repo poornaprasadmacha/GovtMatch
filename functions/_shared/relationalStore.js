@@ -1595,13 +1595,66 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
       const userId = actor.user_id;
       const jobId = String(payload.job_id || '');
       if (!userId || !jobId) throw new Error('user_id and job_id are required.');
-      return sqlOne(
+      const saved = await sqlOne(
         env,
         `INSERT INTO saved_jobs (saved_id, user_id, job_id, saved_at) VALUES ($1, $2, $3, $4)
          ON CONFLICT (user_id, job_id) DO UPDATE SET saved_at = saved_jobs.saved_at
          RETURNING *`,
         [genId('SAV'), userId, jobId, nowIso()]
       );
+      const added_preferences = [];
+      try {
+        const jobRow = await sqlOne(
+          env,
+          'SELECT recruitment_category, recruitment_scope, employment_type FROM job_posts WHERE job_id = $1 LIMIT 1',
+          [jobId]
+        );
+        if (jobRow) {
+          const prefs = await sqlOne(env, 'SELECT * FROM user_preferences WHERE user_id = $1 LIMIT 1', [userId]);
+          const cats = parseJsonValue(prefs?.recruitment_categories_json, []);
+          const emps = parseJsonValue(prefs?.employment_types_json, []);
+          const catSet = new Set(Array.isArray(cats) ? cats : []);
+          const empSet = new Set(Array.isArray(emps) ? emps : []);
+          const scopeLabel = ({
+            PSU: 'PSU',
+            CENTRAL: 'Central Government',
+            STATE: 'State Government',
+            AUTONOMOUS: 'Autonomous Bodies',
+          })[String(jobRow.recruitment_scope || '').toUpperCase()] || '';
+          const rawCat = String(jobRow.recruitment_category || '').trim();
+          const rawEmp = String(jobRow.employment_type || '').trim();
+          let changed = false;
+          if (rawCat && !catSet.has(rawCat)) { catSet.add(rawCat); added_preferences.push(rawCat); changed = true; }
+          if (scopeLabel && !catSet.has(scopeLabel)) { catSet.add(scopeLabel); added_preferences.push(scopeLabel); changed = true; }
+          if (rawEmp && !empSet.has(rawEmp)) { empSet.add(rawEmp); added_preferences.push(rawEmp); changed = true; }
+          if (changed) {
+            const now = nowIso();
+            if (prefs) {
+              await sqlQuery(
+                env,
+                `UPDATE user_preferences
+                 SET recruitment_categories_json = $1, employment_types_json = $2, updated_at = $3
+                 WHERE user_id = $4`,
+                [JSON.stringify([...catSet]), JSON.stringify([...empSet]), now, userId]
+              );
+            } else {
+              await sqlQuery(
+                env,
+                `INSERT INTO user_preferences (user_id, recruitment_categories_json, employment_types_json, updated_at)
+                 VALUES ($1, $2, $3, $4)
+                 ON CONFLICT (user_id) DO UPDATE SET
+                   recruitment_categories_json = EXCLUDED.recruitment_categories_json,
+                   employment_types_json = EXCLUDED.employment_types_json,
+                   updated_at = EXCLUDED.updated_at`,
+                [userId, JSON.stringify([...catSet]), JSON.stringify([...empSet]), now]
+              );
+            }
+          }
+        }
+      } catch {
+        // Non-blocking: saving a job must never fail if preference auto-sync hits a transient error
+      }
+      return { ...saved, added_preferences };
     }
 
     case 'unsaveJob': {

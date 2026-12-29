@@ -55,10 +55,140 @@ function statusVisual(status) {
   return { cls: 'review', icon: INFO_SVG };
 }
 
+const INDIAN_STATES = [
+  'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat',
+  'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh',
+  'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab',
+  'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh',
+  'Uttarakhand', 'West Bengal', 'Andaman and Nicobar Islands', 'Chandigarh',
+  'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Jammu and Kashmir', 'Ladakh',
+  'Lakshadweep', 'Puducherry',
+];
+
+function getInlineFixMeta(row) {
+  const lbl = displayLabel(row.criterion);
+  const reason = String(row.reason || '');
+  const status = String(row.status || '');
+  if (row.cert_prompt || getCertPromptMeta(row)) return null;
+  if (lbl === 'Qualification' && /check\s+passing\s+date|passing\s+date\s+missing|completion\s+date/i.test(reason)) {
+    return { kind: 'passing_date', hint: reason };
+  }
+  if (lbl === 'Qualification' && (status === 'MISSING_INFO' || /check\s+.*(?:percentage|marks|cgpa)/i.test(reason)) && /percentage|marks|cgpa/i.test(reason)) {
+    return { kind: 'percentage', hint: reason };
+  }
+  if (lbl === 'Age' && (status === 'MISSING_INFO' || /add\s+your\s+date\s+of\s+birth|dob\s+missing|date\s+of\s+birth\s+is\s+missing/i.test(reason))) {
+    return { kind: 'dob', hint: reason };
+  }
+  if (lbl === 'Domicile' && (status === 'MISSING_INFO' || /add\s+.*domicile|domicile.*missing/i.test(reason))) {
+    return { kind: 'domicile', hint: reason };
+  }
+  if (lbl === 'Category' && status === 'MISSING_INFO') {
+    return { kind: 'category', hint: reason };
+  }
+  if (lbl === 'Experience' && (status === 'MISSING_INFO' || /add\s+.*experience|experience.*missing/i.test(reason))) {
+    return { kind: 'experience', hint: reason };
+  }
+  return null;
+}
+
+function renderInlineFixHtml(fix, rowIdx) {
+  if (!fix) return '';
+  if (fix.kind === 'passing_date') {
+    return `
+      <div class="inline-fix" data-inline-fix="${rowIdx}" data-fix-kind="passing_date" data-fix-hint="${esc(fix.hint || '')}">
+        <form class="inline-fix__form" data-fix-form>
+          <span class="inline-fix__label">Passing date:</span>
+          <input class="inline-fix__input" type="date" name="completion_date" required aria-label="Qualification passing date">
+          <button type="submit" class="btn btn--primary btn--sm">Save</button>
+          <a href="/onboarding?step=1" class="cert-mini-link">Profile</a>
+        </form>
+      </div>
+    `;
+  }
+  if (fix.kind === 'percentage') {
+    return `
+      <div class="inline-fix" data-inline-fix="${rowIdx}" data-fix-kind="percentage" data-fix-hint="${esc(fix.hint || '')}">
+        <form class="inline-fix__form" data-fix-form>
+          <span class="inline-fix__label">Marks (%):</span>
+          <input class="inline-fix__input" type="number" name="percentage" min="0" max="100" step="0.01" required placeholder="e.g. 72.5" aria-label="Percentage marks">
+          <button type="submit" class="btn btn--primary btn--sm">Save</button>
+          <a href="/onboarding?step=1" class="cert-mini-link">Profile</a>
+        </form>
+      </div>
+    `;
+  }
+  if (fix.kind === 'dob') {
+    return `
+      <div class="inline-fix" data-inline-fix="${rowIdx}" data-fix-kind="dob">
+        <form class="inline-fix__form" data-fix-form>
+          <span class="inline-fix__label">Date of birth:</span>
+          <input class="inline-fix__input" type="date" name="date_of_birth" required aria-label="Date of birth">
+          <button type="submit" class="btn btn--primary btn--sm">Save</button>
+          <a href="/onboarding?step=0" class="cert-mini-link">Profile</a>
+        </form>
+      </div>
+    `;
+  }
+  if (fix.kind === 'domicile') {
+    return `
+      <div class="inline-fix" data-inline-fix="${rowIdx}" data-fix-kind="domicile">
+        <form class="inline-fix__form" data-fix-form>
+          <span class="inline-fix__label">Domicile state:</span>
+          <select class="inline-fix__input" name="domicile_state" required aria-label="Domicile state">
+            <option value="">Select state</option>
+            ${INDIAN_STATES.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join('')}
+          </select>
+          <button type="submit" class="btn btn--primary btn--sm">Save</button>
+        </form>
+      </div>
+    `;
+  }
+  if (fix.kind === 'category') {
+    return `
+      <div class="inline-fix" data-inline-fix="${rowIdx}" data-fix-kind="category">
+        <form class="inline-fix__form" data-fix-form>
+          <span class="inline-fix__label">Category:</span>
+          <select class="inline-fix__input" name="category" required aria-label="Category">
+            <option value="">Select category</option>
+            <option value="UR">UR / General</option>
+            <option value="EWS">EWS</option>
+            <option value="OBC-NCL">OBC-NCL</option>
+            <option value="SC">SC</option>
+            <option value="ST">ST</option>
+          </select>
+          <button type="submit" class="btn btn--primary btn--sm">Save</button>
+        </form>
+      </div>
+    `;
+  }
+  if (fix.kind === 'experience') {
+    return `
+      <div class="inline-fix" data-inline-fix="${rowIdx}" data-fix-kind="experience">
+        <div class="cert-mini-prompt__ask">
+          <span>Have relevant work experience?</span>
+          <span class="cert-mini-prompt__btns">
+            <button type="button" class="cert-mini-btn cert-mini-btn--yes" data-exp-yes>Yes</button>
+            <button type="button" class="cert-mini-btn" data-exp-no>No (Fresher)</button>
+          </span>
+        </div>
+        <form class="inline-fix__form inline-fix__exp-grid" data-fix-form hidden>
+          <input class="inline-fix__input" type="text" name="organisation" required placeholder="Organisation" aria-label="Organisation">
+          <input class="inline-fix__input" type="text" name="designation" required placeholder="Role / Title" aria-label="Job title">
+          <input class="inline-fix__input" type="date" name="start_date" required aria-label="Start date">
+          <input class="inline-fix__input" type="date" name="end_date" aria-label="End date">
+          <button type="submit" class="btn btn--primary btn--sm">Save</button>
+          <a href="/onboarding?step=2" class="cert-mini-link">Profile</a>
+        </form>
+      </div>
+    `;
+  }
+  return '';
+}
+
 function actionLink(row) {
   const criterion = String(row.criterion || '');
   const reason = String(row.reason || '');
-  if (row.cert_prompt || getCertPromptMeta(row)) return '';
+  if (row.cert_prompt || getCertPromptMeta(row) || getInlineFixMeta(row)) return '';
   if (row.status !== 'MISSING_INFO' && !/missing|add your/i.test(reason)) return '';
   if (/age/i.test(criterion)) return '<a href="/onboarding?step=0">Add DOB</a>';
   if (/experience/i.test(criterion)) return '<a href="/onboarding?step=2">Update work</a>';
@@ -157,7 +287,7 @@ function renderBulletsHtml(data, post) {
 
   if (!list.length) {
     const fallback = data.applicable_qualification_pathway || data.explanation || 'Update your profile to view condition-by-condition checks.';
-    return `<li class="review">${INFO_SVG}<span>${esc(fallback)}</span></li>`;
+    return `<li class="review"><span class="analysis-ico-wrap">${INFO_SVG}</span><span>${esc(fallback)}</span></li>`;
   }
 
   return list.map((row, idx) => {
@@ -169,7 +299,8 @@ function renderBulletsHtml(data, post) {
     }
     const link = actionLink(row);
     const promptHtml = renderCertPromptHtml(getCertPromptMeta(row), idx);
-    return `<li class="${cls}">${icon}<span class="analysis-li-body"><strong>${esc(lbl)}:</strong> ${esc(reason)}${link ? ` ${link}` : ''}${promptHtml}</span></li>`;
+    const fixHtml = renderInlineFixHtml(getInlineFixMeta(row), idx);
+    return `<li class="${cls}"><span class="analysis-ico-wrap">${icon}</span><span class="analysis-li-body"><strong>${esc(lbl)}:</strong> ${esc(reason)}${link ? ` ${link}` : ''}${promptHtml}${fixHtml}</span></li>`;
   }).join('');
 }
 
@@ -349,12 +480,135 @@ export function mountChecklist(box, ev, root = document, options = {}) {
     }
   }
 
+  function pickTargetQualification(quals, hint, field) {
+    if (!Array.isArray(quals) || !quals.length) return null;
+    const missing = quals.filter((q) => !q?.[field]);
+    const pool = missing.length ? missing : quals;
+    const h = String(hint || '').toLowerCase();
+    const match = pool.find((q) => {
+      const deg = String(q.degree_name || '').toLowerCase();
+      const spec = String(q.specialisation || '').toLowerCase();
+      const degOk = deg && h.includes(deg.replace(/[^a-z0-9]/g, '')) || (deg && h.includes(deg));
+      const specToken = spec.split(/\s+/).find((w) => w.length >= 4);
+      const specOk = specToken && h.includes(specToken);
+      return degOk && specOk;
+    }) || pool.find((q) => {
+      const deg = String(q.degree_name || '').toLowerCase();
+      const spec = String(q.specialisation || '').toLowerCase();
+      const specToken = spec.split(/\s+/).find((w) => w.length >= 4);
+      return (deg && h.includes(deg)) || (specToken && h.includes(specToken));
+    });
+    return match || pool[0];
+  }
+
+  async function refreshEligibility() {
+    if (!jobId) return false;
+    const refreshed = await apiRequest(`/api/jobs/${encodeURIComponent(jobId)}/eligibility`);
+    if (refreshed?.data) {
+      mountChecklist(box, refreshed.data, root, options);
+      return true;
+    }
+    return false;
+  }
+
+  function bindInlineFixes() {
+    for (const wrap of box.querySelectorAll?.('[data-inline-fix]') || []) {
+      const kind = wrap.dataset.fixKind || '';
+      const hint = wrap.dataset.fixHint || '';
+      const form = wrap.querySelector('[data-fix-form]');
+      const expYes = wrap.querySelector('[data-exp-yes]');
+      const expNo = wrap.querySelector('[data-exp-no]');
+
+      expYes?.addEventListener('click', () => {
+        if (form) form.hidden = false;
+      });
+      expNo?.addEventListener('click', async () => {
+        if (expNo) expNo.disabled = true;
+        if (expYes) expYes.disabled = true;
+        try {
+          const profRes = await apiRequest('/api/user/profile');
+          const prevOther = profRes?.data?.profile?.other_conditions || {};
+          await apiRequest('/api/user/profile', {
+            method: 'PUT',
+            body: JSON.stringify({ other_conditions: { ...prevOther, declared_fresher: true } }),
+          });
+          showToast('Saved: No prior work experience (Fresher).', 'success');
+          await refreshEligibility();
+        } catch (err) {
+          showToast(err?.message || 'Could not save experience status.', 'error');
+          if (expNo) expNo.disabled = false;
+          if (expYes) expYes.disabled = false;
+        }
+      });
+
+      form?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fd = new FormData(form);
+        const submitBtn = form.querySelector('button[type="submit"]');
+        if (submitBtn) submitBtn.disabled = true;
+        try {
+          if (kind === 'passing_date' || kind === 'percentage') {
+            const profRes = await apiRequest('/api/user/profile');
+            const quals = profRes?.data?.qualifications || [];
+            const field = kind === 'passing_date' ? 'completion_date' : 'percentage';
+            const target = pickTargetQualification(quals, hint, field);
+            if (!target?.qualification_id) {
+              showToast('Please add your qualification in Profile first.', 'error');
+              return;
+            }
+            const nextVal = kind === 'passing_date'
+              ? String(fd.get('completion_date') || '')
+              : Number(fd.get('percentage'));
+            if (!nextVal && nextVal !== 0) return;
+            await apiRequest(`/api/user/qualifications/${encodeURIComponent(target.qualification_id)}`, {
+              method: 'PUT',
+              body: JSON.stringify({ ...target, [field]: nextVal }),
+            });
+            showToast(kind === 'passing_date' ? `Saved passing date for ${target.degree_name}.` : `Saved marks for ${target.degree_name}.`, 'success');
+          } else if (kind === 'dob') {
+            const dob = String(fd.get('date_of_birth') || '');
+            if (!dob) return;
+            await apiRequest('/api/user/profile', { method: 'PUT', body: JSON.stringify({ date_of_birth: dob }) });
+            showToast('Saved date of birth.', 'success');
+          } else if (kind === 'domicile') {
+            const domicile = String(fd.get('domicile_state') || '');
+            if (!domicile) return;
+            await apiRequest('/api/user/profile', { method: 'PUT', body: JSON.stringify({ domicile_state: domicile }) });
+            showToast(`Saved domicile: ${domicile}.`, 'success');
+          } else if (kind === 'category') {
+            const category = String(fd.get('category') || '');
+            if (!category) return;
+            await apiRequest('/api/user/profile', { method: 'PUT', body: JSON.stringify({ category, central_category: category }) });
+            showToast(`Saved category: ${category}.`, 'success');
+          } else if (kind === 'experience') {
+            const organisation = String(fd.get('organisation') || '').trim();
+            const designation = String(fd.get('designation') || '').trim();
+            const start_date = String(fd.get('start_date') || '');
+            const end_date = String(fd.get('end_date') || '');
+            if (!organisation || !designation || !start_date) return;
+            await apiRequest('/api/user/experience', {
+              method: 'POST',
+              body: JSON.stringify({ organisation, designation, start_date, end_date, currently_working: !end_date, employment_sector: 'Private', employment_type: 'Regular', full_time: true }),
+            });
+            showToast(`Added experience: ${designation}.`, 'success');
+          }
+          await refreshEligibility();
+        } catch (err) {
+          showToast(err?.message || 'Could not save details. Please try again.', 'error');
+        } finally {
+          if (submitBtn) submitBtn.disabled = false;
+        }
+      });
+    }
+  }
+
   function showPost(index) {
     const post = posts[index] || posts[0];
     applyStreamHighlights(root, post?.rows || [], post?.categories || []);
     if (listEl) {
       listEl.innerHTML = renderBulletsHtml(ev, post);
       bindCertPrompts();
+      bindInlineFixes();
     }
     if (isSiblingRoute) return;
   }

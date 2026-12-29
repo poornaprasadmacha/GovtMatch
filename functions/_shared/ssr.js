@@ -244,7 +244,7 @@ export function renderDocument({
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   ${deferFonts ? '<noscript><link href="https://fonts.googleapis.com/css2?family=Aboreto&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"></noscript>' : '<link href="https://fonts.googleapis.com/css2?family=Aboreto&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" data-webfont>'}
-  <link rel="stylesheet" href="/assets/css/app.min.css?v=${escapeHtml(assetVersion)}-checklist3">
+  <link rel="stylesheet" href="/assets/css/app.min.css?v=${escapeHtml(assetVersion)}-checklist4">
   ${extraPreloads}
   <link rel="modulepreload" href="${escapeHtml(scriptSrc || '/assets/js/boot.js?v=' + ASSET_VERSION)}">
   <link rel="modulepreload" href="/assets/js/components.js?v=${ASSET_VERSION}">
