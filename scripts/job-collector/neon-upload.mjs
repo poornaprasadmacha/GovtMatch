@@ -806,6 +806,28 @@ export async function uploadCollectedToNeon({ root, state, env, now = new Date()
       report.skipped_unready++;
       continue;
     }
+    if (item.type !== 'update') {
+      const notif = draft?.notification || {};
+      const facts = draft?.extraction?.facts || {};
+      const jobs = Array.isArray(draft?.jobs) ? draft.jobs : [];
+      const todayIst = todayIstDateStr(now);
+      const endDate = validDate(notif.application_end_date || singleFact(facts, 'application_end_date'));
+      const hasValidFutureDeadline = Boolean(endDate) && endDate >= todayIst;
+      const hasCoreFacts =
+        Number(notif.total_vacancies) > 0 ||
+        Number(singleFact(facts, 'total_vacancies')) > 0 ||
+        Boolean(String(notif.qualification_summary || '').trim()) ||
+        jobs.some(j =>
+          Number(j?.total_vacancies) > 0 ||
+          Boolean(String(j?.qualification_summary || '').trim()) ||
+          Number(j?.maximum_age) > 0 ||
+          Boolean(j?.category_vacancies?.streams?.length)
+        );
+      if (!hasValidFutureDeadline || !hasCoreFacts) {
+        report.skipped_unready++;
+        continue;
+      }
+    }
     try {
       const org = await ensureOrganisation(env, existingOrgs, item, officialUrl, stamp);
       const result = item.type === 'update'

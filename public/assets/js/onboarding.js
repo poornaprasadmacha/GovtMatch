@@ -79,7 +79,8 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
     if (progressFill) progressFill.style.width = `${pct}%`;
     progressEl?.setAttribute('aria-valuenow', String(pct));
 
-    stepperEl.innerHTML = STEPS.map((label, idx) => `
+    stepperEl.innerHTML = `<div class="onboarding-step-caption">Step ${currentStep + 1} of ${STEPS.length}</div>` +
+      STEPS.map((label, idx) => `
       <button type="button" class="stepper__item ${idx === currentStep ? 'is-active' : idx < currentStep ? 'is-done' : ''}" data-step="${idx}" ${idx === currentStep ? 'aria-current="step"' : ''}>
         ${esc(label)}
       </button>
@@ -105,7 +106,18 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
   function saveCurrentInputsToState() {
     if (currentStep === 0) {
       state.personal.full_name = val('ob-fullname');
-      state.personal.date_of_birth = val('ob-dob');
+      const dDay = val('ob-dob-day');
+      const dMon = val('ob-dob-month');
+      const dYear = val('ob-dob-year');
+      if (dDay || dMon || dYear) {
+        const dd = Number(dDay), mm = Number(dMon), yyyy = Number(dYear);
+        const iso = `${String(yyyy).padStart(4, '0')}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+        const dt = new Date(Date.UTC(yyyy, mm - 1, dd));
+        state.personal.date_of_birth = (yyyy >= 1940 && yyyy <= 2020 && mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31 &&
+          dt.getUTCFullYear() === yyyy && dt.getUTCMonth() === mm - 1 && dt.getUTCDate() === dd) ? iso : '';
+      } else {
+        state.personal.date_of_birth = val('ob-dob');
+      }
       state.personal.domicile_state = val('ob-domicile');
       state.personal.gender = val('ob-gender');
       state.personal.nationality = val('ob-nationality') || 'Indian';
@@ -161,8 +173,8 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
           return;
         }
         if (!state.personal.date_of_birth) {
-          showToast('Enter date of birth.', 'error');
-          document.getElementById('ob-dob')?.focus();
+          showToast('Enter a real date of birth, such as 14 08 1999.', 'error');
+          (document.getElementById('ob-dob-day') || document.getElementById('ob-dob'))?.focus();
           return;
         }
       }
@@ -229,8 +241,17 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
     bodyEl.innerHTML = `
       <h2 class="card__title" style="margin-bottom:10px;">Personal Details</h2>
       <div class="form-row">
-        <div class="form-group"><label class="form-label" for="ob-fullname">Full Name</label><input id="ob-fullname" class="form-control" value="${esc(state.personal.full_name)}" required></div>
-        <div class="form-group"><label class="form-label" for="ob-dob">Date of Birth <span class="form-label__req">*</span></label><input id="ob-dob" type="date" class="form-control" value="${esc(state.personal.date_of_birth)}" required></div>
+        <div class="form-group"><label class="form-label" for="ob-fullname">Full name</label><input id="ob-fullname" class="form-control" value="${esc(state.personal.full_name)}" required></div>
+        <fieldset class="form-group dob-fieldset">
+          <legend class="form-label">Date of birth</legend>
+          <p class="form-hint">Enter as printed on your Class 10 certificate, for example 14 08 1999</p>
+          <div class="dob-split-grid">
+            <div><label class="dob-sublabel" for="ob-dob-day">Day</label><input id="ob-dob-day" type="text" inputmode="numeric" maxlength="2" autocomplete="bday-day" class="form-control" placeholder="DD" value="${esc((state.personal.date_of_birth || '').slice(8, 10))}"></div>
+            <div><label class="dob-sublabel" for="ob-dob-month">Month</label><input id="ob-dob-month" type="text" inputmode="numeric" maxlength="2" autocomplete="bday-month" class="form-control" placeholder="MM" value="${esc((state.personal.date_of_birth || '').slice(5, 7))}"></div>
+            <div><label class="dob-sublabel" for="ob-dob-year">Year</label><input id="ob-dob-year" type="text" inputmode="numeric" maxlength="4" autocomplete="bday-year" class="form-control" placeholder="YYYY" value="${esc((state.personal.date_of_birth || '').slice(0, 4))}"></div>
+          </div>
+          <details class="why-ask"><summary>Why we ask</summary><p>We use your exact date of birth to check each notice's age cut-off date against your category relaxation.</p></details>
+        </fieldset>
       </div>
       <div class="form-row">
         <div class="form-group">
@@ -239,6 +260,7 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
         </div>
         <div class="form-group"><label class="form-label" for="ob-central-cat">Category</label>
           <select id="ob-central-cat" class="form-control">${cats.map((c) => `<option value="${esc(c.code)}" ${state.category.central_category === c.code ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select>
+          <details class="why-ask"><summary>Why we ask</summary><p>Your category determines age relaxations, fee exemptions and reserved vacancies. It stays private to your account.</p></details>
         </div>
         <div class="form-group"><label class="form-label" for="ob-gender">Gender</label>
           <select id="ob-gender" class="form-control">
@@ -340,7 +362,7 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
         <div class="form-row">
           <div class="form-group"><label class="form-label">University / Board</label><input id="q-inst" class="form-control" required></div>
           <div class="form-group"><label class="form-label">Status</label><select id="q-status" class="form-control"><option>Completed</option><option>Final Year</option><option>Pursuing</option></select></div>
-          <div class="form-group"><label class="form-label">Marks (%)</label><input id="q-pct" type="number" step="0.01" min="0" max="100" class="form-control"></div>
+          <div class="form-group"><label class="form-label" for="q-pct">Marks (%)</label><input id="q-pct" type="number" step="0.01" min="0" max="100" class="form-control"><div id="q-pct-warn" class="truncation-warn" role="status" aria-live="polite" hidden></div><details class="why-ask"><summary>Why we ask</summary><p>Many banks, PSUs and SSC/UPSC notices enforce strict minimum percentages (like 55% or 60%) without rounding up.</p></details></div>
         </div>
         <details class="accordion" style="margin-bottom:8px;">
           <summary>Optional Dates, CGPA &amp; Subjects</summary>
@@ -348,9 +370,9 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
             <div class="form-row">
               <div class="form-group"><label class="form-label">Passing Year</label><input id="q-year" type="number" class="form-control" min="1970" max="2035"></div>
               <div class="form-group"><label class="form-label">Result Date</label><input id="q-date" type="date" class="form-control"></div>
-              <div class="form-group"><label class="form-label">CGPA</label><input id="q-cgpa" type="number" step="0.01" min="0" max="10" class="form-control"></div>
+              <div class="form-group"><label class="form-label" for="q-cgpa">CGPA</label><input id="q-cgpa" type="number" step="0.01" min="0" max="10" class="form-control"><div id="q-cgpa-warn" class="truncation-warn" role="status" aria-live="polite" hidden></div></div>
               <div class="form-group"><label class="form-label">CGPA Scale</label><input id="q-cgpa-scale" type="number" step="0.1" class="form-control" placeholder="10"></div>
-              <div class="form-group"><label class="form-label">Study Mode</label><select id="q-mode" class="form-control"><option>Full-Time Regular</option><option>Part-Time</option><option>Distance</option></select></div>
+              <div class="form-group"><label class="form-label" for="q-mode">Study Mode</label><select id="q-mode" class="form-control"><option>Full-Time Regular</option><option>Part-Time</option><option>Distance</option></select><div id="q-mode-warn" class="statutory-warn" role="status" aria-live="polite" hidden></div><details class="why-ask"><summary>Why we ask</summary><p>Several engineering, medical, law and PSU notices accept only Full-Time Regular degrees and exclude Distance or Online modes.</p></details></div>
             </div>
             <div class="form-group"><label class="form-label" for="q-subjects">Key Subjects (for 10th/12th/Degree rules, comma-separated)</label><input id="q-subjects" class="form-control" placeholder="Mathematics, Physics, English"></div>
           </div>
@@ -375,8 +397,88 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
       ${renderNavButtons()}
     `;
 
-    enableCustomChoices(document.getElementById('q-degree'), degrees);
+    const qTypeEl = document.getElementById('q-type');
+    const qDegreeEl = document.getElementById('q-degree');
+    const qDegreeGroup = qDegreeEl.closest('.form-group');
+    const filterDegreesForLevel = (level) => {
+      const l = String(level || '').toLowerCase();
+      if (/\b8th\b/.test(l)) return degrees.filter((d) => /8th/i.test(d));
+      if (/\b10th|matric|sslc\b/.test(l)) return degrees.filter((d) => /10th|matric|sslc/i.test(d));
+      if (/\b12th|hsc|intermediate\b/.test(l)) return degrees.filter((d) => /12th|hsc|inter/i.test(d));
+      if (/\biti\b/.test(l)) return degrees.filter((d) => /\biti\b|trade/i.test(d));
+      if (/diploma|polytechnic/.test(l)) return degrees.filter((d) => /diploma|polytechnic/i.test(d));
+      if (/post\s*grad|\bpg\b|master/.test(l)) return degrees.filter((d) => /^(m\.|mtech|m\.tech|me\b|m\.e|mba|mca|msc|m\.sc|mcom|m\.com|ma\b|m\.a|llm|md\b|ms\b)/i.test(d.trim()));
+      if (/grad|\bug\b|bachelor/.test(l)) return degrees.filter((d) => /^(b\.|btech|b\.tech|be\b|b\.e|bba|bca|bsc|b\.sc|bcom|b\.com|ba\b|b\.a|llb|mbbs)/i.test(d.trim()));
+      if (/phd|doctor|m\.?phil/.test(l)) return degrees.filter((d) => /phd|ph\.d|doctor|m\.?phil/i.test(d));
+      return degrees;
+    };
+    const syncDegreeOptions = () => {
+      const matched = filterDegreesForLevel(qTypeEl.value);
+      const list = matched.length ? matched : degrees;
+      if (matched.length === 1) {
+        qDegreeEl.value = matched[0];
+        if (qDegreeGroup) qDegreeGroup.hidden = true;
+      } else {
+        if (qDegreeGroup) qDegreeGroup.hidden = false;
+        if (qDegreeEl.value && !list.includes(qDegreeEl.value)) qDegreeEl.value = '';
+        enableCustomChoices(qDegreeEl, list);
+      }
+    };
+    qTypeEl.addEventListener('change', syncDegreeOptions);
+    syncDegreeOptions();
     enableCustomChoices(document.getElementById('q-spec'), specs);
+
+    const qPctEl = document.getElementById('q-pct');
+    const qPctWarnEl = document.getElementById('q-pct-warn');
+    const qCgpaEl = document.getElementById('q-cgpa');
+    const qCgpaWarnEl = document.getElementById('q-cgpa-warn');
+    const qModeEl = document.getElementById('q-mode');
+    const qModeWarnEl = document.getElementById('q-mode-warn');
+    const ODL_CAUTION_RE = /\b(b\.?tech|b\.?e|m\.?tech|m\.?e|engineering|mbbs|bds|medical|nursing|b\.?pharm|m\.?pharm|pharmac|llb|law|agriculture|b\.?sc.*agri|b\.?arch|architecture|veterinary|b\.?v\.?sc)\b/i;
+
+    const syncPctWarn = () => {
+      if (!qPctEl || !qPctWarnEl) return;
+      const raw = String(qPctEl.value || '').trim();
+      const v = Number(raw);
+      if (raw && Number.isFinite(v) && v > 0 && v < 100 && Math.abs(v - Math.floor(v)) >= 0.001) {
+        const truncated = Math.floor(v);
+        qPctWarnEl.textContent = `${v}% is not rounded up to ${truncated + 1}%. Central banks and PSUs check exact decimals without rounding.`;
+        qPctWarnEl.hidden = false;
+      } else {
+        qPctWarnEl.textContent = '';
+        qPctWarnEl.hidden = true;
+      }
+    };
+    const syncCgpaWarn = () => {
+      if (!qCgpaEl || !qCgpaWarnEl) return;
+      const raw = String(qCgpaEl.value || '').trim();
+      const v = Number(raw);
+      if (raw && Number.isFinite(v) && v > 0) {
+        qCgpaWarnEl.textContent = "Keep your university's official CGPA-to-percentage conversion certificate ready for document verification.";
+        qCgpaWarnEl.hidden = false;
+      } else {
+        qCgpaWarnEl.textContent = '';
+        qCgpaWarnEl.hidden = true;
+      }
+    };
+    const syncModeWarn = () => {
+      if (!qModeEl || !qModeWarnEl) return;
+      const mode = String(qModeEl.value || '');
+      const degLabel = String(qDegreeEl.value || qTypeEl.value || '').trim();
+      if (/distance|odl|online|part/i.test(mode) && ODL_CAUTION_RE.test(degLabel)) {
+        qModeWarnEl.textContent = `Statutory caution: ${mode} mode for ${degLabel} is commonly rejected by AICTE, NMC, BCI and PSU notices.`;
+        qModeWarnEl.hidden = false;
+      } else {
+        qModeWarnEl.textContent = '';
+        qModeWarnEl.hidden = true;
+      }
+    };
+    qPctEl?.addEventListener('input', syncPctWarn);
+    qCgpaEl?.addEventListener('input', syncCgpaWarn);
+    qModeEl?.addEventListener('change', syncModeWarn);
+    qDegreeEl?.addEventListener('input', syncModeWarn);
+    qDegreeEl?.addEventListener('change', syncModeWarn);
+    qTypeEl?.addEventListener('change', syncModeWarn);
     document.getElementById('ob-add-qual-form').onsubmit = async (e) => {
       e.preventDefault();
       try {

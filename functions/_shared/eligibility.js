@@ -340,7 +340,7 @@ export function evaluateAgeEligibility(profile, job, ageRelaxations = []) {
       return {
         criterion: 'Age',
         status: COND_STATUS.PASSED,
-        reason: `Age (~${age.years}y) is within permitted range (${minAge ?? 0} to ${bounds.effectiveMaxAge ?? 'no limit'} years${bounds.totalRelaxation > 0 ? `, includes ${bounds.totalRelaxation}y relaxation` : ''}).`,
+        reason: `Age (~${age.years}y) is within permitted range (${minAge > 0 ? `${minAge} to ${bounds.effectiveMaxAge ?? 'no limit'}` : `up to ${bounds.effectiveMaxAge ?? 'no limit'}`} years${bounds.totalRelaxation > 0 ? `, includes ${bounds.totalRelaxation}y relaxation` : ''}).`,
         age,
         relaxation_years: bounds.totalRelaxation,
         effective_max_age: bounds.effectiveMaxAge,
@@ -460,7 +460,7 @@ export function evaluateAgeEligibility(profile, job, ageRelaxations = []) {
   return {
     criterion: 'Age',
     status: COND_STATUS.PASSED,
-    reason: `Age on ${cutoffDate} is ${age.years}y ${age.months}m ${age.days}d (permitted range: ${minAge ?? 0} to ${effectiveMaxAge} years${totalRelaxation > 0 ? `, includes ${totalRelaxation}y relaxation` : ''}).`,
+    reason: `Age on ${cutoffDate} is ${age.years}y ${age.months}m ${age.days}d (permitted range: ${minAge > 0 ? `${minAge} to ${effectiveMaxAge}` : `up to ${effectiveMaxAge}`} years${totalRelaxation > 0 ? `, includes ${totalRelaxation}y relaxation` : ''}).`,
     age,
     relaxation_years: totalRelaxation,
     effective_max_age: effectiveMaxAge,

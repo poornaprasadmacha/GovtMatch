@@ -86,6 +86,15 @@ export function parseListing(html, base, kind, limit = 25) {
     if (!url || url === base) return;
     const parsed = new URL(url), label = nodeText(node, 160);
     if (kind === 'discovery') {
+      const sameDiscoveryHost = parsed.hostname.replace(/^www\./, '') === baseHost;
+      if (sameDiscoveryHost && url !== base && (
+        /\brel=["']?next\b/i.test(attr(node, 'rel')) ||
+        /\/page\/[23]\/?$/i.test(parsed.pathname) ||
+        /^[?&](?:page|paged)=[23]$/i.test(parsed.search) ||
+        /^(?:next|older\s+posts?|page\s*2|2)$/i.test(label)
+      )) {
+        follow.set(url, label || 'next');
+      }
       const freeJobAlert = /(^|\.)freejobalert\.com$/i.test(parsed.hostname) && /^\/articles\/[^/]+/i.test(parsed.pathname);
       const indGovtJobs = /^(?:www\.)?indgovtjobs\.in$/i.test(parsed.hostname) && /^\/\d{4}\/\d{2}\/[^/]+\.html$/i.test(parsed.pathname);
       const govtJobGuru = /^(?:www\.)?govtjobguru\.in$/i.test(parsed.hostname) && /^\/jobs\/[^/]+\/?$/i.test(parsed.pathname);

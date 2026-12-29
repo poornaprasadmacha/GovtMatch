@@ -74,7 +74,7 @@ export function renderProfileWorkspace(data = {}, { sessionUser = {}, showInstal
 
   const personalParts = [
     profile.date_of_birth ? `DOB ${formatDate(profile.date_of_birth)}` : 'DOB not set',
-    profile.central_category || 'Category not set',
+    profile.central_category ? String(profile.central_category).replaceAll('_', '-') : 'Category not set',
     profile.domicile_state || 'State not set',
   ];
   const sectorBadges = Array.isArray(sectors) ? sectors.slice(0, 4) : [];

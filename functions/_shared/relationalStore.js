@@ -1289,6 +1289,7 @@ export async function executeRelationalAction(env, action, payload = {}, actor =
            gate_all_india_rank=EXCLUDED.gate_all_india_rank,
            ugc_net_category=EXCLUDED.ugc_net_category,
            updated_at=EXCLUDED.updated_at
+         WHERE user_certifications.user_id = EXCLUDED.user_id
          RETURNING *`,
         [
           id, userId, String(payload.certification_type || ''), String(payload.certification_name || ''),

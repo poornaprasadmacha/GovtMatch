@@ -87,6 +87,39 @@ export function showDemoBannerIfNeeded(isDemo) {
 
 export function mountPublicShell({ activePath = window.location.pathname, user = null, demoMode = false } = {}) {
   showDemoBannerIfNeeded(demoMode);
+  const normPath = String(activePath || '').replace(/\/$/, '') || '/';
+  const isWorkspaceRoute = normPath === '/jobs' || normPath.startsWith('/jobs/') || normPath === '/updates' || normPath.startsWith('/updates/');
+  if (user && isWorkspaceRoute && typeof document !== 'undefined') {
+    const activePage = normPath.startsWith('/updates') ? 'updates' : 'jobs';
+    const existingSidebar = document.getElementById('app-sidebar');
+    if (!existingSidebar) {
+      const mainEl = document.querySelector('main');
+      const siteHeader = document.getElementById('site-header');
+      const siteFooter = document.getElementById('site-footer');
+      if (mainEl && siteHeader) {
+        const shell = document.createElement('div');
+        shell.className = 'app-shell';
+        const sidebar = document.createElement('aside');
+        sidebar.id = 'app-sidebar';
+        const appMain = document.createElement('div');
+        appMain.className = 'app-main';
+        const topbar = document.createElement('header');
+        topbar.id = 'app-topbar';
+        siteHeader.hidden = true;
+        if (siteFooter) siteFooter.hidden = true;
+        mainEl.parentNode.insertBefore(shell, mainEl);
+        mainEl.classList.add('app-content');
+        appMain.appendChild(topbar);
+        appMain.appendChild(mainEl);
+        shell.appendChild(sidebar);
+        shell.appendChild(appMain);
+      }
+    }
+    if (document.getElementById('app-sidebar')) {
+      mountUserShell({ activePage, user, demoMode });
+      return;
+    }
+  }
   const headerEl = document.getElementById('site-header');
   if (headerEl) {
     const navLinks = [

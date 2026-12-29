@@ -16,6 +16,7 @@ try {
     else if (arg === '--list-sources') list = true;
     else if (arg === '--refresh') options.refresh = true;
     else if (arg === '--ocr') options.ocr = true;
+    else if (arg === '--drain-queue') options.drainQueue = true;
     else if (arg === '--no-upload') noUpload = true;
     else if (arg === '--upload-only') options.uploadOnly = true;
     else if (arg === '--mark-reviewed') {
@@ -51,6 +52,7 @@ try {
       '  --limit N            Maximum listing entries per source, 1-100 (default 25)\n' +
       '  --enrich N           Maximum queued documents to process, 0-200 (default 20)\n' +
       '  --refresh            Recheck due and previously checked documents\n' +
+      '  --drain-queue        Process all queued/due documents in this run\n' +
       '  --ocr                Try local OCR for scanned PDFs (requires pdftoppm and tesseract)\n' +
       '  --no-upload          Collect locally without uploading to Neon\n' +
       '  --upload-only        Upload already-collected local items to Neon without scanning\n' +

@@ -627,6 +627,16 @@ export function getOrgLogoPath(slug, abbr = '', name = '') {
   return null;
 }
 
+const NON_CIRCULAR_BANNER_LOGOS = new Set([
+  'bel.webp', 'canara-bank.svg', 'csl.png', 'ecil.svg', 'esic.png',
+  'exim-bank.webp', 'fci.svg', 'gpsc-gj.png', 'hal.webp', 'hpcl.png', 'hpsc.png',
+  'ibps.webp', 'icmr.svg', 'iiit-guwahati.webp', 'iit-dharwad.png', 'indian-navy.png',
+  'ippb.png', 'kerala-govt.png', 'ladakh.png', 'lic.png', 'mazagon-dock.svg',
+  'mizoram-psc.png', 'nhpc.png', 'niftem.png', 'niper-hyderabad.png',
+  'nit-andhra-pradesh.png', 'nit-goa.png', 'ntpc.svg', 'pgcil.svg', 'railtel.png',
+  'rpsc.png', 'sebi.png', 'sidbi.png', 'upsc.png',
+]);
+
 export function jobsTableDeadline(job = {}, now = Date.now()) {
   const status = job.computed_application_status || '';
   const upcoming = status === 'OPENING_SOON';
@@ -714,7 +724,9 @@ export function renderJobsTableMarkup(jobs = [], options = {}) {
     const saved = isSavedFn(job);
     const saveBtnHtml = showSave && bookmarkHtmlFn ? bookmarkHtmlFn(job, saved) : '';
     const logoPath = getOrgLogoPath(job.organisation_slug, job.organisation_abbr, job.organisation_name);
-    const logoHtml = logoPath
+    const logoFile = logoPath ? logoPath.slice(logoPath.lastIndexOf('/') + 1).toLowerCase() : '';
+    const useLogo = logoPath && !NON_CIRCULAR_BANNER_LOGOS.has(logoFile);
+    const logoHtml = useLogo
       ? `<div class="job-item__logo"><img src="${esc(logoPath)}" alt="" width="28" height="28" loading="lazy" decoding="async"></div>`
       : `<div class="job-item__logo job-item__logo--mono" aria-hidden="true">${esc(getOrgMonogram(orgFull, orgShort))}</div>`;
     const showDeadline = dl.dateLabel !== '—' || Boolean(dl.pillText);

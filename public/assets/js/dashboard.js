@@ -353,9 +353,6 @@ export async function initEligibleJobsPage({ session, read = apiRequest } = {}) 
           showSave: true,
           savedSet,
           ariaLabel: 'Eligible jobs',
-          renderReasons: (j) => (j.eligibility?.rule_results?.length && !j.eligibility.preview_only
-            ? `<details class="match-reasons"><summary>Why this result?</summary>${j.eligibility.rule_results.map((rule) => `<p><strong>${esc(rule.criterion)}</strong> ${esc(rule.reason)}</p>`).join('')}</details>`
-            : ''),
         })}
       </div>
     `;

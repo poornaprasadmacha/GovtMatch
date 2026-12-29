@@ -787,21 +787,33 @@ textarea.form-control {
   z-index: 300;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  max-width: 360px;
+  gap: 6px;
+  max-width: 300px;
 }
 
 .toast {
   background-color: var(--navy);
   color: #FFFFFF;
-  border: 1px solid var(--navy);
-  border-radius: var(--radius-md);
-  padding: 10px 14px;
-  font-size: 0.875rem;
+  border: none;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 0.78125rem;
+  line-height: 1.35;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+}
+
+.toast button {
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.85);
+  padding: 0 2px;
+  font-size: 0.9375rem;
+  line-height: 1;
+  min-width: auto;
+  min-height: auto;
 }
 
 .toast--error {
@@ -955,9 +967,12 @@ textarea.form-control {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  width: 100%;
   min-height: 48px;
   padding: 10px 12px;
+  border: none;
   border-bottom: 1px solid var(--border);
+  text-align: left;
   color: var(--text-primary);
   text-decoration: none;
   background-color: var(--bg-card);
@@ -973,6 +988,10 @@ textarea.form-control {
 .settings-row:hover {
   background-color: var(--bg-subtle);
   text-decoration: none;
+}
+
+#profile-logout-btn .settings-row__left .icon {
+  color: var(--error);
 }
 
 .settings-row__left {

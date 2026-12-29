@@ -54,8 +54,24 @@ async function acquireLock(root) {
   let file;
   try { file = await open(path, 'wx', 0o600); }
   catch (error) {
-    if (error.code === 'EEXIST') throw new Error('Collection is locked. Check run.lock and ensure no collector is running before removing a stale lock.');
-    throw error;
+    if (error.code === 'EEXIST') {
+      const existing = await readJson(path, null);
+      let isStale = false;
+      if (existing && existing.host === hostname() && Number.isInteger(existing.pid)) {
+        try { process.kill(existing.pid, 0); } catch (e) { if (e.code === 'ESRCH') isStale = true; }
+      }
+      if (!isStale && existing?.started_at && Date.now() - Date.parse(existing.started_at) > 15 * 60 * 1000) {
+        isStale = true;
+      }
+      if (isStale) {
+        await unlink(path).catch(() => {});
+        file = await open(path, 'wx', 0o600);
+      } else {
+        throw new Error('Collection is locked. Check run.lock and ensure no collector is running before removing a stale lock.');
+      }
+    } else {
+      throw error;
+    }
   }
   try { await file.writeFile(JSON.stringify({ pid: process.pid, host: hostname(), started_at: new Date().toISOString() })); }
   finally { await file.close(); }
@@ -144,9 +160,13 @@ async function scanSource(source, state, client, limit, now) {
   try {
     const first = await scanPage(source.url);
     result.entries.push(...first.entries);
-    if (!first.entries.length) {
+    if (!first.entries.length || (source.kind === 'discovery' && first.follow.length && result.entries.length < limit)) {
       for (const url of first.follow.slice(0, 2)) {
-        try { result.entries.push(...(await scanPage(url)).entries); }
+        try {
+          const next = await scanPage(url);
+          result.entries.push(...next.entries);
+          if (source.kind === 'discovery' && result.entries.length >= limit) break;
+        }
         catch (error) { result.errors.push({ url, error: shortError(error) }); }
       }
     }
@@ -270,7 +290,7 @@ async function enrichItem(item, state, client, root, now, ocr) {
   return { status, changed: Boolean(document?.sha256) };
 }
 
-export async function collectJobs({ root, sourceIds, manualEntries = [], limit = 25, enrich = 20, refresh = false, ocr = false,
+export async function collectJobs({ root, sourceIds, manualEntries = [], limit = 25, enrich = 20, drainQueue = false, refresh = false, ocr = false,
   upload = undefined, uploadOnly = false, env = null, client = createClient(), now = new Date(), concurrency = 6 } = {}) {
   if (!root) throw new Error('A local output directory is required');
   const selected = uploadOnly ? [] : (sourceIds?.length ? SOURCES.filter(s => sourceIds.includes(s.id)) : manualEntries.length ? [] : SOURCES);
@@ -355,7 +375,8 @@ export async function collectJobs({ root, sourceIds, manualEntries = [], limit =
     // Round-robin sources so a large job board cannot starve official portals.
     const sourceTurns = [...selected.map(s => s.id), ...(includeManual ? ['manual'] : [])];
     let turn = 0;
-    for (let processed = 0; processed < enrich && !uploadOnly; processed++) {
+    const maxEnrich = drainQueue ? Math.max(enrich, 1000) : enrich;
+    for (let processed = 0; processed < maxEnrich && !uploadOnly; processed++) {
       const pending = due();
       if (!pending.length) break;
       const newest = pending.filter(item => !item.last_attempt_at && item.first_seen_at === stamp);
