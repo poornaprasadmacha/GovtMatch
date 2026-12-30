@@ -9,7 +9,7 @@ import { apiRequest } from './api.js?v=20261231a';
 import { requireUserSession, logoutUser, setCachedUserHint } from './auth.js?v=20261231c';
 import { mountUserShell, renderJobsTable, renderEmptyState, setBookmarkButtonState } from './components.js?v=20261231i';
 import { esc, formatDate, showToast } from './utils.js?v=20261231a';
-import { renderDashboardSkeleton, renderJobFeedSkeleton, mountLoadingTipBanner } from './loading.js?v=20261231a';
+import { renderDashboardSkeleton, renderJobFeedSkeleton } from './loading.js?v=20261231c';
 
 export function getTimeGreeting(date = new Date()) {
   const hour = date.getHours();
@@ -185,7 +185,6 @@ export function renderDashboardWorkspace(d, { sessionUser = {}, now = Date.now()
       </div>
 
       <nav class="dash-utility-links" aria-label="Quick tools">
-        <a href="/calendar" class="dash-utility-link">Calendar</a>
         <a href="/my-exam-scores" class="dash-utility-link">Exam Scores</a>
         <a href="/applications" class="dash-utility-link">Applications</a>
         <a href="/preferences" class="dash-utility-link">Alerts</a>
@@ -265,10 +264,8 @@ export async function initDashboard({ session, read = apiRequest } = {}) {
   if (root && !root.innerHTML.trim()) {
     root.innerHTML = renderDashboardSkeleton();
   }
-  const stopTip = mountLoadingTipBanner(root);
   try {
     const res = await read('/api/dashboard');
-    stopTip();
     const d = res.data || {};
     const { html, member, savedSet } = renderDashboardWorkspace(d, { sessionUser: session.user });
     setCachedUserHint(member);
@@ -318,7 +315,6 @@ export async function initDashboard({ session, read = apiRequest } = {}) {
       };
     }).catch(()=>{});
   } catch (err) {
-    stopTip();
     if (err.code === 'BACKEND_UNCONFIGURED') {
       root.innerHTML = renderEmptyState({
         title: 'Database setup pending',
@@ -339,10 +335,8 @@ export async function initEligibleJobsPage({ session, read = apiRequest } = {}) 
   if (root && !root.innerHTML.trim()) {
     root.innerHTML = renderJobFeedSkeleton({ count: 5, ariaLabel: 'Loading eligible jobs' });
   }
-  const stopTip = mountLoadingTipBanner(root);
   try {
     const res = await read('/api/jobs/eligible');
-    stopTip();
     const { items = [], saved_job_ids = [], counts = {}, is_premium } = res.data;
     const savedSet = new Set(saved_job_ids);
     if (items.length === 0) {
@@ -370,7 +364,6 @@ export async function initEligibleJobsPage({ session, read = apiRequest } = {}) 
     `;
     bindDashboardBookmarks(root, savedSet);
   } catch (err) {
-    stopTip();
     root.innerHTML = `<div class="alert alert--error">${esc(err.message)}</div>`;
   }
 }

@@ -229,7 +229,6 @@ export function mountUserShell({ activePage = 'dashboard', user = null, onLogout
     { key: 'saved', href: '/saved-jobs', label: 'Saved', icon: 'icon-bookmark' },
     { key: 'updates', href: '/updates', label: 'Updates', icon: 'icon-bell' },
     { key: 'applications', href: '/applications', label: 'Applications', icon: 'icon-file' },
-    { key: 'calendar', href: '/calendar', label: 'Calendar', icon: 'icon-calendar' },
     { key: 'preferences', href: '/preferences', label: 'Notifications', icon: 'icon-mail' },
     { key: 'membership', href: '/membership', label: 'Membership', icon: 'icon-credit-card' },
     { key: 'profile', href: '/profile', label: 'Profile', icon: 'icon-user' },

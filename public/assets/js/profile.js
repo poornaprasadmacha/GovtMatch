@@ -9,7 +9,7 @@ import { requireUserSession, logoutUser, setCachedUserHint } from './auth.js?v=2
 import { mountUserShell, renderJobsTable, renderEmptyState, iconSvg } from './components.js?v=20261231i';
 import { canOfferInstall, isStandaloneMode, triggerPwaInstall } from './pwa.js?v=20261231a';
 import { esc, safeJson, formatDate, showToast, confirmAction } from './utils.js?v=20261231a';
-import { renderProfileSkeleton, renderJobFeedSkeleton, mountLoadingTipBanner } from './loading.js?v=20261231a';
+import { renderProfileSkeleton, renderJobFeedSkeleton } from './loading.js?v=20261231c';
 
 export function computeProfileStrength(data = {}) {
   const user = data.user || {};
@@ -210,16 +210,6 @@ export function renderProfileWorkspace(data = {}, { sessionUser = {}, showInstal
               </span>
               ${iconSvg('icon-chevron-right', 'icon icon--sm')}
             </a>
-            <a href="/calendar" class="settings-row">
-              <span class="settings-row__left">
-                ${iconSvg('icon-calendar', 'icon icon--sm')}
-                <span class="settings-row__content">
-                  <span class="settings-row__label">Recruitment Calendar</span>
-                  <div class="settings-row__meta">Closing dates, openings &amp; .ics export</div>
-                </span>
-              </span>
-              ${iconSvg('icon-chevron-right', 'icon icon--sm')}
-            </a>
           </div>
 
           <h2 class="profile-section-title">Account &amp; Privacy</h2>
@@ -350,10 +340,8 @@ export async function initSavedJobsPage({ session, read = apiRequest } = {}) {
     if (root && !root.innerHTML.trim()) {
       root.innerHTML = renderJobFeedSkeleton({ count: 4, ariaLabel: 'Loading saved jobs' });
     }
-    const stopTip = mountLoadingTipBanner(root);
     try {
       const res = await read('/api/saved');
-      stopTip();
       const items = res.data || [];
       if (items.length === 0) {
         root.innerHTML = renderEmptyState({
@@ -390,7 +378,6 @@ export async function initSavedJobsPage({ session, read = apiRequest } = {}) {
         };
       });
     } catch (err) {
-      stopTip();
       root.innerHTML = `<div class="alert alert--error">${esc(err.message)}</div>`;
     }
   }
@@ -637,14 +624,11 @@ export async function initApplicationsPage({ session, read = apiRequest } = {}) 
     if (root && !root.innerHTML.trim()) {
       root.innerHTML = renderJobFeedSkeleton({ count: 3, ariaLabel: 'Loading applications' });
     }
-    const stopTip = mountLoadingTipBanner(root);
     try {
       const res = await read('/api/applications');
-      stopTip();
       items = res.data || [];
       render();
     } catch (err) {
-      stopTip();
       root.innerHTML = `<div class="alert alert--error">${esc(err.message)}</div>`;
     }
   }

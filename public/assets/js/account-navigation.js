@@ -11,7 +11,6 @@ const pages = new Map([
   ['/profile', { key: 'profile', load: profile, init: 'initProfilePage', data: ['/api/user/profile'] }],
   ['/saved-jobs', { key: 'saved', load: profile, init: 'initSavedJobsPage', data: ['/api/saved'] }],
   ['/applications', { key: 'applications', load: profile, init: 'initApplicationsPage', data: ['/api/applications'], config: true }],
-  ['/calendar', { key: 'calendar', load: () => import('./calendar.js?v=20261231i'), init: 'initCalendarPage', data: ['/api/dashboard'] }],
   ['/membership', { key: 'membership', load: membership, init: 'initMembershipPage', data: ['/api/subscription', '/api/payments/history'] }],
   ['/onboarding', { key: 'profile', load: () => import('./onboarding.js?v=20261231c'), init: 'initOnboarding', data: ['/api/user/profile'], config: true }],
   ['/preferences', { key: 'preferences', load: profile, init: 'initPreferencesPage', data: ['/api/user/notification-preferences'], config: true }],

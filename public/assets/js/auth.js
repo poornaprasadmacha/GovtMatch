@@ -5,7 +5,7 @@
  */
 
 import { apiRequest, getConfig, readSwrCache, writeSwrCache, removeSwrCache } from './api.js?v=20261231a';
-import { renderAppSplash } from './loading.js?v=20261231b';
+import { renderAppSplash } from './loading.js?v=20261231c';
 import {
   loadAuthProvider,
   prefetchAuthProvider,
@@ -147,7 +147,7 @@ async function exchangeClerkSession(client, statusEl, adminLogin, next, sessionO
         const hint = getCachedUserHint();
         const isReturning = Boolean(hint && hint.user_id && hint.onboarding_completed !== false);
         authPanel?.classList.add('is-auth-redirecting');
-        statusEl.innerHTML = renderAppSplash({ returning: isReturning });
+        statusEl.innerHTML = renderAppSplash({ ariaLabel: isReturning ? 'Loading your dashboard' : 'Loading onboarding' });
       }
       const activeSession = sessionOverride || client?.session;
       if (!activeSession || typeof activeSession.getToken !== 'function') {

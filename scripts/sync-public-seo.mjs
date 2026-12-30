@@ -55,7 +55,7 @@ console.log('Updated public page metadata and navigation.');
 const noindexFiles = [
   '404.html', 'job.html', 'jobs.html', 'updates.html', 'login.html', 'signup.html',
   'dashboard.html', 'eligible-jobs.html', 'onboarding.html', 'profile.html',
-  'saved-jobs.html', 'applications.html', 'calendar.html', 'preferences.html',
+  'saved-jobs.html', 'applications.html', 'preferences.html',
   'membership.html', 'payments.html', 'payment-success.html', 'payment-failed.html',
   'my-exam-scores.html',
   ...fs.readdirSync('public/admin').filter((file) => file.endsWith('.html')).map((file) => 'admin/' + file),

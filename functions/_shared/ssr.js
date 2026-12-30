@@ -244,10 +244,12 @@ export function renderDocument({
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   ${deferFonts ? '<noscript><link href="https://fonts.googleapis.com/css2?family=Aboreto&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"></noscript>' : '<link href="https://fonts.googleapis.com/css2?family=Aboreto&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" data-webfont>'}
-  <link rel="stylesheet" href="/assets/css/app.min.css?v=${escapeHtml(assetVersion)}-checklist4">
+  <link rel="preload" as="style" href="/assets/css/app.min.css?v=${escapeHtml(assetVersion)}-rem1">
+  <link rel="stylesheet" href="/assets/css/app.min.css?v=${escapeHtml(assetVersion)}-rem1">
   ${extraPreloads}
   <link rel="modulepreload" href="${escapeHtml(scriptSrc || '/assets/js/boot.js?v=' + ASSET_VERSION)}">
   <link rel="modulepreload" href="/assets/js/components.js?v=${ASSET_VERSION}">
+  <link rel="modulepreload" href="/assets/js/api.js?v=${ASSET_VERSION}">
   <link rel="modulepreload" href="/assets/js/utils.js?v=${ASSET_VERSION}">
   <link rel="modulepreload" href="/assets/js/account.js?v=${ASSET_VERSION}">
   ${schemaTags}
@@ -975,6 +977,12 @@ export function renderJobDetailSsrPage({ job, noticeJobs = [], relatedJobs = [],
               ${taxonomyLinks.map((l) => `<a href="${escapeHtml(l.href)}" class="filter-chip">${escapeHtml(l.label)}</a>`).join('')}
             </div>
           </nav>` : ''}
+          ${['OPEN', 'CLOSING_SOON'].includes(status) && job.application_end_date ? `<div class="reminder-cta">
+            <button type="button" class="reminder-cta__btn" data-job-reminder data-title="${escapeHtml(title)}" data-org="${escapeHtml(job.organisation_abbr || job.organisation_name || '')}" data-end-date="${escapeHtml(String(job.application_end_date).slice(0, 10))}" data-end-time="${escapeHtml(job.application_end_time || '')}" data-apply-url="${escapeHtml(job.application_url || job.official_source_url || canonicalPath)}">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4m-2-2h4"/></svg>
+              <span>Set reminder</span>
+            </button>
+          </div>` : ''}
           <p class="notice-disclaimer">GovtMatch is an independent information platform. Final eligibility and selection terms are governed strictly by the official notification.</p>
           <footer class="notice-foot">
             ${noticeFact(job.advertisement_number) ? `<span>Advt. ${escapeHtml(job.advertisement_number)}</span>` : ''}

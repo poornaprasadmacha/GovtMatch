@@ -217,6 +217,9 @@ async function boot() {
         }
       });
     }
+    if (document.querySelector('[data-job-reminder]')) {
+      import('./job-reminder.js?v=20261231a').then((m) => m.initJobReminders(document)).catch(() => {});
+    }
     sessionPromise.then(async (s) => {
       mountPublicShell({ activePath, user: s.user });
       if (s.authenticated && bookmarkBtn?.dataset.bookmarkJob) {
@@ -252,7 +255,7 @@ async function boot() {
 
 const PROTECTED_PAGES = new Set([
   'dashboard', 'eligible-jobs', 'onboarding', 'profile', 'saved-jobs',
-  'applications', 'calendar', 'preferences', 'membership', 'payments',
+  'applications', 'preferences', 'membership', 'payments',
   'payment-success', 'payment-failed', 'my-exam-scores', 'admin',
 ]);
 

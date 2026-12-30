@@ -7,7 +7,7 @@ import { jobDisplayTitle, noticeFact, jobPay, jobAge, getOrgLogoPath } from './j
  */
 
 import { apiRequest, getConfig, fetchSwrJson } from './api.js?v=20261231a';
-import { renderJobFeedSkeleton, renderOrgPageSkeleton, mountLoadingTipBanner } from './loading.js?v=20261231a';
+import { renderJobFeedSkeleton, renderOrgPageSkeleton } from './loading.js?v=20261231c';
 import { getSessionState, getCachedUserHint } from './auth.js?v=20261231c';
 import {
   mountPublicShell,
@@ -297,12 +297,9 @@ export async function initJobsListing() {
         ? renderOrgPageSkeleton({ orgName: orgFilter, count: 6 })
         : renderJobFeedSkeleton({ count: 6, ariaLabel: 'Loading government jobs' });
     }
-    const stopTip = mountLoadingTipBanner(listEl);
-
     const jobsLayout = document.querySelector('.jobs-layout');
     const renderJobsPayload = (res) => {
       if (loadId !== latestLoadId) return;
-      stopTip();
       const items = res.data?.items || [];
       const pag = res.pagination || { page: 1, total: items.length, total_pages: 1 };
       if (pag.total > 0 && page > pag.total_pages) {
@@ -384,7 +381,6 @@ export async function initJobsListing() {
       }
     } catch (err) {
       if (loadId !== latestLoadId) return;
-      stopTip();
       if (err.code === 'BACKEND_UNCONFIGURED' || err.status === 503) {
         if (countEl) countEl.textContent = 'Jobs unavailable';
         jobsLayout?.classList.add('jobs-layout--empty');
@@ -400,7 +396,6 @@ export async function initJobsListing() {
         document.getElementById('retry-jobs-btn')?.addEventListener('click', () => loadJobs(currentPage));
       }
     } finally {
-      stopTip();
       if (loadId === latestLoadId) {
         listEl.setAttribute('aria-busy', 'false');
       }

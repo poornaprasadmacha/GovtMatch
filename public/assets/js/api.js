@@ -6,6 +6,7 @@ import { getCookie } from './utils.js?v=20261231a';
 
 let cachedConfig = null;
 let configPromise = null;
+const inFlightGets = new Map();
 const CONFIG_STORAGE_KEY = 'gm_public_config_v2';
 const CONFIG_MAX_AGE_MS = 10 * 60 * 1000;
 
@@ -50,43 +51,59 @@ export async function fetchSwrJson(path, { cacheKey, maxAgeMs = 10 * 60 * 1000, 
 
 export async function apiRequest(path, options = {}) {
   const method = (options.method || 'GET').toUpperCase();
-  const headers = new Headers(options.headers || {});
-  if (!headers.has('Content-Type') && options.body && typeof options.body === 'string') {
-    headers.set('Content-Type', 'application/json');
+  const canDedupe = method === 'GET' && !options.signal && !options.headers && !options.body;
+  if (canDedupe && inFlightGets.has(path)) {
+    return inFlightGets.get(path);
   }
 
-  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
-    let csrf = getCookie('gm_csrf');
-    if (!csrf) {
-      await fetch('/api/auth/session', { credentials: 'include' }).catch(() => null);
-      csrf = getCookie('gm_csrf');
+  const run = (async () => {
+    const headers = new Headers(options.headers || {});
+    if (!headers.has('Content-Type') && options.body && typeof options.body === 'string') {
+      headers.set('Content-Type', 'application/json');
     }
-    if (csrf) headers.set('X-CSRF-Token', csrf);
+
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+      let csrf = getCookie('gm_csrf');
+      if (!csrf) {
+        await fetch('/api/auth/session', { credentials: 'include' }).catch(() => null);
+        csrf = getCookie('gm_csrf');
+      }
+      if (csrf) headers.set('X-CSRF-Token', csrf);
+    }
+
+    const resp = await fetch(path, {
+      ...options,
+      method,
+      headers,
+      credentials: 'include',
+    });
+
+    let payload = null;
+    try {
+      payload = await resp.json();
+    } catch {
+      payload = { success: false, error: 'INVALID_RESPONSE', message: `Server returned HTTP ${resp.status}.` };
+    }
+
+    if (!resp.ok || payload.success === false) {
+      const err = new Error(payload.message || `Request failed (${resp.status}).`);
+      err.status = resp.status;
+      err.code = payload.error || 'API_ERROR';
+      err.payload = payload;
+      throw err;
+    }
+
+    return payload;
+  })();
+
+  if (canDedupe) {
+    inFlightGets.set(path, run);
+    run.finally(() => {
+      if (inFlightGets.get(path) === run) inFlightGets.delete(path);
+    }).catch(() => {});
   }
 
-  const resp = await fetch(path, {
-    ...options,
-    method,
-    headers,
-    credentials: 'include',
-  });
-
-  let payload = null;
-  try {
-    payload = await resp.json();
-  } catch {
-    payload = { success: false, error: 'INVALID_RESPONSE', message: `Server returned HTTP ${resp.status}.` };
-  }
-
-  if (!resp.ok || payload.success === false) {
-    const err = new Error(payload.message || `Request failed (${resp.status}).`);
-    err.status = resp.status;
-    err.code = payload.error || 'API_ERROR';
-    err.payload = payload;
-    throw err;
-  }
-
-  return payload;
+  return run;
 }
 
 export async function getConfig({ includeStats = false } = {}) {

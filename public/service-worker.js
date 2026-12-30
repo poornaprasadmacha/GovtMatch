@@ -1,11 +1,11 @@
 /**
- * GovtMatch Safe Service Worker (Cache v45)
+ * GovtMatch Safe Service Worker (Cache v46)
  * Caches public app shell, CSS, public JS, icons, and public job feeds.
  * Strictly NEVER caches auth, private profiles, payments, eligibility evaluations, or admin APIs.
  */
 
-const SHELL_CACHE = 'gm-shell-v45';
-const PUBLIC_API_CACHE = 'gm-public-api-v45';
+const SHELL_CACHE = 'gm-shell-v46';
+const PUBLIC_API_CACHE = 'gm-public-api-v46';
 
 const PRECACHE_URLS = [
   '/assets/js/search-choices.js?v=1',
@@ -87,7 +87,7 @@ self.addEventListener('activate', (event) => {
 
 function isSensitiveRequest(url) {
   const path = url.pathname;
-  if (/^\/(?:admin|dashboard|eligible-jobs|onboarding|profile|saved-jobs|applications|calendar|preferences|membership|payments|payment-success|payment-failed|my-exam-scores|login|signup)(?:\/|\.html$|$)/i.test(path)) return true;
+  if (/^\/(?:admin|dashboard|eligible-jobs|onboarding|profile|saved-jobs|applications|preferences|membership|payments|payment-success|payment-failed|my-exam-scores|login|signup)(?:\/|\.html$|$)/i.test(path)) return true;
   if (path.startsWith('/api/') && !isCacheablePublicApi(url)) return true;
   return NEVER_CACHE_PREFIXES.some((prefix) => path.startsWith(prefix));
 }
@@ -135,17 +135,30 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets & public HTML pages: Network-first so Cloudflare deploys apply immediately, with offline cache fallback
+  // Static assets: Cache-first for versioned (?v=...) assets (~1ms loads); Stale-while-revalidate for unversioned assets
   if (url.pathname.startsWith('/assets/') || url.pathname === '/manifest.webmanifest' || url.pathname === '/favicon.ico') {
+    const isVersioned = url.searchParams.has('v');
     event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (canStorePublicResponse(res)) {
-            caches.open(SHELL_CACHE).then((c) => c.put(req, res.clone())).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => caches.match(req, { ignoreSearch: true }))
+      caches.open(SHELL_CACHE).then(async (cache) => {
+        const cached = await cache.match(req);
+        const networkPromise = fetch(req)
+          .then((res) => {
+            if (canStorePublicResponse(res)) {
+              cache.put(req, res.clone()).catch(() => {});
+            }
+            return res;
+          })
+          .catch(() => null);
+        if (cached && isVersioned) {
+          return cached;
+        }
+        if (cached) {
+          event.waitUntil(networkPromise);
+          return cached;
+        }
+        const netRes = await networkPromise;
+        return netRes || (await caches.match(req, { ignoreSearch: true })) || new Response('Offline', { status: 503 });
+      })
     );
     return;
   }

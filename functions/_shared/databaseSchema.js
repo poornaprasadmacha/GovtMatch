@@ -356,7 +356,7 @@ export const DATABASE_DDL_STATEMENTS = [
      'INR',
      1,
      'YEAR',
-     '["Personalised eligible job matching","Detailed condition-by-condition eligibility explanations","Advanced multi-filter job search","Automated daily or weekly email digests","7/3/1-day saved and tracked deadline reminders","Unlimited saved jobs and application tracking","Personalised recruitment calendar and exam updates"]',
+     '["Personalised eligible job matching","Detailed condition-by-condition eligibility explanations","Advanced multi-filter job search","Automated daily or weekly email digests","7/3/1-day saved and tracked deadline reminders","Unlimited saved jobs and application tracking","Exam updates and alerts"]',
      TRUE,
      NOW()::TEXT,
      NOW()::TEXT
