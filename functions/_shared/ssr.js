@@ -992,6 +992,30 @@ export function renderJobDetailSsrPage({ job, noticeJobs = [], relatedJobs = [],
             <a href="/contact?job_id=${encodeURIComponent(job.job_id)}">Report an error</a>
           </footer>
         </div>
+        <script type="application/json" id="gm-job-rules">${JSON.stringify({
+          job_id: job.job_id,
+          slug: job.slug,
+          job_title: job.job_title,
+          notification_id: job.notification_id,
+          recruitment_scope: job.recruitment_scope,
+          recruitment_category: job.recruitment_category,
+          employment_type: job.employment_type,
+          minimum_age: job.minimum_age,
+          maximum_age: job.maximum_age,
+          no_upper_age_limit: job.no_upper_age_limit,
+          age_cutoff_date: job.age_cutoff_date,
+          application_start_date: job.application_start_date,
+          application_end_date: job.application_end_date,
+          application_end_time: job.application_end_time,
+          total_vacancies: job.total_vacancies,
+          category_vacancies_json: job.category_vacancies_json,
+          qualification_summary: job.qualification_summary,
+          experience_summary: job.experience_summary,
+          domicile_states: job.domicile_states,
+          locations_json: job.locations_json,
+          eligibility_rules: job.eligibility_rules || [],
+          age_relaxations: job.age_relaxations || [],
+        }).replace(/</g, '\\u003c')}</script>
       </article>
       ${similar.length ? `<aside class="notice-related"><h2>${status === 'CLOSED' ? 'Current active jobs' : 'Similar jobs'}</h2>${renderJobsTableHtml(similar, { compact: true, ariaLabel: status === 'CLOSED' ? 'Current active jobs' : 'Similar jobs' })}</aside>` : ''}
     </div>

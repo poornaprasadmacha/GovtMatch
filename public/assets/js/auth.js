@@ -43,7 +43,8 @@ export async function getSessionState(signal = AbortSignal.timeout?.(15000)) {
       setCachedUserHint(res.data.user);
     } else {
       removeSwrCache(USER_HINT_KEY);
-      try { (await import('./checklist.js?v=20261231c')).clearAllLocalAnalyses(); } catch {}
+      try { (await import('./checklist.js?v=20261231i')).clearAllLocalAnalyses(); } catch {}
+      try { (await import('./profile-cache.js?v=20261231a')).clearLocalProfileCache(); } catch {}
     }
     return res.data;
   } catch {
@@ -59,7 +60,8 @@ export async function logoutUser(redirectTo = '/login') {
     }
   } catch {}
   removeSwrCache(USER_HINT_KEY);
-  try { (await import('./checklist.js?v=20261231b')).clearAllLocalAnalyses(); } catch {}
+  try { (await import('./checklist.js?v=20261231i')).clearAllLocalAnalyses(); } catch {}
+  try { (await import('./profile-cache.js?v=20261231a')).clearLocalProfileCache(); } catch {}
   try {
     await apiRequest('/api/auth/logout', { method: 'POST' });
   } catch {

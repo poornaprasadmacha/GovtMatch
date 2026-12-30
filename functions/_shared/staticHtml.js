@@ -2,13 +2,12 @@ import { htmlResponse } from './ssr.js';
 import { getCanonicalBase } from './seoCatalog.js';
 import { sqlOne } from './databaseClient.js';
 import { publicUpdates } from './publicUpdates.js';
-import { getEdgeCachedResponse, deleteEdgeCachedResponse } from './edgeCache.js';
 
-const version='html-v11';
+const version='html-v12';
 const day=86400000;
 const safePath=/^\/(jobs|updates)\/[a-z0-9-]+$/;
 export function snapshotKey(env,path) {
-  return new URL('/__edge_cache/'+version+path,getCanonicalBase(env)).href;
+  return new URL('/__kv_html/'+version+path,getCanonicalBase(env)).href;
 }
 
 export function makeSnapshot(env,path,revision,html,indexable,job=null,now=Date.now()) {
@@ -32,28 +31,17 @@ export function snapshotResponse(page,source) {
 
 export async function saveSnapshot(env,page) {
   const ttl=Math.floor((page.expires-Date.now())/1000);
-  if(ttl<=0) return;
+  if(ttl<=0 || !env.PUBLIC_HTML || ttl<60) return;
   const value=JSON.stringify(page);
-  const tasks=[];
-  if(globalThis.caches?.default) tasks.push(caches.default.put(new Request(page.key),new Response(value,{
-    headers:{'Cache-Control':'public, max-age='+ttl}
-  })));
-  if(env.PUBLIC_HTML && ttl>=60) tasks.push(env.PUBLIC_HTML.put(page.key,value,{expirationTtl:ttl}));
-  await Promise.allSettled(tasks);
+  await env.PUBLIC_HTML.put(page.key,value,{expirationTtl:ttl});
 }
 
 async function readSnapshot(env,path) {
   const key=snapshotKey(env,path);
   const valid=p=>p?.key===key && p.expires>Date.now() && typeof p.html==='string';
-  try {
-    const cached=await getEdgeCachedResponse(key);
-    const page=cached && await cached.json();
-    if(page?.withdrawn) return null;
-    if(valid(page)) return page;
-  } catch {}
   if(env.PUBLIC_HTML) try {
     const page=await env.PUBLIC_HTML.get(key,'json');
-    if(page?.withdrawn) return null;
+    if(page?.withdrawn) return {withdrawn:true};
     if(valid(page)) return page;
   } catch {}
   if(env.ASSETS) try {
@@ -81,35 +69,43 @@ export function revisionOf(row) {
     : JSON.stringify([row.job_id,row.updated_at,row.parent_updated,row.posts_updated,String(row.updates_count)]);
 }
 
-// A withdrawal marker also masks a copy in the last Pages build.
+// A withdrawal marker masks any older copy until republished.
 export async function withdrawSnapshot(env,path) {
   if(!safePath.test(path) && !['/jobs','/updates'].includes(path)) return;
   const key=snapshotKey(env,path);
-  await deleteEdgeCachedResponse(key);
+  if(env.PUBLIC_HTML?.delete) {
+    try { await env.PUBLIC_HTML.delete(key); } catch {}
+  }
   await saveSnapshot(env,{key,withdrawn:true,expires:Date.now()+day});
 }
 
-export async function currentPage(env,path,lookup=sqlOne) {
+export async function currentPage(env,path,lookup=sqlOne,{trustKv=false}={}) {
   if(!safePath.test(path)) return {};
   const [ ,type,slug]=path.split('/');
   const saved=readSnapshot(env,path);
+  if(trustKv && env.PUBLIC_HTML) {
+    const kvPage=await saved;
+    if(kvPage && !kvPage.withdrawn && kvPage.expires>Date.now() && typeof kvPage.html==='string') {
+      return {response:snapshotResponse(kvPage,'static')};
+    }
+  }
   let row;
   try {
     row=await lookup(env,type==='jobs'? jobRevisionSql+' AND j.slug=$1'
       : publicUpdates+' AND u.slug=$1',[slug]);
   } catch(error) {
     const page=await saved;
-    if(page && page.expires>Date.now() && (error.status>=500 || error.code==='DATABASE_UNAVAILABLE'))
+    if(page && !page.withdrawn && page.expires>Date.now() && (error.status>=500 || error.code==='DATABASE_UNAVAILABLE'))
       return {response:snapshotResponse(page,'offline')};
     throw error;
   }
   const page=await saved;
   if(!row) {
-    if(page) await withdrawSnapshot(env,path);
+    if(page && !page.withdrawn) await withdrawSnapshot(env,path);
     return {missing:true};
   }
   const revision=revisionOf(row);
-  if(page && page.revision===revision && page.expires>Date.now())
+  if(page && !page.withdrawn && page.revision===revision && page.expires>Date.now())
     return {response:snapshotResponse(page,'static')};
   return {revision,row};
 }

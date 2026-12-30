@@ -233,18 +233,64 @@ async function boot() {
       if (s.authenticated && eligBox?.dataset.jobId) {
         const userId = s.user?.user_id || '';
         const jobId = eligBox.dataset.jobId;
-        const { mountChecklist, readLocalAnalysis } = await import('./checklist.js?v=20261231h');
+        const { mountChecklist, readLocalAnalysis } = await import('./checklist.js?v=20261231i');
         const cached = readLocalAnalysis(userId, jobId);
         if (cached?.evaluation?.overall_status) {
           mountChecklist(eligBox, cached.evaluation, document, { userId, jobId });
         }
-        try {
-          const res = await apiRequest(`/api/jobs/${encodeURIComponent(jobId)}/eligibility${document.querySelector('[data-sibling]') ? '?siblings=1' : ''}`);
-          const ev = res.data;
-          if (ev?.overall_status) {
-            mountChecklist(eligBox, ev, document, { userId, jobId });
-          }
-        } catch {}
+        let handledLocally = false;
+        const rulesEl = document.getElementById('gm-job-rules');
+        if (rulesEl?.textContent) {
+          try {
+            const jobRules = JSON.parse(rulesEl.textContent);
+            const { readLocalProfileBundle, writeLocalProfileBundle } = await import('./profile-cache.js?v=20261231a');
+            let bundle = readLocalProfileBundle(userId);
+            if (!bundle) {
+              const profRes = await apiRequest('/api/user/profile');
+              if (profRes?.data) {
+                bundle = profRes.data;
+                writeLocalProfileBundle(userId, bundle);
+              }
+            }
+            if (bundle && jobRules?.job_id) {
+              const { evaluateCandidateForJob } = await import('./eligibility-engine.min.js?v=20261231a');
+              const isPremium = Boolean(s.user?.is_premium || bundle?.subscription?.is_active);
+              const ev = evaluateCandidateForJob({
+                userId,
+                profile: bundle.profile || {},
+                qualifications: bundle.qualifications || [],
+                experience: bundle.experience || [],
+                certifications: bundle.certifications || [],
+                job: jobRules,
+                eligibilityRules: jobRules.eligibility_rules || [],
+                ageRelaxations: jobRules.age_relaxations || [],
+              });
+              if (ev?.overall_status) {
+                const payload = isPremium ? ev : {
+                  job_id: jobRules.job_id,
+                  overall_status: ev.overall_status,
+                  stream_matches: ev.stream_matches,
+                  unlock_questions: ev.unlock_questions || [],
+                  stage2_relevance_score: ev.stage2_relevance_score || 0,
+                  posts: ev.posts,
+                  selected_post: ev.selected_post,
+                  preview_only: true,
+                };
+                mountChecklist(eligBox, payload, document, { userId, jobId, jobRules, isPremium });
+                handledLocally = true;
+              }
+            }
+          } catch {}
+        }
+        if (!handledLocally) {
+          try {
+            const res = await apiRequest(`/api/jobs/${encodeURIComponent(jobId)}/eligibility${document.querySelector('[data-sibling]') ? '?siblings=1' : ''}`);
+            const ev = res.data;
+            if (ev?.overall_status) {
+              mountChecklist(eligBox, ev, document, { userId, jobId });
+            }
+          } catch {}
+        }
       }
     }).catch(() => {});
   } else {

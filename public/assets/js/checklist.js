@@ -503,6 +503,42 @@ export function mountChecklist(box, ev, root = document, options = {}) {
 
   async function refreshEligibility() {
     if (!jobId) return false;
+    try {
+      const freshProf = await apiRequest('/api/user/profile');
+      if (freshProf?.data && userId) {
+        const { writeLocalProfileBundle } = await import('./profile-cache.js?v=20261231a');
+        writeLocalProfileBundle(userId, freshProf.data);
+        if (options.jobRules?.job_id) {
+          const { evaluateCandidateForJob } = await import('./eligibility-engine.min.js?v=20261231a');
+          const bundle = freshProf.data;
+          const isPremium = Boolean(options.isPremium || bundle?.subscription?.is_active);
+          const localEv = evaluateCandidateForJob({
+            userId,
+            profile: bundle.profile || {},
+            qualifications: bundle.qualifications || [],
+            experience: bundle.experience || [],
+            certifications: bundle.certifications || [],
+            job: options.jobRules,
+            eligibilityRules: options.jobRules.eligibility_rules || [],
+            ageRelaxations: options.jobRules.age_relaxations || [],
+          });
+          if (localEv?.overall_status) {
+            const payload = isPremium ? localEv : {
+              job_id: options.jobRules.job_id,
+              overall_status: localEv.overall_status,
+              stream_matches: localEv.stream_matches,
+              unlock_questions: localEv.unlock_questions || [],
+              stage2_relevance_score: localEv.stage2_relevance_score || 0,
+              posts: localEv.posts,
+              selected_post: localEv.selected_post,
+              preview_only: true,
+            };
+            mountChecklist(box, payload, root, { ...options, isPremium });
+            return true;
+          }
+        }
+      }
+    } catch {}
     const refreshed = await apiRequest(`/api/jobs/${encodeURIComponent(jobId)}/eligibility`);
     if (refreshed?.data) {
       mountChecklist(box, refreshed.data, root, options);

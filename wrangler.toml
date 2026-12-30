@@ -21,6 +21,10 @@ GEMINI_MONTHLY_BUDGET = "0"
 AUTOMATION_ENABLED = "false"
 AUTO_PUBLISH_ENABLED = "false"
 
+[[kv_namespaces]]
+binding = "PUBLIC_HTML"
+id = "e8ce9fa0eed5423c9509855718e94b5b"
+
 # Add only after creating a private Standard R2 bucket and approving its costs.
 # [[r2_buckets]]
 # binding = "FILES"

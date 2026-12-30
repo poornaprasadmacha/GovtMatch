@@ -69,7 +69,7 @@ export async function onRequestGet({ request, env, params, waitUntil }) {
     const path='/jobs/'+slug;
     let result;
     try {
-      result=await currentPage(env,path);
+      result=await currentPage(env,path,undefined,{trustKv:Boolean(env.PUBLIC_HTML)});
       if(result.response) return result.response;
     } catch { return temporaryDbUnavailableResponse(env); }
     // Redirects only apply when no published job owns this address.

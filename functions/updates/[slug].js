@@ -12,7 +12,7 @@ export async function onRequestGet({request,env,params,waitUntil}) {
   if(!slug || !isDatabaseConfigured(env)) return notFoundResponse(env,'Recruitment Update Not Found');
   const path='/updates/'+slug;
   try {
-    const result=await currentPage(env,path);
+    const result=await currentPage(env,path,undefined,{trustKv:Boolean(env.PUBLIC_HTML)});
     if(result.response) return result.response;
     if(!result.row) {
       const old=await sqlOne(env,publicUpdates+' AND lower(u.update_id)=$1',[slug]);
