@@ -165,9 +165,26 @@ export function createAppServer(customEnv = {}) {
         }
         const mwPath = path.join(FUNCTIONS_DIR, '_middleware.js');
         let webRes;
+        const devEnv = {
+          ...env,
+          ASSETS: env.ASSETS || {
+            fetch: async (targetUrl) => {
+              const p = new URL(targetUrl).pathname;
+              const fp = path.join(PUBLIC_DIR, p);
+              if (fs.existsSync(fp) && fs.statSync(fp).isFile()) {
+                const ext = path.extname(fp).toLowerCase();
+                return new Response(fs.readFileSync(fp), {
+                  status: 200,
+                  headers: { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' },
+                });
+              }
+              return new Response('Not found', { status: 404 });
+            },
+          },
+        };
         const ctx = {
           request: webReq,
-          env,
+          env: devEnv,
           params: route.params,
           waitUntil: (p) => Promise.resolve(p).catch(() => {}),
         };
