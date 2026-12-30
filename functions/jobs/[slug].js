@@ -58,26 +58,6 @@ export async function onRequestGet({ request, env, params, waitUntil }) {
   }
 
   // 2. Individual Job Detail Page (/jobs/{job-slug})
-  // Serve hand-crafted/Git-published static job pages directly when present (0 Neon reads).
-  if (env.ASSETS) {
-    try {
-      const staticRes = await env.ASSETS.fetch(new URL(`/jobs/${slug}/index.html`, request.url).href);
-      if (staticRes.ok) {
-        const staticHtml = await staticRes.text();
-        if (staticHtml.includes('id="gm-job-rules"')) {
-          return new Response(staticHtml, {
-            status: 200,
-            headers: {
-              'Content-Type': 'text/html; charset=utf-8',
-              'Cache-Control': 'public, max-age=300, stale-while-revalidate=86400',
-              'X-GovtMatch-Page': 'git-static',
-            },
-          });
-        }
-      }
-    } catch {}
-  }
-
   if (!isDatabaseConfigured(env)) return notFoundResponse(env, 'Recruitment Notification Not Found');
 
   // Read the current vacancy on each request so closing and cancellation take effect immediately.

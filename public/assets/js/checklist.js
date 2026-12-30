@@ -320,7 +320,7 @@ function inlineVerdict(node, status, badgeClass, textPrefix = '') {
   }
 }
 
-function applyStreamHighlights(root, rows = [], categories = [], ev = null, post = null) {
+function applyStreamHighlights(root, rows = [], categories = []) {
   const rowSet = new Set(rows);
   const catSet = new Set(categories);
   for (const el of root.querySelectorAll?.('[data-stream]') || []) {
@@ -328,50 +328,6 @@ function applyStreamHighlights(root, rows = [], categories = [], ev = null, post
   }
   for (const el of root.querySelectorAll?.('[data-category]') || []) {
     el.classList?.toggle?.('is-match', catSet.has(el.dataset?.category));
-  }
-  // Static job page green highlighting: matched functional group, category column, fee & qualifying marks rows
-  const matchedGroups = new Set();
-  for (const r of rows) {
-    const idx = String(r).split('-')[0];
-    if (idx !== '') matchedGroups.add(idx);
-  }
-  for (const m of ev?.stream_matches || []) {
-    if (m?.row != null) matchedGroups.add(String(m.row).split('-')[0]);
-  }
-  for (const tr of root.querySelectorAll?.('[data-group-idx]') || []) {
-    const isHit = matchedGroups.has(String(tr.dataset?.groupIdx));
-    tr.classList?.toggle?.('sj-row-match', isHit);
-    const firstCell = tr.querySelector?.('td');
-    if (firstCell) {
-      let badge = firstCell.querySelector?.('.sj-match-badge');
-      if (isHit && !badge) {
-        badge = root.createElement?.('span') || document.createElement('span');
-        badge.className = 'sj-match-badge';
-        badge.textContent = 'Matched';
-        firstCell.appendChild(badge);
-      } else if (!isHit && badge) {
-        badge.remove();
-      }
-    }
-  }
-  const catRow = (post?.checks || ev?.rule_results || []).find((c) => /category/i.test(String(c.criterion || '')));
-  const catText = String(catRow?.reason || categories[0] || '').toUpperCase();
-  const normCat = /\bSC\b/.test(catText) ? 'SC'
-    : /\bST\b/.test(catText) ? 'ST'
-      : /\bOBC/.test(catText) ? 'OBC_NCL'
-        : /\bEWS\b/.test(catText) ? 'EWS'
-          : /\bUR\b/.test(catText) ? 'UR' : '';
-  if (normCat) {
-    for (const el of root.querySelectorAll?.('[data-cat-col]') || []) {
-      el.classList?.toggle?.('sj-col-match', el.dataset?.catCol === normCat);
-    }
-    const feeKey = (normCat === 'SC' || normCat === 'ST') ? 'SC_ST' : (normCat === 'OBC_NCL' || normCat === 'EWS') ? 'OBC_EWS' : 'UR';
-    for (const el of root.querySelectorAll?.('[data-fee-group]') || []) {
-      el.classList?.toggle?.('sj-row-match', el.dataset?.feeGroup === feeKey);
-    }
-    for (const el of root.querySelectorAll?.('[data-qual-group]') || []) {
-      el.classList?.toggle?.('sj-row-match', el.dataset?.qualGroup === feeKey);
-    }
   }
 }
 
@@ -684,7 +640,7 @@ export function mountChecklist(box, ev, root = document, options = {}) {
 
   function showPost(index) {
     const post = posts[index] || posts[0];
-    applyStreamHighlights(root, post?.rows || [], post?.categories || [], ev, post);
+    applyStreamHighlights(root, post?.rows || [], post?.categories || []);
     if (listEl) {
       listEl.innerHTML = renderBulletsHtml(ev, post);
       bindCertPrompts();

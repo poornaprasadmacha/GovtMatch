@@ -233,7 +233,7 @@ async function boot() {
       if (s.authenticated && eligBox?.dataset.jobId) {
         const userId = s.user?.user_id || '';
         const jobId = eligBox.dataset.jobId;
-        const { mountChecklist, readLocalAnalysis } = await import('./checklist.js?v=20261231j');
+        const { mountChecklist, readLocalAnalysis } = await import('./checklist.js?v=20261231i');
         const cached = readLocalAnalysis(userId, jobId);
         if (cached?.evaluation?.overall_status) {
           mountChecklist(eligBox, cached.evaluation, document, { userId, jobId });
