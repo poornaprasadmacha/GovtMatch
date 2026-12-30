@@ -15,6 +15,7 @@ const order = [
   'links.css',
   'jobs.css',
   'reminder.css',
+  'static-job.css',
 ];
 
 const combined = order

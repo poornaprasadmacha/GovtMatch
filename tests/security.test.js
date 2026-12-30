@@ -77,11 +77,11 @@ test('strict design, branding & CSP compliance: zero shadows, zero emojis, zero 
           assert.equal(/CEERAS/i.test(content), false, `Found CEERAS branding in email template ${full}`);
         }
         if (dir.startsWith(path.join(root, 'public')) && /\.html$/i.test(ent.name)) {
-          // Executable scripts must load from disk; inert JSON-LD data blocks are allowed for structured metadata.
+          // Executable scripts must load from disk; inert JSON and JSON-LD data blocks are allowed.
           const scriptTags = content.match(/<script\b[^>]*>/gi) || [];
           for (const tag of scriptTags) {
-            const isJsonLd = /\btype\s*=\s*(["'])application\/ld\+json\1/i.test(tag);
-            assert.equal(/\bsrc\s*=/i.test(tag) || isJsonLd, true, `Found inline executable <script> in ${full}: ${tag}`);
+            const isInertJson = /\btype\s*=\s*(["'])application\/(?:ld\+)?json\1/i.test(tag);
+            assert.equal(/\bsrc\s*=/i.test(tag) || isInertJson, true, `Found inline executable <script> in ${full}: ${tag}`);
             const srcMatch = /\bsrc\s*=\s*"([^"]+)"/i.exec(tag);
             if (srcMatch && srcMatch[1].startsWith('/')) {
               const cleanSrc = srcMatch[1].split('?')[0].split('#')[0];
