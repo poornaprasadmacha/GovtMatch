@@ -200,12 +200,12 @@ export function createAppServer(customEnv = {}) {
     // 2. Clean URL redirects / static asset serving
     let filePath = path.join(PUBLIC_DIR, pathname === '/' ? 'index.html' : pathname);
     if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-      if (pathname.startsWith('/jobs/')) {
+      if (fs.existsSync(path.join(filePath, 'index.html'))) {
+        filePath = path.join(filePath, 'index.html');
+      } else if (pathname.startsWith('/jobs/')) {
         filePath = path.join(PUBLIC_DIR, 'job.html');
       } else if (fs.existsSync(filePath + '.html')) {
         filePath = filePath + '.html';
-      } else if (fs.existsSync(path.join(filePath, 'index.html'))) {
-        filePath = path.join(filePath, 'index.html');
       } else {
         filePath = path.join(PUBLIC_DIR, '404.html');
         res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
