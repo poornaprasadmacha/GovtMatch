@@ -1,4 +1,6 @@
-import './search-choices.js?v=1';
+import './search-choices.js?v=2';
+import { initMobileKeyboardGuards } from './mobile-keyboard.js?v=20261231a';
+initMobileKeyboardGuards();
 /**
  * GovtMatch - CSP-Compliant External Module Bootstrapper
  * Replaces all inline <script type="module"> blocks so strict script-src 'self' is preserved.

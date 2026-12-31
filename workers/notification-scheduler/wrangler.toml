@@ -5,7 +5,9 @@ compatibility_flags = ["global_fetch_strictly_public"]
 workers_dev = false
 
 [triggers]
-crons = ["*/5 * * * *"]
+# 2x daily IST digest windows (08:30 IST = 03:00 UTC, 19:30 IST = 14:00 UTC)
+# Avoids waking Neon's free-tier compute every 5 minutes (prevents 100 CU-hr exhaustion)
+crons = ["0 3 * * *", "0 14 * * *"]
 
 [vars]
 GOVTMATCH_URL = "https://govtmatch.ceeras.in"

@@ -148,7 +148,24 @@
 
   .app-content {
     padding: 12px 14px;
-    padding-bottom: calc(var(--bottomnav-height) + 18px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(var(--bottomnav-height) + 28px + env(safe-area-inset-bottom, 0px));
+  }
+
+  html {
+    scroll-padding-bottom: calc(var(--bottomnav-height) + 28px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body.has-bottom-nav > main {
+    padding-bottom: calc(var(--bottomnav-height) + 28px + env(safe-area-inset-bottom, 0px));
+  }
+
+  html.kb-open .mobile-bottom-nav {
+    display: none !important;
+  }
+
+  html.kb-open body.has-bottom-nav > main,
+  html.kb-open .app-content {
+    padding-bottom: 24px !important;
   }
 
   .app-topbar {

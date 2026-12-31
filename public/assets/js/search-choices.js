@@ -57,6 +57,12 @@ export function enableCustomChoices(input, values) {
 }
 
 function enhance(field, choices) {
+  if (field?.matches?.('select')) {
+    if (field.hasAttribute('data-no-search')) return;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches && field.options.length < 10) {
+      return;
+    }
+  }
   if (fields.has(field)) return fields.get(field)();
   const select = field.tagName === 'SELECT';
   const source = select ? field : choices;

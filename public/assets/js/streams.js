@@ -13,7 +13,7 @@ const courses = aliases([
   ['8th','8th Pass','8th Standard'],['10th','10th / Matric','10th / SSC'],['12th','12th / HSC','12th / Intermediate']
 ]);
 const disciplines = aliases([
-  ['CSE','Computer Science and Engineering','Computer Science Engineering','Computer Science and Engg'],
+  ['CSE','Computer Science and Engineering','Computer Science Engineering','Computer Science and Engg','Computer Engineering','Computer Science and Technology','CST'],
   ['CS','Computer Science'],['IT','Information Technology'],['AI','Artificial Intelligence'],
   ['ECE','Electronics and Communication','Electronics and Communication Engineering'],
   ['EEE','Electrical and Electronics Engineering'],['EE','Electrical Engineering','Electrical'],

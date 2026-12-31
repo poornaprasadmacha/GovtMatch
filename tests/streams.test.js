@@ -13,7 +13,8 @@ const q=(degree_name,specialisation,percentage=70)=>({degree_name,specialisation
 const match=(...qs)=>matchStreams(pools,qs).matches;
 test('a single completed qualification must supply course, branch, marks and passing date',()=>{
   assert.equal(match(q('BTech','Civil'),q('Diploma','CSE')).length,0);
-  assert.equal(match(q('BTech','IT'),q('BTech','CS'),q('BTech','Computer Engineering')).length,0);
+  assert.equal(match(q('BTech','IT'),q('BTech','CS')).length,0);
+  assert.equal(match(q('BTech','Computer Engineering')).length,1);
   assert.equal(match(q('BTech','CSE',59),q('BTech','Civil',95)).length,0);
   assert.equal(match({...q('B.Tech','CSE'),completion_date:'2022-03-31'}).length,0);
   assert.deepEqual(match(q('Bachelor of Technology','Computer Science & Engg'),q('Polytechnic Diploma','Civil')).map(m=>m.name),['Computer','Civil']);

@@ -1121,6 +1121,46 @@ export function evaluateExperience(experiences, qualifications, expReq = {}, pro
     components.push({ label: 'Research experience', min_months: Number(expReq.research_months), research_only: true });
   }
 
+  const gateType = String(expReq.eligibility_gate_type || job?.eligibility_gate_type || '').toUpperCase();
+  const titleSummary = `${job?.job_title || ''} ${job?.experience_summary || ''}`;
+  const isRetiredNotice = gateType === 'RETIRED_ONLY' || (
+    gateType !== 'FRESHERS_ELIGIBLE'
+    && /\b(retired|superannuated|pensioner)\b/i.test(titleSummary)
+  );
+  if (isRetiredNotice) {
+    const retired = profile?.tier3_details?.retired_service || profile?.other_conditions?.retired_service;
+    if (!retired) {
+      return {
+        criterion: 'Experience',
+        status: COND_STATUS.FAILED,
+        reason: 'Restricted to retired Govt/PSU personnel (freshers are not eligible).',
+        calculation: { total_months: 0, post_qualification_months: 0, excluded_records: [], component_results: [], cutoff_date: expReq.cutoff_date || null },
+      };
+    }
+    return {
+      criterion: 'Experience',
+      status: COND_STATUS.NEEDS_VERIFICATION,
+      reason: 'Verify retired cadre, rank, and pension details against the official notification.',
+      calculation: { total_months: 0, post_qualification_months: 0, excluded_records: [], component_results: [], cutoff_date: expReq.cutoff_date || null },
+    };
+  }
+  if (['DEPUTATION_ONLY', 'DEPARTMENTAL_ONLY', 'SERVING_GOVT_ONLY'].includes(gateType) && String(profile?.government_employee || '').toUpperCase() !== 'YES') {
+    return {
+      criterion: 'Experience',
+      status: COND_STATUS.FAILED,
+      reason: 'Restricted to eligible serving Govt/PSU personnel (freshers are not eligible).',
+      calculation: { total_months: 0, post_qualification_months: 0, excluded_records: [], component_results: [], cutoff_date: expReq.cutoff_date || null },
+    };
+  }
+  if (gateType === 'UNSPECIFIED_NEEDS_REVIEW') {
+    return {
+      criterion: 'Experience',
+      status: COND_STATUS.NEEDS_VERIFICATION,
+      reason: 'Experience criteria require verification in the official notification PDF.',
+      calculation: { total_months: 0, post_qualification_months: 0, excluded_records: [], component_results: [], cutoff_date: expReq.cutoff_date || null },
+    };
+  }
+
   if (minMonths <= 0 && components.length === 0) {
     // If the rules EXPLICITLY configured min_experience_months (even 0), that is
     // authoritative: 0 means freshers pass. Only when the requirement was never

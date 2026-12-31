@@ -4,6 +4,7 @@ import { CATEGORY_LANDINGS, QUALIFICATION_LANDINGS, BRANCH_LANDINGS, getCanonica
 import { enrichJobForSeo, filterJobsByCategory, todayIstDateStr } from '../_shared/jobMatcher.js';
 import { currentPage, makeSnapshot, saveSnapshot, snapshotResponse } from '../_shared/staticHtml.js';
 import { renderJobDetailSsrPage, renderJobsDirectorySsrPage } from '../_shared/ssr.js';
+import { applyExactIstExpiry } from '../_shared/jobExpiryRewriter.js';
 import {
   cachedHtmlResponse,
   checkCanonicalUrlRedirect,
@@ -57,7 +58,26 @@ export async function onRequestGet({ request, env, params, waitUntil }) {
     });
   }
 
-  // 2. Individual Job Detail Page (/jobs/{job-slug})
+  // 2. Static Git-built Job Pages (0 Neon reads, exact-second IST expiry via HTMLRewriter)
+  if (env.ASSETS) {
+    try {
+      const staticUrl = new URL(`/jobs/${slug}/`, request.url);
+      const staticRes = await env.ASSETS.fetch(new Request(staticUrl.href, { headers: request.headers }));
+      if (staticRes.ok && (staticRes.headers.get('content-type') || '').includes('text/html')) {
+        let manifestEntry = null;
+        try {
+          const mRes = await env.ASSETS.fetch(new URL('/meta/expiry-manifest.json', request.url).href);
+          if (mRes.ok) {
+            const manifest = await mRes.json();
+            manifestEntry = manifest[`/jobs/${slug}`] || null;
+          }
+        } catch {}
+        return applyExactIstExpiry(staticRes, manifestEntry);
+      }
+    } catch {}
+  }
+
+  // 3. Individual Job Detail Page (/jobs/{job-slug})
   if (!isDatabaseConfigured(env)) return notFoundResponse(env, 'Recruitment Notification Not Found');
 
   // Read the current vacancy on each request so closing and cancellation take effect immediately.

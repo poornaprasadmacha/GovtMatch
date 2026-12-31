@@ -378,7 +378,7 @@ export function mountChecklist(box, ev, root = document, options = {}) {
           <div class="analysis-card__post-pick">
             <label for="post-select">Post</label>
             <span class="analysis-card__select-wrap">
-              <select id="post-select" class="analysis-card__select">${posts.map((p, i) => `<option value="${i}"${i === initialPost ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
+              <select id="post-select" class="analysis-card__select" data-no-search>${posts.map((p, i) => `<option value="${i}"${i === initialPost ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
               ${SELECT_CHEVRON_SVG}
             </span>
           </div>

@@ -215,7 +215,7 @@ export function renderDocument({
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-visual">
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description)}">
   <meta name="robots" content="${escapeHtml(robots)}">
@@ -244,8 +244,8 @@ export function renderDocument({
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   ${deferFonts ? '<noscript><link href="https://fonts.googleapis.com/css2?family=Aboreto&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"></noscript>' : '<link href="https://fonts.googleapis.com/css2?family=Aboreto&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" data-webfont>'}
-  <link rel="preload" as="style" href="/assets/css/app.min.css?v=${escapeHtml(assetVersion)}-rem1">
-  <link rel="stylesheet" href="/assets/css/app.min.css?v=${escapeHtml(assetVersion)}-rem1">
+  <link rel="preload" as="style" href="/assets/css/app.min.css?v=${escapeHtml(assetVersion)}-p0fixes1">
+  <link rel="stylesheet" href="/assets/css/app.min.css?v=${escapeHtml(assetVersion)}-p0fixes1">
   ${extraPreloads}
   <link rel="modulepreload" href="${escapeHtml(scriptSrc || '/assets/js/boot.js?v=' + ASSET_VERSION)}">
   <link rel="modulepreload" href="/assets/js/components.js?v=${ASSET_VERSION}">
