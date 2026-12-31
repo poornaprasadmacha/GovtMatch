@@ -273,8 +273,8 @@ export function mountUserShell({ activePage = 'dashboard', user = null, onLogout
       </div>
       <div class="app-topbar__right" style="gap:4px;">
         <a href="/jobs" class="icon-btn" aria-label="Search jobs">${iconSvg('icon-search')}</a>
-        <a href="/updates" class="icon-btn" aria-label="Notifications">${iconSvg('icon-bell')}</a>
-        <a href="/profile" class="member-link" aria-label="Profile">${renderAvatar(user)}</a>
+        <a href="/updates" class="icon-btn desktop-only-inline" aria-label="Notifications">${iconSvg('icon-bell')}</a>
+        <a href="/profile" class="member-link desktop-only-inline" aria-label="Profile">${renderAvatar(user)}</a>
       </div>
     `;
   }

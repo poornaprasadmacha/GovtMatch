@@ -275,11 +275,11 @@ test('inline eligibility verdicts and local Analysis card follow strict clarity 
     });
     assert.match(ssrWithMonoFallback, /job-item__logo--mono/);
     assert.match(ssrWithSimilar, /B\.Tech/);
-    assert.match(ssrWithSimilar, /01-09-2099/);
+    assert.match(ssrWithSimilar, /1 Sep 2099/);
     const sbiJob = { ...rail, job_id: 'sbi1', slug: 'sbi-dgm-2026', organisation_slug: 'sbi', organisation_abbr: 'SBI', organisation_name: 'State Bank of India', application_end_date: '2099-12-31', computed_application_status: 'OPEN' };
     const sbiHtml = renderJobCard(sbiJob, { isSaved: true });
     assert.match(sbiHtml, /src="\/assets\/images\/organisations\/sbi\.svg"/);
-    assert.match(sbiHtml, /31-12-2099/);
+    assert.match(sbiHtml, /31 Dec 2099/);
 
     // When status is uncertain, show nothing near Contractual or post headers
     mountChecklist(box, {

@@ -26,7 +26,7 @@ export function computeDashboardSubtitle(data = {}) {
   const eligibleCount = Number(stats.eligible_jobs || 0);
   const parts = [];
   if (closingSoon > 0) {
-    parts.push(`${closingSoon} application${closingSoon === 1 ? '' : 's'} closing within 7 days`);
+    parts.push(`${closingSoon} job${closingSoon === 1 ? '' : 's'} closing within 7 days`);
   }
   if (eligibleCount > 0) {
     parts.push(`${eligibleCount} active eligible match${eligibleCount === 1 ? '' : 'es'}`);
@@ -45,7 +45,6 @@ export function renderDashboardWorkspace(d, { sessionUser = {}, now = Date.now()
   const rawName = (sessionUser.full_name || d.user?.full_name || '').trim();
   const firstName = rawName.split(/\s+/)[0] || 'Aspirant';
   const greeting = getTimeGreeting(date);
-  const subtitle = computeDashboardSubtitle(d);
 
   const genderKey = String(d.profile?.gender || '').trim().toLowerCase();
   const avatar = d.user?.avatar || (['male', 'female'].includes(genderKey) ? genderKey : sessionUser.avatar || 'tiger');
@@ -67,61 +66,49 @@ export function renderDashboardWorkspace(d, { sessionUser = {}, now = Date.now()
 
   const html = `
     <div class="dash-workspace" data-active-view="recommended" data-active-aside="${esc(defaultAside)}">
-      <section class="dash-hero-card">
-        <div class="dash-hero">
-          <div class="dash-hero__text">
-            <h1 class="dashboard-greeting">${esc(greeting)}, ${esc(firstName)}</h1>
-            <p class="dashboard-subtitle">${esc(subtitle)}</p>
-          </div>
-          <a href="/jobs" class="btn btn--secondary btn--sm dash-hero__cta">Browse jobs</a>
-        </div>
+      <div class="dash-greeting-row">
+        <h1 class="dashboard-greeting">${esc(greeting)}, ${esc(firstName)}</h1>
         ${Number(comp.percentage) < 100 ? `
-          <a href="/onboarding" class="dash-progress-row">
-            <div class="dash-progress-meta">
-              <span class="dash-progress-title">Profile ${esc(comp.percentage)}% complete</span>
-              ${Array.isArray(comp.missing_fields) && comp.missing_fields.length ? `<span class="dash-progress-next">Next: ${esc(comp.missing_fields[0])}</span>` : ''}
-            </div>
-            <div class="dash-progress-right">
-              <div class="progress-bar dash-progress-track"><div class="progress-bar__fill" style="width:${esc(comp.percentage)}%;"></div></div>
-              <span class="dash-progress-cta">Finish setup &rarr;</span>
-            </div>
-          </a>
+          <a href="/onboarding" class="dash-progress-pill">${esc(comp.percentage)}% profile &rarr;</a>
         ` : ''}
-      </section>
+      </div>
 
       <div class="dash-stats-strip" role="region" aria-label="Dashboard summary">
         <a href="/eligible-jobs" class="dash-stat-cell">
-          <span class="dash-stat-label">Eligible matches</span>
+          <span class="dash-stat-label">Eligible matches <span class="dash-stat-chev" aria-hidden="true">&rsaquo;</span></span>
           <span class="dash-stat-value">${esc(s.eligible_jobs ?? 0)}</span>
           ${Number(s.new_matching_jobs || 0) > 0 ? `<span class="dash-stat-sub">${esc(s.new_matching_jobs)} this month</span>` : ''}
         </a>
-        <a href="/jobs?status=CLOSING_SOON" class="dash-stat-cell${closingCount > 0 ? ' is-warn' : ''}">
-          <span class="dash-stat-label">Closing in 7 days</span>
+        <a href="/jobs?status=CLOSING_SOON" class="dash-stat-cell">
+          <span class="dash-stat-label">All closing (7d) <span class="dash-stat-chev" aria-hidden="true">&rsaquo;</span></span>
           <span class="dash-stat-value">${esc(closingCount)}</span>
         </a>
         <a href="/saved-jobs" class="dash-stat-cell">
-          <span class="dash-stat-label">Saved jobs</span>
+          <span class="dash-stat-label">Saved jobs <span class="dash-stat-chev" aria-hidden="true">&rsaquo;</span></span>
           <span class="dash-stat-value">${esc(s.saved_jobs ?? savedSet.size)}</span>
         </a>
         <a href="/applications" class="dash-stat-cell">
-          <span class="dash-stat-label">Applications</span>
+          <span class="dash-stat-label">Applied <span class="dash-stat-chev" aria-hidden="true">&rsaquo;</span></span>
           <span class="dash-stat-value">${esc(appliedCount)}</span>
+          ${appliedCount === 0 ? '<span class="dash-stat-sub dash-stat-sub--muted">Track after applying</span>' : ''}
         </a>
+      </div>
+
+      <div class="dash-quick-strip">
+        <a href="/my-exam-scores" class="dash-quick-pill">Exam Scores &rarr;</a>
+        <a href="/eligible-jobs" class="dash-quick-pill">Eligible Jobs &rarr;</a>
       </div>
 
       <div class="dash-view-tabs" role="tablist" aria-label="Dashboard sections">
         <button type="button" role="tab" class="dash-tab-btn is-active" aria-selected="true" data-dash-view="recommended">Recommended</button>
         <button type="button" role="tab" class="dash-tab-btn" aria-selected="false" data-dash-view="closing">Closing Soon</button>
-        <button type="button" role="tab" class="dash-tab-btn" aria-selected="false" data-dash-view="updates">Updates</button>
+        <a href="/jobs" class="dash-tab-btn">All Jobs</a>
       </div>
 
       <div class="dashboard-grid">
         <div class="dash-primary-pane" data-dash-panel="recommended">
-          <div class="section__head dash-section-head">
-            <div>
-              <h2 class="section__title">Recommended for You</h2>
-              <p class="dash-section-sub">Matched to your qualifications, age and category.</p>
-            </div>
+          <div class="dash-compact-head">
+            <span class="dash-section-sub">Matched to your profile</span>
             <a href="/eligible-jobs" class="dash-more-link">View all &rarr;</a>
           </div>
           <div class="dash-rec-list">
@@ -184,11 +171,6 @@ export function renderDashboardWorkspace(d, { sessionUser = {}, now = Date.now()
         </aside>
       </div>
 
-      <nav class="dash-utility-links" aria-label="Quick tools">
-        <a href="/my-exam-scores" class="dash-utility-link">Exam Scores</a>
-        <a href="/applications" class="dash-utility-link">Applications</a>
-        <a href="/preferences" class="dash-utility-link">Alerts</a>
-      </nav>
       <div id="notification-prompt" hidden></div>
     </div>
   `;

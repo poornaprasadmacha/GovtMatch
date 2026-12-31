@@ -119,10 +119,11 @@ export function renderStatusBadge(jobOrStatus, customLabel = '', { compact = fal
   else if (status === 'ARCHIVED') { mod = 'closed'; label = 'Archived'; }
   else if (status === 'CLOSED') { mod = 'closed'; label = 'Closed'; }
   else if (status === 'OPENING_SOON') { mod = 'opening-soon'; label = 'Opening Soon'; }
+  else if (status === 'URGENT' || status === 'CLOSES_TODAY') { mod = 'urgent'; label = 'Closes today'; }
   else if (status === 'CLOSING_SOON') { mod = 'closing-soon'; label = 'Closing Soon'; }
   const text = customLabel || label;
   const cls = `status-badge status-badge--${mod}${compact ? ' status-badge--sm' : ''}`;
-  return `<span class="${cls}">${STATUS_BADGE_ICONS[mod]}<span class="status-badge__label">${esc(text)}</span></span>`;
+  return `<span class="${cls}">${STATUS_BADGE_ICONS[mod === 'urgent' ? 'closing-soon' : mod]}<span class="status-badge__label">${esc(text)}</span></span>`;
 }
 
 export function jobHighlights(job) {
@@ -642,7 +643,7 @@ export function jobsTableDeadline(job = {}, now = Date.now()) {
   const upcoming = status === 'OPENING_SOON';
   const raw = clean(upcoming ? job.application_start_date : job.application_end_date).slice(0, 10);
   const hasIso = /^\d{4}-\d\d-\d\d$/.test(raw);
-  const dateLabel = hasIso ? `${raw.slice(8, 10)}-${raw.slice(5, 7)}-${raw.slice(0, 4)}` : '—';
+  const dateLabel = hasIso ? (jobDate(raw) || raw) : '—';
   if (status === 'CLOSED') {
     return { dateLabel, pillText: 'Closed', tone: 'muted' };
   }
@@ -655,7 +656,7 @@ export function jobsTableDeadline(job = {}, now = Date.now()) {
   const indiaToday = new Date(now + 19800000).toISOString().slice(0, 10);
   const days = Math.round((Date.parse(raw) - Date.parse(indiaToday)) / 86400000);
   if (days < 0) return { dateLabel, pillText: 'Closed', tone: 'muted' };
-  if (days === 0) return { dateLabel, pillText: 'Closes today', tone: 'warn' };
+  if (days === 0) return { dateLabel, pillText: 'Closes today', tone: 'urgent' };
   if (days === 1) return { dateLabel, pillText: '1 day left', tone: 'warn' };
   if (days <= 7) return { dateLabel, pillText: `${days} days left`, tone: 'warn' };
   if (days <= 365) return { dateLabel, pillText: `${days} days left`, tone: 'ok' };
@@ -750,10 +751,9 @@ export function renderJobsTableMarkup(jobs = [], options = {}) {
       <div class="job-item__side">
         ${showDeadline ? `<div class="job-item__deadline">
           ${dl.dateLabel !== '—' ? `<span class="job-item__date job-item__date--${esc(dl.tone || 'none')}">${esc(dl.dateLabel)}</span>` : ''}
-          ${dl.pillText ? renderStatusBadge(dl.tone === 'warn' ? 'CLOSING_SOON' : dl.tone === 'info' ? 'OPENING_SOON' : dl.tone === 'muted' ? 'CLOSED' : 'OPEN', dl.pillText, { compact: true, esc }) : ''}
+          ${dl.pillText ? renderStatusBadge(dl.tone === 'urgent' ? 'CLOSES_TODAY' : dl.tone === 'warn' ? 'CLOSING_SOON' : dl.tone === 'info' ? 'OPENING_SOON' : dl.tone === 'muted' ? 'CLOSED' : 'OPEN', dl.pillText, { compact: true, esc }) : ''}
         </div>` : ''}
         <div class="job-item__actions">
-          <a href="${esc(href)}" class="job-item__detail-link"><span>Detail</span><svg class="job-item__chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
           ${saveBtnHtml}
         </div>
       </div>

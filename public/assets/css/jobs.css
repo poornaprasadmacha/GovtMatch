@@ -355,6 +355,7 @@
 .job-item__countdown--warn { color: var(--warning); }
 .job-item__countdown--info { color: var(--info); }
 .job-item__countdown--muted { color: var(--text-secondary); }
+.job-item__date--urgent { color: #B91C1C; }
 .job-item__actions {
   display: inline-flex;
   align-items: center;
@@ -420,9 +421,9 @@
   }
   .job-item__date { font-size: .78125rem; }
   .job-item__countdown { font-size: .71875rem; }
+  .job-item { cursor: pointer; }
   .job-item__actions { margin-left: auto; }
-  .job-item__detail-link { padding: 2px 4px; font-size: .8125rem; min-height: 30px; }
-  .job-item .bookmark-btn { min-width: 30px; min-height: 30px; width: 30px; height: 30px; }
+  .job-item .bookmark-btn { min-width: 44px; min-height: 44px; width: 44px; height: 44px; }
 }
 @media (min-width: 1025px) {
   .jobs-layout { grid-template-columns: 246px minmax(0, 1fr); }
