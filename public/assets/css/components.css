@@ -1438,7 +1438,7 @@ input.choice-search {
 }
 .choice-list {
   position: fixed;
-  z-index: 10000;
+  z-index: 10050;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 5px;

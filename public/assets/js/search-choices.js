@@ -91,6 +91,9 @@ function enhance(field, choices) {
   }
   input.classList.add('choice-search');
   input.autocomplete = 'off';
+  input.setAttribute('autocorrect', 'off');
+  input.setAttribute('autocapitalize', 'none');
+  input.setAttribute('spellcheck', 'false');
   input.setAttribute('aria-label', name);
   input.setAttribute('role', 'combobox');
   input.setAttribute('aria-expanded', 'false');
