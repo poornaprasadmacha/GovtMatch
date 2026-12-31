@@ -345,7 +345,7 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
           <div class="card card--compact" style="margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
             <div style="min-width:0;">
               <strong>${esc(q.degree_name || q.qualification_type)}</strong> &middot; ${esc(q.specialisation || 'General')}
-              <div style="font-size:0.75rem;color:var(--text-secondary);">${esc(q.institution)} &middot; ${esc(q.completion_status)} ${q.percentage ? '&middot; ' + esc(q.percentage) + '%' : ''}</div>
+              <div style="font-size:0.75rem;color:var(--text-secondary);">${[q.institution ? esc(q.institution) : '', q.completion_status ? esc(q.completion_status) : '', q.percentage ? `${esc(q.percentage)}%` : ''].filter(Boolean).join(' &middot; ')}</div>
             </div>
             <div class="qual-actions">
               <button type="button" class="qual-icon-btn edit-qual-btn" data-id="${esc(q.qualification_id)}" aria-label="Edit ${esc(q.degree_name || q.qualification_type)}" title="Edit">${PENCIL_SVG}</button>
@@ -356,29 +356,29 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
       </div>
       <form id="ob-add-qual-form" style="background:var(--bg-subtle);padding:12px;border-radius:6px;border:1px solid var(--border);margin-bottom:10px;">
         <div class="form-row">
-          <div class="form-group"><label class="form-label">Level</label><select id="q-type" class="form-control">${qTypes.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label" for="q-type">Level</label><select id="q-type" class="form-control">${qTypes.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select></div>
           <div class="form-group">
             <label class="form-label" for="q-degree">Degree / Course</label>
-            <input id="q-degree" autocomplete="off" autocorrect="off" spellcheck="false" class="form-control" placeholder="Select or type a course">
+            <input id="q-degree" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" class="form-control" placeholder="Select or type a course">
           </div>
           <div class="form-group">
             <label class="form-label" for="q-spec">Branch / Stream</label>
-            <input id="q-spec" autocomplete="off" autocorrect="off" spellcheck="false" class="form-control" placeholder="Select or type a branch">
+            <input id="q-spec" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" class="form-control" placeholder="Select or type a branch">
           </div>
         </div>
         <div class="form-row">
-          <div class="form-group"><label class="form-label">University / Board</label><input id="q-inst" class="form-control" required></div>
-          <div class="form-group"><label class="form-label">Status</label><select id="q-status" class="form-control"><option>Completed</option><option>Final Year</option><option>Pursuing</option></select></div>
-          <div class="form-group"><label class="form-label" for="q-pct">Marks (%)</label><input id="q-pct" type="number" step="0.01" min="0" max="100" class="form-control"><div id="q-pct-warn" class="truncation-warn" role="status" aria-live="polite" hidden></div><details class="why-ask"><summary>Why we ask</summary><p>Many banks, PSUs and SSC/UPSC notices enforce strict minimum percentages (like 55% or 60%) without rounding up.</p></details></div>
+          <div class="form-group"><label class="form-label" for="q-inst">University / Board</label><input id="q-inst" class="form-control" required></div>
+          <div class="form-group"><label class="form-label" for="q-status">Status</label><select id="q-status" class="form-control"><option>Completed</option><option>Final Year</option><option>Pursuing</option></select></div>
+          <div class="form-group"><label class="form-label" for="q-pct">Marks (%)</label><input id="q-pct" type="number" inputmode="decimal" step="0.01" min="0" max="100" class="form-control"><div id="q-pct-warn" class="truncation-warn" role="status" aria-live="polite" hidden></div><details class="why-ask"><summary>Why we ask</summary><p>Many banks, PSUs and SSC/UPSC notices enforce strict minimum percentages (like 55% or 60%) without rounding up.</p></details></div>
         </div>
         <details class="accordion" open style="margin-bottom:8px;">
           <summary>Dates, CGPA, Study Mode &amp; Subjects</summary>
           <div class="accordion__body">
             <div class="form-row">
-              <div class="form-group"><label class="form-label">Passing Year</label><input id="q-year" type="number" class="form-control" min="1970" max="2035"></div>
-              <div class="form-group"><label class="form-label">Result Date</label><input id="q-date" type="date" class="form-control"></div>
-              <div class="form-group"><label class="form-label" for="q-cgpa">CGPA</label><input id="q-cgpa" type="number" step="0.01" min="0" max="10" class="form-control"><div id="q-cgpa-warn" class="truncation-warn" role="status" aria-live="polite" hidden></div></div>
-              <div class="form-group"><label class="form-label">CGPA Scale</label><input id="q-cgpa-scale" type="number" step="0.1" class="form-control" placeholder="10"></div>
+              <div class="form-group"><label class="form-label" for="q-year">Passing Year</label><input id="q-year" type="number" inputmode="numeric" class="form-control" min="1970" max="2035"></div>
+              <div class="form-group"><label class="form-label" for="q-date">Result Date</label><input id="q-date" type="date" class="form-control"></div>
+              <div class="form-group"><label class="form-label" for="q-cgpa">CGPA</label><input id="q-cgpa" type="number" inputmode="decimal" step="0.01" min="0" max="10" class="form-control"><div id="q-cgpa-warn" class="truncation-warn" role="status" aria-live="polite" hidden></div></div>
+              <div class="form-group"><label class="form-label" for="q-cgpa-scale">CGPA Scale</label><input id="q-cgpa-scale" type="number" inputmode="decimal" step="0.1" class="form-control" placeholder="10"></div>
               <div class="form-group"><label class="form-label" for="q-mode">Study Mode</label><select id="q-mode" class="form-control"><option>Full-Time Regular</option><option>Part-Time</option><option>Distance</option></select><div id="q-mode-warn" class="statutory-warn" role="status" aria-live="polite" hidden></div><details class="why-ask"><summary>Why we ask</summary><p>Several engineering, medical, law and PSU notices accept only Full-Time Regular degrees and exclude Distance or Online modes.</p></details></div>
             </div>
             <div class="form-group"><label class="form-label" for="q-subjects">Key Subjects (for 10th/12th/Degree rules, comma-separated)</label><input id="q-subjects" class="form-control" placeholder="Mathematics, Physics, English"></div>

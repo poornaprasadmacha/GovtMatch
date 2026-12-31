@@ -821,3 +821,18 @@
     max-width: none;
   }
 }
+
+@media (max-width: 767.98px) {
+  #quick-chips-bar .filter-chip {
+    min-height: 44px;
+    padding: 8px 12px;
+    font-size: 0.8125rem;
+  }
+  #jobs-filter-form .form-control {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  #jobs-filter-form .checkbox-label {
+    min-height: 44px;
+  }
+}
