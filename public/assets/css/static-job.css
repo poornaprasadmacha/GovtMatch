@@ -205,10 +205,28 @@
 }
 
 .sj-table-wrap {
+  width: 100%;
+  max-width: 100%;
   border: 1px solid #E2E8F0;
   border-radius: 12px;
   background: #FFFFFF;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 767.98px) {
+  .sj-page,
+  .sj-main,
+  .sj-sec {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .sj-back,
+  .sj-icon-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
 }
 
 .sj-table {

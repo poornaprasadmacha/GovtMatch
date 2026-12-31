@@ -835,4 +835,29 @@
   #jobs-filter-form .checkbox-label {
     min-height: 44px;
   }
+  .notice-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .notice-page {
+    padding-bottom: calc(var(--bottomnav-height) + 32px + env(safe-area-inset-bottom, 0px));
+  }
+  .analysis-card,
+  .stream-list,
+  .notice-panel {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .analysis-card__select {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .job-item__detail-link,
+  .job-card .bookmark-btn,
+  .job-item .bookmark-btn,
+  .notice-back,
+  .notice-action-btn,
+  .reminder-cta__btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
 }

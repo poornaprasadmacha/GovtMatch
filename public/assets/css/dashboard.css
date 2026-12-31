@@ -532,13 +532,34 @@ body:has(#gm-demo-banner) .app-sidebar {
   color: var(--success);
 }
 
+#onboarding-body,
+#onboarding-body .form-row,
+#onboarding-body .form-group,
+.onboarding-page {
+  min-width: 0;
+  max-width: 100%;
+}
+
 #onboarding-body .form-row {
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 
 #onboarding-body .form-group {
-  margin-bottom: 12px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 767.98px) {
+  #onboarding-body .checkbox-label {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .dash-tab-btn,
+  .dash-utility-link {
+    min-height: 44px;
+  }
 }
 
 #onboarding-body .form-label {

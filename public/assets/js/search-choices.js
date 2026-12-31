@@ -58,7 +58,7 @@ export function enableCustomChoices(input, values) {
 
 function enhance(field, choices) {
   if (field?.matches?.('select')) {
-    if (field.hasAttribute('data-no-search')) return;
+    if (field.hasAttribute('data-no-search') || field.classList.contains('analysis-card__select')) return;
     if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches && field.options.length < 10) {
       return;
     }

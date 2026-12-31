@@ -612,19 +612,19 @@ export async function initOnboarding({ session, read = apiRequest } = {}) {
       </div>
       <form id="ob-add-exp-form" style="background:var(--bg-subtle);padding:12px;border-radius:6px;border:1px solid var(--border);">
         <div class="form-row">
-          <div class="form-group"><label class="form-label">Organisation</label><input id="ex-org" class="form-control" required></div>
-          <div class="form-group"><label class="form-label">Job Title</label><input id="ex-des" class="form-control" required></div>
+          <div class="form-group"><label class="form-label" for="ex-org">Organisation</label><input id="ex-org" class="form-control" required></div>
+          <div class="form-group"><label class="form-label" for="ex-des">Job Title</label><input id="ex-des" class="form-control" required></div>
         </div>
         <div class="form-row">
-          <div class="form-group"><label class="form-label">Sector</label><select id="ex-sec" class="form-control"><option>Private</option><option>Central Government</option><option>State Government</option><option>PSU</option><option>Banking</option></select></div>
-          <div class="form-group"><label class="form-label">Type</label><select id="ex-type" class="form-control"><option>Regular</option><option>Contractual</option><option>Apprenticeship</option><option>Internship</option><option>Freelance</option></select></div>
+          <div class="form-group"><label class="form-label" for="ex-sec">Sector</label><select id="ex-sec" class="form-control"><option>Private</option><option>Central Government</option><option>State Government</option><option>PSU</option><option>Banking</option></select></div>
+          <div class="form-group"><label class="form-label" for="ex-type">Type</label><select id="ex-type" class="form-control"><option>Regular</option><option>Contractual</option><option>Apprenticeship</option><option>Internship</option><option>Freelance</option></select></div>
           <div class="form-group"><label class="form-label" for="ex-domain">Primary Domain</label><input id="ex-domain" class="form-control" placeholder="e.g. Cybersecurity, Software, Finance"></div>
         </div>
         <div class="form-row">
-          <div class="form-group"><label class="form-label">Start Date</label><input id="ex-start" type="date" class="form-control" required></div>
-          <div class="form-group"><label class="form-label">End Date</label><input id="ex-end" type="date" class="form-control"></div>
+          <div class="form-group"><label class="form-label" for="ex-start">Start Date</label><input id="ex-start" type="date" class="form-control" required></div>
+          <div class="form-group"><label class="form-label" for="ex-end">End Date</label><input id="ex-end" type="date" class="form-control"></div>
         </div>
-        <div class="form-group"><label class="checkbox-label"><input type="checkbox" id="ex-curr"> Currently working here</label></div>
+        <div class="form-group"><label class="checkbox-label" for="ex-curr"><input type="checkbox" id="ex-curr"> Currently working here</label></div>
         <details class="accordion" style="margin-bottom:10px;">
           <summary>Optional Role, Skills, Supervisory &amp; Pay Scale Details</summary>
           <div class="accordion__body">
